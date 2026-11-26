@@ -38,7 +38,7 @@
 </main>
 <script type="module">
   import { mountScene } from '/scene.js';
-  mountScene(document.getElementById('bg'), { x: innerWidth > 900 ? 2.2 : 0 });
+  mountScene(document.getElementById('bg'), { x: innerWidth > 900 ? 3.2 : 0 });
   const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.15 });
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 </script>

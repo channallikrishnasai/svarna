@@ -107,3 +107,6 @@ video, .preview { width: 100%; border-radius: 12px; border: 1px solid var(--line
 .reveal.in { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
+
+/* The big background scene only where the headline and the 3D piece can share the screen. */
+@media (max-width: 1000px) { canvas.bg { display: none; } }
