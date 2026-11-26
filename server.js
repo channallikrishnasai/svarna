@@ -329,9 +329,11 @@ async function api(req, res, url) {
     return json(res, 404, { error: 'unknown' });
   }
 
-  // Shop register: HUID stock and karigar ledger. Shop staff only.
+  // Shop register: HUID stock and karigar ledger. Owners only.
   if (parts[1] === 'register') {
-    if (!authUser(req)) return json(res, 401, { error: 'sign in to open the register' });
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in to open the register' });
+    if (roleOf(loadUsers(USERS_FILE), who) !== 'owner') return json(res, 403, { error: 'Only an owner can open the register.' });
     if (!sessions.register) { sessions.register = { j: tok(), c: null, shares: {} }; saveSessions(); }
     if (req.method === 'GET' && parts[2] === 'session') return json(res, 200, { token: sessions.register.j });
     if (req.headers['x-token'] !== sessions.register.j) return json(res, 403, { error: 'invalid token' });

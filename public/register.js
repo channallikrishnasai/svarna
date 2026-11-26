@@ -39,7 +39,15 @@ $('#issue').onclick = () => act(() => call('POST', 'events', { type: 'KarigarIss
 $('#ret').onclick = () => act(() => call('POST', 'events', { type: 'KarigarReturned', payload: { karigar: $('#kName').value, mg: mg($('#kBack').value), scrapMg: mg($('#kScrap').value || 0) } }), $('#karMsg'));
 
 (async () => {
-  try { token = (await fetch('/api/register/session').then((r) => r.json())).token; await load(); }
-  catch (e) { toast('Could not open the register: ' + e.message, 'err'); }
+  try {
+    const r = await fetch('/api/register/session');
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      document.querySelector('main').innerHTML = '<section class="panel"><h2>Register</h2><p class="bad">' + esc(j.error || 'The register is not available.') + '</p><p><a class="btn ghost" href="/console.html">Back to the Partner Console</a></p></section>';
+      return;
+    }
+    token = j.token;
+    await load();
+  } catch (e) { toast('Could not open the register: ' + e.message, 'err'); }
 })();
-wireLogout($("#logout"));
+wireLogout($('#logout'));
