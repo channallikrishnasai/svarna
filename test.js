@@ -82,3 +82,22 @@ console.log('ok: shop passwords hash and check');
   assert.equal(canRemove(two, 'a', 'zzz').ok, false);
 }
 console.log('ok: staff removal rules hold');
+
+// Roles: owner manages, staff cannot, the last owner is protected, old accounts get an owner.
+{
+  const { canSetRole, canRemoveAs, ensureOwner, roleOf } = await import('./auth.mjs');
+  const u = { boss: { role: 'owner', created: '2026-01-01' }, ravi: { role: 'staff', created: '2026-02-01' } };
+  assert.equal(canSetRole(u, 'ravi', 'boss', 'staff').ok, false);       // staff cannot change roles
+  assert.equal(canSetRole(u, 'boss', 'boss', 'staff').ok, false);       // last owner cannot demote self
+  assert.equal(canSetRole(u, 'boss', 'ravi', 'owner').ok, true);        // owner can promote staff
+  assert.equal(canSetRole(u, 'boss', 'ravi', 'boss').ok, false);        // unknown role
+  assert.equal(canRemoveAs(u, 'ravi', 'boss').ok, false);               // staff cannot remove
+  assert.equal(canRemoveAs(u, 'boss', 'boss').ok, false);               // cannot remove self
+  const two = { boss: { role: 'owner' }, co: { role: 'owner' }, ravi: { role: 'staff' } };
+  assert.equal(canSetRole(two, 'boss', 'co', 'staff').ok, true);        // two owners: one may step down
+  const old = { first: { created: '2025-01-01' }, second: { created: '2025-06-01' } };
+  assert.equal(ensureOwner(old), true);
+  assert.equal(roleOf(old, 'first'), 'owner');
+  assert.equal(roleOf(old, 'second'), 'staff');
+}
+console.log('ok: roles and owner protection hold');

@@ -9,18 +9,23 @@
 <body>
 <header class="top"><a class="brand" href="/">SWARNA</a><b>Staff logins</b><a class="btn ghost" href="/console.html">Partner Console</a><button class="ghost" id="logout">Sign out</button></header>
 <main class="grid" style="grid-template-columns:1fr;max-width:760px;margin:0 auto">
-  <section class="panel">
+  <section class="panel" id="owner-only" hidden>
     <h2>Add or reset a login</h2>
     <p class="small mute">Use a name that is already listed to reset its password; that signs the person out everywhere. Share the password in person, not in a message.</p>
     <div class="row">
       <div><label for="sn">Username</label><input id="sn" maxlength="30" autocomplete="off" placeholder="ravi_mysuru"></div>
       <div><label for="sp">Password (8+ characters)</label><input id="sp" type="password" minlength="8" autocomplete="new-password"></div>
+      <div><label for="sr">Role</label><select id="sr"><option value="staff">Staff</option><option value="owner">Owner</option></select></div>
       <div><button id="save">Save login</button></div>
     </div>
-    <div id="msg" class="small" role="status"></div>
+  </section>
+  <section class="panel" id="staff-note" hidden>
+    <p class="small mute">Only an owner can add logins, change roles or remove them. You can run the counter and the register.</p>
   </section>
   <section class="panel">
     <h2>Who can sign in</h2>
+    <p class="small mute">Owners manage logins and roles. Staff run the counter and the register. The shop always keeps at least one owner.</p>
+    <div id="msg" class="small" role="status"></div>
     <table class="kv" id="list"><tr><td class="mute">Loading…</td></tr></table>
   </section>
 </main>

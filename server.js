@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
-import { loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, canRemove, validName } from './auth.mjs';
+import { loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
 
 // Shop sign-in: an HttpOnly cookie holding a random session id, kept 12 hours. Restarting the server signs everyone out.
 const USERS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'users.json');
@@ -275,27 +275,41 @@ async function api(req, res, url) {
     const me = authUser(req);
     if (!me) return json(res, 401, { error: 'sign in first' });
     const file = USERS_FILE;
+    const all = loadUsers(file);
+    if (ensureOwner(all)) saveUsers(file, all); // accounts from before roles: the oldest becomes owner
+    const myRole = roleOf(all, me);
+    const ownerOnly = (msg) => { if (myRole !== 'owner') throw new Bad(msg); };
     if (req.method === 'GET' && parts.length === 2) {
-      const users = loadUsers(file);
-      return json(res, 200, { me, staff: Object.entries(users).map(([username, u]) => ({ username, created: u.created || null })) });
+      return json(res, 200, { me, myRole, staff: Object.entries(all).map(([username, u]) => ({ username, role: roleOf(all, username), created: u.created || null })) });
     }
     if (req.method === 'POST' && parts.length === 2) {
-      const { username = '', password = '' } = await body(req);
+      ownerOnly('Only an owner can add or reset logins.');
+      const { username = '', password = '', role = 'staff' } = await body(req);
       const name = String(username).trim().toLowerCase();
       need(validName(name), 'username: 3–30 letters, digits, - or _');
       need(typeof password === 'string' && password.length >= 8 && password.length <= 200, 'password: at least 8 characters');
-      const users = loadUsers(file);
+      need(ROLES.includes(role), 'role must be owner or staff');
+      const users = all;
       const reset = !!users[name];
-      users[name] = { ...(await hashPassword(password)), created: users[name]?.created || new Date().toISOString() };
+      users[name] = { ...(await hashPassword(password)), role: reset ? users[name].role : role, created: users[name]?.created || new Date().toISOString() };
       saveUsers(file, users);
       if (reset) for (const [t, s] of webSessions) if (s.user === name) webSessions.delete(t); // a reset signs that login out everywhere
       accessLog({ route: 'staff', by: me, action: reset ? 'password reset' : 'added', user: name });
       return json(res, 200, { ok: true, username: name, reset });
     }
+    if (req.method === 'POST' && parts.length === 4 && parts[3] === 'role') {
+      const target = decodeURIComponent(parts[2]).toLowerCase();
+      const { role } = await body(req);
+      const verdict = canSetRole(all, me, target, role);
+      if (!verdict.ok) return json(res, 400, { error: verdict.why });
+      all[target].role = role; saveUsers(file, all);
+      accessLog({ route: 'staff', by: me, action: 'role set to ' + role, user: target });
+      return json(res, 200, { ok: true });
+    }
     if (req.method === 'DELETE' && parts.length === 3) {
       const target = decodeURIComponent(parts[2]).toLowerCase();
-      const users = loadUsers(file);
-      const verdict = canRemove(users, me, target);
+      const users = all;
+      const verdict = canRemoveAs(users, me, target);
       if (!verdict.ok) return json(res, 400, { error: verdict.why });
       delete users[target]; saveUsers(file, users);
       for (const [t, s] of webSessions) if (s.user === target) webSessions.delete(t);

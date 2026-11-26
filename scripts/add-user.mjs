@@ -9,6 +9,7 @@ if (!pw || pw.length < 8) { console.error('password: at least 8 characters'); pr
 
 const file = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'users.json');
 const users = loadUsers(file);
-users[name.toLowerCase()] = { ...(await hashPassword(pw)), created: new Date().toISOString() };
+const key = name.toLowerCase(), hasOwner = Object.values(users).some((u) => u.role === 'owner');
+users[key] = { ...(await hashPassword(pw)), role: users[key]?.role || (hasOwner ? 'staff' : 'owner'), created: users[key]?.created || new Date().toISOString() };
 saveUsers(file, users);
 console.log(`saved login "${name.toLowerCase()}"`);

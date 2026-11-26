@@ -47,3 +47,31 @@ export function canRemove(users, self, target) {
   return { ok: true };
 }
 export const validName = (n) => /^[a-z0-9_-]{3,30}$/.test(n);
+
+// Roles: an owner manages logins and roles; staff run the counter and register but cannot change who can sign in.
+export const ROLES = ['owner', 'staff'];
+export const roleOf = (users, name) => users[name]?.role || 'staff';
+const owners = (users) => Object.keys(users).filter((n) => roleOf(users, n) === 'owner');
+
+// Accounts made before roles existed: the oldest login becomes the owner if no owner is set. Returns true if it changed.
+export function ensureOwner(users) {
+  const names = Object.keys(users);
+  if (!names.length || owners(users).length) return false;
+  const first = names.sort((a, b) => (users[a].created || '').localeCompare(users[b].created || ''))[0];
+  users[first].role = 'owner';
+  return true;
+}
+
+export function canSetRole(users, self, target, role) {
+  if (roleOf(users, self) !== 'owner') return { ok: false, why: 'Only an owner can change roles.' };
+  if (!ROLES.includes(role)) return { ok: false, why: 'Role must be owner or staff.' };
+  if (!users[target]) return { ok: false, why: 'No such login.' };
+  if (roleOf(users, target) === 'owner' && role !== 'owner' && owners(users).length === 1) return { ok: false, why: 'The shop must keep at least one owner.' };
+  return { ok: true };
+}
+
+export function canRemoveAs(users, self, target) {
+  if (roleOf(users, self) !== 'owner') return { ok: false, why: 'Only an owner can remove logins.' };
+  if (roleOf(users, target) === 'owner' && owners(users).length === 1) return { ok: false, why: 'The shop must keep at least one owner.' };
+  return canRemove(users, self, target);
+}
