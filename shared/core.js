@@ -151,3 +151,33 @@ export const fmt = (v, unit) => {
   }
 };
 export const spoken = (v, unit) => unit === 'paise' ? String(Math.abs(v) / 100) : unit === 'mg' ? String(v / 1000) : unit === 'ug' ? (v / 1e6).toFixed(3) : String(v);
+
+// ---- HUID stock register and karigar ledger: folded from signed events, never edited in place ----
+export const KARIGAR_BAND_PCT = 2; // assumed loss band for the demo; the trade's real band is set in pilot interviews
+
+export function stockView(events) {
+  const items = new Map();
+  for (const ev of events) {
+    const p = ev.payload;
+    if (ev.type === 'StockAdded') items.set(p.huid, { huid: p.huid, item: p.item, mg: p.mg, fineness: p.fineness, status: 'in stock', ts: ev.ts, source: 'recorded as entered' });
+    if (ev.type === 'StockSold' && items.has(p.huid)) items.get(p.huid).status = 'sold';
+  }
+  return [...items.values()];
+}
+
+export function karigarView(events, bandPct = KARIGAR_BAND_PCT) {
+  const k = new Map();
+  for (const ev of events) {
+    const p = ev.payload;
+    if (!['KarigarIssued', 'KarigarReturned'].includes(ev.type)) continue;
+    if (!k.has(p.karigar)) k.set(p.karigar, { karigar: p.karigar, issuedMg: 0, returnedMg: 0, scrapMg: 0, pieces: 0 });
+    const r = k.get(p.karigar);
+    if (ev.type === 'KarigarIssued') r.issuedMg += p.mg;
+    else { r.returnedMg += p.mg; r.scrapMg += p.scrapMg || 0; r.pieces += 1; }
+  }
+  return [...k.values()].map((r) => {
+    const lossMg = r.issuedMg - r.returnedMg - r.scrapMg;
+    const lossPct = r.issuedMg ? Math.round((lossMg * 10000) / r.issuedMg) / 100 : 0;
+    return { ...r, lossMg, lossPct, flag: r.pieces > 0 && lossPct > bandPct };
+  });
+}

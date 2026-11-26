@@ -18,10 +18,34 @@ $('#start').onclick = async () => {
 };
 $('#newTx').onclick = () => { localStorage.removeItem(KEY); location.reload(); };
 
-async function send(type, payload) {
-  try { await api(`tx/${sess.txId}/events`, { token: sess.jToken, body: { type, payload } }); }
-  catch (e) { toast(e.message, 'err'); }
+// Offline drafts: every entry is saved on this computer first, then sent. A retry carries the same id,
+// so the server never writes it twice. Entries the server rejects are dropped with the reason shown.
+const QKEY = 'swarna.queue';
+const queued = () => JSON.parse(localStorage.getItem(QKEY) || '[]');
+function showPending() {
+  const n = queued().length;
+  $('#pending').textContent = n ? `${n} waiting to sync` : 'all synced';
+  $('#pending').className = 'status ' + (n ? 'offline' : 'live');
 }
+async function flush() {
+  const rest = [];
+  for (const it of queued()) {
+    try {
+      const r = await fetch(`/api/tx/${it.txId}/events`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': it.token }, body: JSON.stringify({ type: it.type, payload: it.payload, cid: it.cid }) });
+      if (r.status >= 500) rest.push(it);
+      else if (!r.ok) toast((await r.json().catch(() => ({}))).error || 'entry rejected', 'err');
+    } catch { rest.push(it); }
+  }
+  localStorage.setItem(QKEY, JSON.stringify(rest));
+  showPending();
+}
+async function send(type, payload) {
+  const q = queued(); q.push({ cid: crypto.randomUUID(), type, payload, txId: sess.txId, token: sess.jToken });
+  localStorage.setItem(QKEY, JSON.stringify(q));
+  showPending(); await flush();
+}
+addEventListener('online', flush);
+setInterval(flush, 4000);
 
 async function open() {
   $('#setup').hidden = true;

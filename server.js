@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
+import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
 import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -35,10 +36,17 @@ const sessions = fs.existsSync(SESS) ? JSON.parse(fs.readFileSync(SESS, 'utf8'))
 const saveSessions = () => fs.writeFileSync(SESS, JSON.stringify(sessions));
 const subs = new Map(); // txId -> Set<ws>
 
+// Client event id (cid): a retried offline draft is recognised and never written twice.
+let pendingCid = null;
+const ACCESS = path.join(DATA, 'access.jsonl');
+const accessLog = (entry) => fs.appendFileSync(ACCESS, JSON.stringify({ ts: new Date().toISOString(), ...entry }) + '\n');
+
 function append(txId, type, actor, payload) {
   const evs = txs.get(txId) || [];
   const prev = evs.at(-1);
-  const ev = signEvent({ txId, seq: evs.length, ts: new Date().toISOString(), type, actor, payload, prevHash: prev ? prev.hash : 'GENESIS' }, SECRET);
+  const core = { txId, seq: evs.length, ts: new Date().toISOString(), type, actor, payload, prevHash: prev ? prev.hash : 'GENESIS' };
+  if (pendingCid) { core.cid = pendingCid; pendingCid = null; }
+  const ev = signEvent(core, SECRET);
   fs.appendFileSync(LOG, JSON.stringify(ev) + '\n');
   evs.push(ev); txs.set(txId, evs);
   for (const ws of subs.get(txId) || []) ws.send(JSON.stringify({ event: ev }));
@@ -112,6 +120,34 @@ function jewellerEvent(txId, type, p) {
       need(s.offerPaise !== null, 'inputs incomplete');
       return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
         lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });
+  }
+  need(false, 'type not allowed');
+}
+
+// Register rules: the server checks every entry; nothing here is inferred from images or AI.
+function registerEvent(type, p, rev) {
+  const st = stockView(rev), kv = karigarView(rev);
+  switch (type) {
+    case 'StockAdded':
+      need(typeof p.huid === 'string' && /^[A-Z0-9]{6}$/.test(p.huid.toUpperCase()), 'HUID is 6 letters or digits');
+      need(!st.some((s) => s.huid === p.huid.toUpperCase() && s.status === 'in stock'), 'this HUID is already in stock');
+      need(typeof p.item === 'string' && p.item.trim().length > 0 && p.item.length <= 60, 'item name required');
+      need(isInt(p.mg, 1, 5_000_000), 'weight 1–5000 g'); need(isInt(p.fineness, 1, 999), 'fineness 1–999');
+      return { type, payload: { huid: p.huid.toUpperCase(), item: p.item.trim(), mg: p.mg, fineness: p.fineness, source: 'recorded as entered' } };
+    case 'StockSold': {
+      const huid = String(p.huid || '').toUpperCase();
+      need(st.some((s) => s.huid === huid && s.status === 'in stock'), 'no item in stock with this HUID');
+      return { type, payload: { huid } };
+    }
+    case 'KarigarIssued':
+      need(typeof p.karigar === 'string' && p.karigar.trim().length > 0 && p.karigar.length <= 40, 'karigar name required');
+      need(isInt(p.mg, 1, 5_000_000), 'weight 1–5000 g');
+      return { type, payload: { karigar: p.karigar.trim(), mg: p.mg } };
+    case 'KarigarReturned': {
+      need(typeof p.karigar === 'string' && kv.some((k) => k.karigar === p.karigar), 'no gold issued to this karigar');
+      need(isInt(p.mg, 1, 5_000_000), 'finished weight 1–5000 g'); need(isInt(p.scrapMg ?? 0, 0, 5_000_000), 'scrap weight');
+      return { type, payload: { karigar: p.karigar.trim(), mg: p.mg, scrapMg: p.scrapMg ?? 0 } };
+    }
   }
   need(false, 'type not allowed');
 }
@@ -195,6 +231,35 @@ async function api(req, res, url) {
     const { frame } = await body(req); const m = /^data:image\/jpeg;base64,(.+)$/.exec(frame || ''); need(m, 'frame required');
     return json(res, 200, { reading: await readScale(m[1]).catch(() => null) });
   }
+  // Shop register: HUID stock and karigar ledger. A prototype shop token; real accounts come later.
+  if (parts[1] === 'register') {
+    if (!sessions.register) { sessions.register = { j: tok(), c: null, shares: {} }; saveSessions(); }
+    if (req.method === 'GET' && parts[2] === 'session') return json(res, 200, { token: sessions.register.j });
+    if (req.headers['x-token'] !== sessions.register.j) return json(res, 403, { error: 'invalid token' });
+    const rev = txs.get('register') || [];
+    if (req.method === 'GET' && parts[2] === 'ledger') return json(res, 200, { stock: stockView(rev), karigars: karigarView(rev), bandPct: KARIGAR_BAND_PCT });
+    if (req.method === 'POST' && parts[2] === 'events') {
+      const { type, payload = {}, cid } = await body(req);
+      if (typeof cid === 'string' && cid.length <= 64 && rev.some((e) => e.cid === cid)) return json(res, 200, { ok: true, duplicate: true });
+      const v = registerEvent(type, payload, rev);
+      pendingCid = typeof cid === 'string' && cid.length <= 64 ? cid : null;
+      try { append('register', v.type, 'jeweller', v.payload); } finally { pendingCid = null; }
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { error: 'unknown' });
+  }
+  // Lender: only with the lender's key AND the customer's live share link. Every read is logged.
+  if (req.method === 'GET' && parts[1] === 'lender' && parts[2] === 'receipt') {
+    const key = process.env.LENDER_KEY;
+    if (!key) return json(res, 503, { error: 'lender access is not configured' });
+    if (req.headers['x-lender-key'] !== key) return json(res, 403, { error: 'invalid lender key' });
+    const id = parts[3], s = url.searchParams.get('s'), evs2 = txs.get(id);
+    const exp = sessions[id]?.shares?.[s];
+    const ok = !!evs2 && !!exp && exp > Date.now() && !!valuate(evs2).receipt;
+    accessLog({ route: 'lender', txId: id, granted: ok });
+    if (!ok) return json(res, 403, { error: 'no valid consent for this receipt' });
+    return json(res, 200, { events: evs2, pub: PUB, expires: exp, verify: verifyChain(evs2, PUB), consent: CONSENT.version });
+  }
   if (parts[1] !== 'tx') return json(res, 404, { error: 'unknown' });
 
   if (req.method === 'POST' && parts.length === 2) {
@@ -211,6 +276,7 @@ async function api(req, res, url) {
 
   if (req.method === 'GET' && parts[3] === 'receipt') { // shared link: expiring token, read-only
     const exp = sessions[txId]?.shares?.[url.searchParams.get('s')];
+    accessLog({ route: 'share', txId, granted: !!exp && exp > Date.now() });
     if (!exp || exp < Date.now()) return json(res, 403, { error: 'link expired or invalid' });
     need(valuate(evs).receipt, 'no receipt');
     return json(res, 200, { events: evs, pub: PUB, expires: exp });
@@ -219,9 +285,13 @@ async function api(req, res, url) {
   if (!r) return json(res, 403, { error: 'invalid token' });
   if (req.method === 'GET' && parts.length === 3) return json(res, 200, { events: evs, pub: PUB, role: r });
   if (req.method === 'POST' && parts[3] === 'events') {
-    const { type, payload = {} } = await body(req);
-    const ev = r === 'jeweller' ? jewellerEvent(txId, type, payload) : customerEvent(txId, type, payload);
-    return json(res, 200, { ok: true, seq: ev.seq });
+    const { type, payload = {}, cid } = await body(req);
+    if (typeof cid === 'string' && cid.length <= 64 && evs.some((e) => e.cid === cid)) return json(res, 200, { ok: true, duplicate: true, seq: null });
+    pendingCid = typeof cid === 'string' && cid.length <= 64 ? cid : null;
+    try {
+      const ev = r === 'jeweller' ? jewellerEvent(txId, type, payload) : customerEvent(txId, type, payload);
+      return json(res, 200, { ok: true, seq: ev.seq });
+    } finally { pendingCid = null; }
   }
   if (req.method === 'POST' && parts[3] === 'share' && r === 'customer') {
     need(valuate(evs).receipt, 'no receipt');

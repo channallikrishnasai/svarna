@@ -1,6 +1,6 @@
 // Self-check: the pitch's worked example, fairness rule, and tamper detection.
 import assert from 'node:assert/strict';
-import { valuate, signEvent, verifyChain, newSecret, publicOf, fmt } from './shared/core.js';
+import { valuate, signEvent, verifyChain, newSecret, publicOf, fmt, stockView, karigarView } from './shared/core.js';
 
 const sk = newSecret(), pk = publicOf(sk);
 const evs = [];
@@ -38,3 +38,26 @@ assert.equal(v.chainOk, false);
 assert.equal(v.brokenAt, 2);
 assert.equal(verifyChain(evs, publicOf(newSecret())).sigOk, false);
 console.log('ok: valuation, fairness, chain and signature checks pass');
+
+// Stock register and karigar ledger folding.
+{
+  const k = newSecret();
+  const log = [];
+  const put = (type, payload) => log.push(signEvent({ txId: 'register', seq: log.length, ts: '2026-12-01T10:00:00Z', type, actor: 'jeweller', payload, prevHash: log.at(-1)?.hash ?? 'GENESIS' }, k));
+  put('StockAdded', { huid: 'AB12CD', item: 'Necklace', mg: 20000, fineness: 916 });
+  put('StockAdded', { huid: 'XY98ZT', item: 'Ring', mg: 4000, fineness: 916 });
+  put('StockSold', { huid: 'XY98ZT' });
+  const st = stockView(log);
+  assert.equal(st.find((s) => s.huid === 'AB12CD').status, 'in stock');
+  assert.equal(st.find((s) => s.huid === 'XY98ZT').status, 'sold');
+
+  put('KarigarIssued', { karigar: 'Ramesh', mg: 100000 });
+  put('KarigarReturned', { karigar: 'Ramesh', mg: 97000, scrapMg: 1000 }); // loss 2000 mg = 2%
+  let r = karigarView(log).find((x) => x.karigar === 'Ramesh');
+  assert.equal(r.lossMg, 2000); assert.equal(r.lossPct, 2); assert.equal(r.flag, false); // at the band, not above
+  put('KarigarIssued', { karigar: 'Suresh', mg: 50000 });
+  put('KarigarReturned', { karigar: 'Suresh', mg: 45000, scrapMg: 0 }); // 10% loss
+  r = karigarView(log).find((x) => x.karigar === 'Suresh');
+  assert.equal(r.lossPct, 10); assert.equal(r.flag, true);
+}
+console.log('ok: stock register and karigar ledger folding pass');

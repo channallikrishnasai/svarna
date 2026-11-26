@@ -25,7 +25,7 @@ export function mountScene(canvas, { mini = false, x = 0 } = {}) {
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = !mini;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
@@ -101,10 +101,10 @@ export function mountScene(canvas, { mini = false, x = 0 } = {}) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w && canvas.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
   }
-  const clock = new THREE.Clock();
+  const t0 = performance.now();
   function frame() {
     size();
-    const t = clock.getElapsedTime();
+    const t = (performance.now() - t0) / 1000;
     spin *= 0.94; flash *= 0.92; red *= 0.96;
     rig.rotation.y = (still ? 0.35 : Math.sin(t * 0.25) * 0.35) + spin + mx * 0.5;
     rig.rotation.x = my * 0.15;
