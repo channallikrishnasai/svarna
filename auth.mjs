@@ -38,3 +38,12 @@ export function failed(name) {
   fails.set(name, f);
 }
 export const cleared = (name) => fails.delete(name);
+
+// Staff rules: you cannot remove yourself, and the shop always keeps one login.
+export function canRemove(users, self, target) {
+  if (target === self) return { ok: false, why: 'You cannot remove the account you are signed in with.' };
+  if (!users[target]) return { ok: false, why: 'No such login.' };
+  if (Object.keys(users).length <= 1) return { ok: false, why: 'The shop must keep at least one login.' };
+  return { ok: true };
+}
+export const validName = (n) => /^[a-z0-9_-]{3,30}$/.test(n);

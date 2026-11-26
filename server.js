@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
-import { loadUsers, checkPassword, locked, failed, cleared } from './auth.mjs';
+import { loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, canRemove, validName } from './auth.mjs';
 
 // Shop sign-in: an HttpOnly cookie holding a random session id, kept 12 hours. Restarting the server signs everyone out.
 const USERS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'users.json');
@@ -21,7 +21,7 @@ function authUser(req) {
   if (!s || s.exp < Date.now()) { if (m) webSessions.delete(m[1]); return null; }
   return s.user;
 }
-const SHOP_PAGES = new Set(['/console.html', '/register.html']);
+const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html']);
 import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -268,6 +268,41 @@ async function api(req, res, url) {
   if (req.method === 'GET' && parts[1] === 'me') {
     const u = authUser(req);
     return u ? json(res, 200, { user: u }) : json(res, 401, { error: 'not signed in' });
+  }
+
+  // Staff: any signed-in shop user can list, add, reset and remove logins. Passwords are never returned.
+  if (parts[1] === 'staff') {
+    const me = authUser(req);
+    if (!me) return json(res, 401, { error: 'sign in first' });
+    const file = USERS_FILE;
+    if (req.method === 'GET' && parts.length === 2) {
+      const users = loadUsers(file);
+      return json(res, 200, { me, staff: Object.entries(users).map(([username, u]) => ({ username, created: u.created || null })) });
+    }
+    if (req.method === 'POST' && parts.length === 2) {
+      const { username = '', password = '' } = await body(req);
+      const name = String(username).trim().toLowerCase();
+      need(validName(name), 'username: 3–30 letters, digits, - or _');
+      need(typeof password === 'string' && password.length >= 8 && password.length <= 200, 'password: at least 8 characters');
+      const users = loadUsers(file);
+      const reset = !!users[name];
+      users[name] = { ...(await hashPassword(password)), created: users[name]?.created || new Date().toISOString() };
+      saveUsers(file, users);
+      if (reset) for (const [t, s] of webSessions) if (s.user === name) webSessions.delete(t); // a reset signs that login out everywhere
+      accessLog({ route: 'staff', by: me, action: reset ? 'password reset' : 'added', user: name });
+      return json(res, 200, { ok: true, username: name, reset });
+    }
+    if (req.method === 'DELETE' && parts.length === 3) {
+      const target = decodeURIComponent(parts[2]).toLowerCase();
+      const users = loadUsers(file);
+      const verdict = canRemove(users, me, target);
+      if (!verdict.ok) return json(res, 400, { error: verdict.why });
+      delete users[target]; saveUsers(file, users);
+      for (const [t, s] of webSessions) if (s.user === target) webSessions.delete(t);
+      accessLog({ route: 'staff', by: me, action: 'removed', user: target });
+      return json(res, 200, { ok: true });
+    }
+    return json(res, 404, { error: 'unknown' });
   }
 
   // Shop register: HUID stock and karigar ledger. Shop staff only.

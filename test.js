@@ -71,3 +71,14 @@ console.log('ok: stock register and karigar ledger folding pass');
   assert.equal(await checkPassword('correct-horse-batter', u), false);
 }
 console.log('ok: shop passwords hash and check');
+
+// Staff rules: no self-removal, never the last login.
+{
+  const { canRemove } = await import('./auth.mjs');
+  const two = { a: {}, b: {} }, one = { a: {} };
+  assert.equal(canRemove(two, 'a', 'a').ok, false);
+  assert.equal(canRemove(two, 'a', 'b').ok, true);
+  assert.equal(canRemove(one, 'a', 'a').ok, false);
+  assert.equal(canRemove(two, 'a', 'zzz').ok, false);
+}
+console.log('ok: staff removal rules hold');

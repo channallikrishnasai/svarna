@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWARNA · Staff</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">SWARNA</a><b>Staff logins</b><a class="btn ghost" href="/console.html">Partner Console</a><button class="ghost" id="logout">Sign out</button></header>
+<main class="grid" style="grid-template-columns:1fr;max-width:760px;margin:0 auto">
+  <section class="panel">
+    <h2>Add or reset a login</h2>
+    <p class="small mute">Use a name that is already listed to reset its password; that signs the person out everywhere. Share the password in person, not in a message.</p>
+    <div class="row">
+      <div><label for="sn">Username</label><input id="sn" maxlength="30" autocomplete="off" placeholder="ravi_mysuru"></div>
+      <div><label for="sp">Password (8+ characters)</label><input id="sp" type="password" minlength="8" autocomplete="new-password"></div>
+      <div><button id="save">Save login</button></div>
+    </div>
+    <div id="msg" class="small" role="status"></div>
+  </section>
+  <section class="panel">
+    <h2>Who can sign in</h2>
+    <table class="kv" id="list"><tr><td class="mute">Loading…</td></tr></table>
+  </section>
+</main>
+<script type="module" src="/staff.js"></script>
+</body>
+</html>
