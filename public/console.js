@@ -1,6 +1,8 @@
 import { mountScene } from '/scene.js';
 import { wireLogout } from '/ui.js';
 wireLogout(document.getElementById('logout'));
+// The register is for owners only, so staff never see its link.
+fetch('/api/me').then((r) => r.json()).then((m) => { document.getElementById('registerLink').hidden = m.role !== 'owner'; }).catch(() => {});
 import { $, api, live, toast, renderLines, esc } from '/ui.js';
 import { valuate, fmt } from '/shared/core.js';
 

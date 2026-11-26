@@ -267,7 +267,7 @@ async function api(req, res, url) {
   }
   if (req.method === 'GET' && parts[1] === 'me') {
     const u = authUser(req);
-    return u ? json(res, 200, { user: u }) : json(res, 401, { error: 'not signed in' });
+    return u ? json(res, 200, { user: u, role: roleOf(loadUsers(USERS_FILE), u) }) : json(res, 401, { error: 'not signed in' });
   }
 
   // Access log: owners only. Newest first. Passwords and session ids are never written here.
