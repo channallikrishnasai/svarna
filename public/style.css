@@ -127,3 +127,7 @@ header.top { box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.8); }
 
 /* Values never wrap inside a line card. */
 .l-val { white-space: nowrap; }
+
+/* Header labels stay on one line; the header wraps its items instead. */
+header.top { flex-wrap: wrap; }
+header.top > * { white-space: nowrap; }

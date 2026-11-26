@@ -1,4 +1,4 @@
-import { $, esc, toast } from '/ui.js';
+import { $, esc, toast, wireLogout } from '/ui.js';
 import { fmt } from '/shared/core.js';
 
 let token = null;
@@ -42,3 +42,4 @@ $('#ret').onclick = () => act(() => call('POST', 'events', { type: 'KarigarRetur
   try { token = (await fetch('/api/register/session').then((r) => r.json())).token; await load(); }
   catch (e) { toast('Could not open the register: ' + e.message, 'err'); }
 })();
+wireLogout($("#logout"));

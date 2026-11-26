@@ -9,6 +9,19 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
+import { loadUsers, checkPassword, locked, failed, cleared } from './auth.mjs';
+
+// Shop sign-in: an HttpOnly cookie holding a random session id, kept 12 hours. Restarting the server signs everyone out.
+const USERS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'users.json');
+const webSessions = new Map(); // cookie token -> { user, exp }
+const SESSION_MS = 12 * 3600_000;
+function authUser(req) {
+  const m = /(?:^|;\s*)swarna=([0-9a-f]{64})/.exec(req.headers.cookie || '');
+  const s = m && webSessions.get(m[1]);
+  if (!s || s.exp < Date.now()) { if (m) webSessions.delete(m[1]); return null; }
+  return s.user;
+}
+const SHOP_PAGES = new Set(['/console.html', '/register.html']);
 import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -184,6 +197,7 @@ const STATIC = [['/vendor/three/', 'node_modules/three/'], ['/vendor/@noble/', '
 
 function serveStatic(req, res, url) {
   let p = url.pathname === '/' ? '/index.html' : url.pathname;
+  if (SHOP_PAGES.has(p) && !authUser(req)) { res.writeHead(302, { location: '/login.html?next=' + encodeURIComponent(p) }); return res.end(); }
   for (const [prefix, dir] of STATIC) if (p.startsWith(prefix)) {
     const base = path.join(ROOT, dir), file = path.join(base, decodeURIComponent(p.slice(prefix.length)));
     if (!file.startsWith(base)) break;
@@ -231,8 +245,34 @@ async function api(req, res, url) {
     const { frame } = await body(req); const m = /^data:image\/jpeg;base64,(.+)$/.exec(frame || ''); need(m, 'frame required');
     return json(res, 200, { reading: await readScale(m[1]).catch(() => null) });
   }
-  // Shop register: HUID stock and karigar ledger. A prototype shop token; real accounts come later.
+  // Sign-in for shop staff.
+  if (req.method === 'POST' && parts[1] === 'login') {
+    const { username = '', password = '' } = await body(req);
+    const name = String(username).toLowerCase();
+    if (locked(name)) return json(res, 429, { error: 'Too many wrong passwords. Wait a minute and try again.' });
+    const user = loadUsers(USERS_FILE)[name];
+    if (!user || !(await checkPassword(String(password), user))) { failed(name); accessLog({ route: 'login', user: name, granted: false }); return json(res, 401, { error: 'Wrong username or password.' }); }
+    cleared(name);
+    const t = crypto.randomBytes(32).toString('hex');
+    webSessions.set(t, { user: name, exp: Date.now() + SESSION_MS });
+    accessLog({ route: 'login', user: name, granted: true });
+    res.setHeader('set-cookie', `swarna=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
+    return json(res, 200, { ok: true, user: name });
+  }
+  if (req.method === 'POST' && parts[1] === 'logout') {
+    const m = /(?:^|;\s*)swarna=([0-9a-f]{64})/.exec(req.headers.cookie || '');
+    if (m) webSessions.delete(m[1]);
+    res.setHeader('set-cookie', 'swarna=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+    return json(res, 200, { ok: true });
+  }
+  if (req.method === 'GET' && parts[1] === 'me') {
+    const u = authUser(req);
+    return u ? json(res, 200, { user: u }) : json(res, 401, { error: 'not signed in' });
+  }
+
+  // Shop register: HUID stock and karigar ledger. Shop staff only.
   if (parts[1] === 'register') {
+    if (!authUser(req)) return json(res, 401, { error: 'sign in to open the register' });
     if (!sessions.register) { sessions.register = { j: tok(), c: null, shares: {} }; saveSessions(); }
     if (req.method === 'GET' && parts[2] === 'session') return json(res, 200, { token: sessions.register.j });
     if (req.headers['x-token'] !== sessions.register.j) return json(res, 403, { error: 'invalid token' });
@@ -263,6 +303,7 @@ async function api(req, res, url) {
   if (parts[1] !== 'tx') return json(res, 404, { error: 'unknown' });
 
   if (req.method === 'POST' && parts.length === 2) {
+    if (!authUser(req)) return json(res, 401, { error: 'sign in to start a counter session' });
     const p = await body(req);
     need(isInt(p.refiningPaise, 0, 10_000_000) && isInt(p.testingPaise, 0, 10_000_000), 'charges required');
     const txId = crypto.randomUUID();

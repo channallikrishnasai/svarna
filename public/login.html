@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWARNA · Shop sign-in</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="/">SWARNA</a><b>Shop sign-in</b></header>
+<main class="phone" style="margin-top:2rem">
+  <section class="panel">
+    <h2>Sign in</h2>
+    <p class="small mute">For jewellers and their staff. Customers don't sign in: they scan the counter QR.</p>
+    <form id="f" autocomplete="on">
+      <label for="u">Username</label><input id="u" name="username" autocomplete="username" required maxlength="30">
+      <label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required minlength="8">
+      <p><button type="submit" id="go">Sign in</button></p>
+      <p id="msg" class="small" role="alert"></p>
+    </form>
+  </section>
+</main>
+<script type="module">
+  const next = new URLSearchParams(location.search).get('next') || '/console.html';
+  const safe = next.startsWith('/') && !next.startsWith('//') ? next : '/console.html';
+  document.getElementById('f').onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById('msg'), go = document.getElementById('go');
+    go.disabled = true; msg.textContent = '';
+    try {
+      const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.innerHTML = `<span class="bad">${j.error || 'Could not sign in.'}</span>`; go.disabled = false; return; }
+      location.replace(safe);
+    } catch { msg.innerHTML = '<span class="bad">No connection to the counter computer.</span>'; go.disabled = false; }
+  };
+</script>
+</body>
+</html>

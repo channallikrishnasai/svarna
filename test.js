@@ -61,3 +61,13 @@ console.log('ok: valuation, fairness, chain and signature checks pass');
   assert.equal(r.lossPct, 10); assert.equal(r.flag, true);
 }
 console.log('ok: stock register and karigar ledger folding pass');
+
+// Shop passwords: stored as scrypt hashes, checked in constant time.
+{
+  const { hashPassword, checkPassword } = await import('./auth.mjs');
+  const u = await hashPassword('correct-horse-battery');
+  assert.notEqual(u.hash, 'correct-horse-battery');
+  assert.equal(await checkPassword('correct-horse-battery', u), true);
+  assert.equal(await checkPassword('correct-horse-batter', u), false);
+}
+console.log('ok: shop passwords hash and check');

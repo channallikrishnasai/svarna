@@ -1,4 +1,6 @@
 import { mountScene } from '/scene.js';
+import { wireLogout } from '/ui.js';
+wireLogout(document.getElementById('logout'));
 import { $, api, live, toast, renderLines, esc } from '/ui.js';
 import { valuate, fmt } from '/shared/core.js';
 

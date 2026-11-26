@@ -102,3 +102,11 @@ export function renderLines(ul, lines, opts) {
   });
 }
 
+
+// Sign out from any shop page; the server forgets the session.
+export function wireLogout(btn) {
+  btn?.addEventListener('click', async () => {
+    await fetch('/api/logout', { method: 'POST' });
+    location.href = '/login.html';
+  });
+}
