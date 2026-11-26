@@ -1,0 +1,74 @@
+import { mountScene } from '/scene.js';
+import { $, api, toast, esc } from '/ui.js';
+import { valuate, verifyChain, fmt } from '/shared/core.js';
+
+const scene = mountScene($('#bg'), { mini: true });
+const h = new URLSearchParams(location.hash.slice(1));
+const txId = h.get('tx'), share = h.get('s');
+const pp = JSON.parse(localStorage.getItem('swarna.passport') || '{}');
+let bundle = null; // { events, pub, token? }
+
+async function init() {
+  if (txId && pp[txId]?.pub) bundle = pp[txId];
+  else if (txId && share) {
+    try { const r = await api(`tx/${txId}/receipt?s=${encodeURIComponent(share)}`); bundle = { events: r.events, pub: r.pub, expires: r.expires }; }
+    catch (e) { $('#load').hidden = false; return toast(e.message, 'err'); }
+  }
+  if (!bundle) { $('#load').hidden = false; return; }
+  show();
+}
+
+$('#file').onchange = async (e) => {
+  try { const b = JSON.parse(await e.target.files[0].text()); if (!Array.isArray(b.events) || typeof b.pub !== 'string') throw 0; bundle = b; show(); }
+  catch { toast('Not a SWARNA receipt file.', 'err'); }
+};
+
+function show() {
+  const s = valuate(bundle.events), r = s.receipt;
+  $('#rc').hidden = $('#vf').hidden = false;
+  $('#sh').hidden = !bundle.token;
+  $('#rc').innerHTML = `<h2>${r ? esc(r.receiptNo) : 'Incomplete record'}</h2>
+    <p><b>${esc(s.shop)}</b> ${s.demo ? '<span class="demo-badge">DEMO</span>' : ''}<br><span class="mute small">${r ? new Date(r.ev.ts).toLocaleString() : ''}</span></p>
+    <p>Outcome: <b>${r ? (r.outcome === 'accepted' ? 'Offer accepted · ' + fmt(r.offerPaise, 'paise') : 'Offer declined') : '—'}</b></p>
+    <table class="kv">${s.lines.map((l) => `<tr><td>${esc(l.label)}</td><td>${esc(fmt(l.value, l.unit))}<br><span class="small mute">${esc(l.source)}</span></td></tr>`).join('')}</table>
+    <p class="small mute">Not proof of ownership, identity after melting, or loan eligibility.</p>`;
+  if (bundle.expires) $('#rc').insertAdjacentHTML('beforeend', `<p class="small mute">Shared link valid until ${new Date(bundle.expires).toLocaleString()}.</p>`);
+  verify();
+}
+
+const yes = (ok, a, b) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? a : b}</span>`;
+function verify() {
+  const v = verifyChain(bundle.events, bundle.pub);
+  $('#vt').innerHTML = [
+    ['Transaction ID', v.found ? `<code>${esc(v.txId)}</code>` : yes(false, '', 'Not found')],
+    ['Chain integrity (hashes link)', yes(v.chainOk, `Valid · ${bundle.events.length} events`, `Broken at event ${v.brokenAt}`)],
+    ['Issuer signature', yes(v.sigOk, 'Valid (Ed25519)', `Invalid at event ${v.badSigAt}`) + `<br><span class="small mute">key ${bundle.pub.slice(0, 16)}…</span>`],
+    ['Customer consent', v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded')],
+    ['Transaction timestamp', v.ts ? new Date(v.ts).toLocaleString() : '—'],
+    ['Measurement source', v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—'],
+    ['Revocation / issuer copy', '<span class="mute">Needs a connection: use Online check</span>'],
+  ].map(([k, val]) => `<tr><td>${k}</td><td>${val}</td></tr>`).join('');
+  if (v.chainOk && v.sigOk) scene.pulse('done'); else scene.pulse('flag');
+}
+$('#verify').onclick = verify;
+$('#online').onclick = async () => {
+  try {
+    const r = await api('verify', { body: { events: bundle.events } });
+    const row = $('#vt').rows[6].cells[1];
+    row.innerHTML = yes(r.knownToIssuer && r.matchesIssuerCopy && r.sigOk, 'Issuer holds the identical chain', r.knownToIssuer ? 'Differs from the issuer copy' : 'Unknown to this issuer');
+  } catch (e) { toast('Offline: ' + e.message, 'err'); }
+};
+$('#dl').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ events: bundle.events, pub: bundle.pub }, null, 1)], { type: 'application/json' }));
+  a.download = `swarna-receipt-${bundle.events[0].txId.slice(0, 8)}.json`; a.click();
+};
+$('#share').onclick = async () => {
+  try {
+    const { s, exp } = await api(`tx/${txId}/share`, { token: bundle.token, body: {} });
+    const { lanUrl } = await api('info');
+    const url = `${lanUrl}/receipt.html#tx=${txId}&s=${s}`;
+    $('#shareOut').innerHTML = `<div class="qr">${await (await fetch('/api/qr?d=' + encodeURIComponent(url))).text()}</div><p class="small mute" style="text-align:center">Expires ${new Date(exp).toLocaleString()}</p>`;
+  } catch (e) { toast(e.message, 'err'); }
+};
+init();

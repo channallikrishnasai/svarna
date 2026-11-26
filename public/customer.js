@@ -1,0 +1,110 @@
+import { mountScene } from '/scene.js';
+import { $, api, live, toast, renderLines, explain, flagText, speak, esc } from '/ui.js';
+import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS } from '/shared/core.js';
+
+const h = new URLSearchParams(location.hash.slice(1));
+const txId = h.get('tx'), token = h.get('t');
+const scene = mountScene($('#mini'), { mini: true });
+let lang = localStorage.getItem('swarna.lang') || 'kn';
+let state = null, events = [], alerted = new Set(), lastSeq = -1;
+
+const post = (type, payload = {}) => api(`tx/${txId}/events`, { token, body: { type, payload } }).catch((e) => toast(e.message, 'err'));
+function say(text) { $('#speech').textContent = text; const warn = speak(text, lang); if (warn) toast(warn); }
+
+document.querySelectorAll('.langs button').forEach((b) => {
+  b.setAttribute('aria-pressed', b.dataset.l === lang);
+  b.onclick = () => { lang = b.dataset.l; localStorage.setItem('swarna.lang', lang); document.querySelectorAll('.langs button').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+});
+$('#lines').onclick = (e) => {
+  const b = e.target.closest('.why'); if (!b) return;
+  say(explain(state.lines.find((l) => l.key === b.dataset.key), lang));
+};
+
+if (!txId || !token) $('#frozen').textContent = 'Scan the counter QR code to join.';
+else live(txId, token, render, (s, msg) => { $('#status').textContent = s === 'error' ? msg : s; $('#status').className = 'status ' + s; });
+
+function render(evs) {
+  events = evs; state = valuate(evs);
+  $('#shop').textContent = state.shop || '';
+  if (state.posted) $('#frozen').innerHTML = `Shop charges frozen at <b>${new Date(state.frozenAt).toLocaleTimeString()}</b>: refining ${fmt(state.posted.refining, 'paise')}, testing ${fmt(state.posted.testing, 'paise')}.`;
+  renderLines($('#lines'), state.lines);
+  const newest = evs.at(-1);
+  if (lastSeq >= 0 && newest.seq > lastSeq) scene.pulse(newest.type === 'ReceiptIssued' ? 'done' : 'line');
+  lastSeq = newest.seq;
+
+  for (const f of state.flags) {
+    const k = f.ev.seq;
+    if (alerted.has(k)) continue;
+    alerted.add(k);
+    if (state.drs.some((d) => d.seq > k)) continue; // already reviewed
+    navigator.vibrate?.([220, 120, 220]); scene.pulse('flag');
+    $('#fBody').innerHTML = `${esc(DEDUCTIONS[f.name] || f.name)}: entered <b>${fmt(f.entered, 'paise')}</b>, posted <b>${fmt(f.posted, 'paise')}</b>.`;
+    $('#fYes').onclick = async () => { $('#flagModal').hidden = true; await post('DRSRequested', { name: f.name }); replay(f); };
+    $('#flagModal').hidden = false;
+    say(flagText(lang));
+  }
+  renderOffer(); renderConsent();
+}
+$('#fNo').onclick = () => { $('#flagModal').hidden = true; };
+
+// Gold DRS: walk the evidence step by step. Evidence, never an accusation.
+function replay(f) {
+  const posted = events.find((e) => e.type === 'ChargesFrozen');
+  const g = state.m.gross;
+  const steps = [
+    `<h3>1 · Posted charge</h3><p>${esc(DEDUCTIONS[f.name] || f.name)} posted at <b>${fmt(f.posted, 'paise')}</b>, frozen at <b>${new Date(posted.ts).toLocaleTimeString()}</b>, before testing started.</p><p class="small mute">Event #${posted.seq} · ${posted.hash.slice(0, 24)}…</p>`,
+    `<h3>2 · Entered deduction</h3><p>Entered <b>${fmt(f.entered, 'paise')}</b> at <b>${new Date(f.ev.ts).toLocaleTimeString()}</b>, entered by hand.</p><p class="small mute">Event #${f.ev.seq} · ${f.ev.hash.slice(0, 24)}…</p>`,
+    g ? `<h3>3 · Scale evidence</h3>${g.frameHash ? `<img src="/api/frame/${g.frameHash}" alt="Scale frame">` : '<p class="mute">No camera frame for this reading.</p>'}<p>${fmt(g.valueMg, 'mg')}, ${esc(state.lines[0].source)}, at ${new Date(g.ev.ts).toLocaleTimeString()}.</p>${g.frameHash ? `<p class="small mute">Frame SHA-256 ${g.frameHash.slice(0, 24)}…</p>` : ''}` : '<h3>3 · Scale evidence</h3><p class="mute">No scale reading recorded yet.</p>',
+    `<h3>4 · Every input's source</h3><table class="kv">${state.lines.filter((l) => l.ev).map((l) => `<tr><td>${esc(l.label)}</td><td>${esc(fmt(l.value, l.unit))}<br><span class="small mute">${esc(l.source)}</span></td></tr>`).join('')}</table>`,
+    `<h3>5 · The rule that fired</h3><p><b>${esc(f.rule)}</b></p><p class="mute">Deterministic rule: compare each entered deduction with the frozen posted charge. No AI was involved.</p>`,
+    `<h3>6 · A person decides</h3><p>This shows the evidence. It does not accuse anyone. The jeweller can correct the deduction or explain it, and you decide whether to accept the offer.</p>`,
+  ];
+  let i = 0;
+  const show = () => {
+    $('#drsStep').innerHTML = `<div class="drs-step">${steps[i]}</div>`;
+    $('#dots').innerHTML = steps.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
+    $('#dBack').disabled = i === 0; $('#dNext').textContent = i === steps.length - 1 ? 'Close' : 'Next';
+  };
+  $('#dBack').onclick = () => { i--; show(); };
+  $('#dNext').onclick = () => { if (i === steps.length - 1) $('#drsModal').hidden = true; else { i++; show(); } };
+  show(); $('#drsModal').hidden = false;
+}
+
+function renderOffer() {
+  const el = $('#offer');
+  if (state.decision) {
+    el.innerHTML = state.decision.type === 'OfferAccepted' ? `<p class="ok">You accepted ${fmt(state.offer.offerPaise, 'paise')}.</p>` : '<p>You declined the offer. The evidence above stays on your screen.</p>';
+    return;
+  }
+  if (!state.offer) { el.innerHTML = '<p class="mute">Waiting for the jeweller to present the offer.</p>'; return; }
+  if (state.stale) { el.innerHTML = '<p class="mute">The jeweller changed an input after presenting. Waiting for an updated offer.</p>'; return; }
+  el.innerHTML = `<p style="font-size:1.8rem;margin:.2rem 0" class="l-val">${fmt(state.offer.offerPaise, 'paise')}</p>
+    ${state.offer.openFlags ? `<p class="bad">${state.offer.openFlags} deduction(s) are above the posted charges.</p>` : '<p class="ok">All deductions are within posted charges.</p>'}
+    <p class="small mute">Check every line above before deciding. Declining keeps the evidence you've already seen.</p>
+    <div class="row"><button id="acc">Accept offer</button><button class="ghost" id="dec">Decline</button></div>`;
+  $('#acc').onclick = () => post('OfferAccepted', { valuationHash: state.offer.ev.hash });
+  $('#dec').onclick = () => post('OfferDeclined');
+}
+
+function renderConsent() {
+  const el = $('#consentPanel');
+  el.hidden = !state.decision;
+  if (!state.decision) return;
+  if (state.receipt) {
+    const pp = JSON.parse(localStorage.getItem('swarna.passport') || '{}');
+    pp[txId] = { events, pub: null, token, savedAt: pp[txId]?.savedAt || new Date().toISOString() };
+    api(`tx/${txId}`, { token }).then((r) => { pp[txId].pub = r.pub; pp[txId].events = r.events; localStorage.setItem('swarna.passport', JSON.stringify(pp)); });
+    el.innerHTML = `<h2>Signed receipt</h2><p class="ok">Receipt ${esc(state.receipt.receiptNo)} is in your Swarna Passport on this phone.</p>
+      <div class="row"><a class="btn" href="/receipt.html#tx=${txId}">Open receipt &amp; verify</a><a class="btn ghost" href="/passport.html">Passport</a></div>`;
+    return;
+  }
+  if (state.consent?.type === 'ConsentDeclined') { el.innerHTML = '<h2>No receipt stored</h2><p class="mute">' + esc(CONSENT.ifDecline) + '</p>'; return; }
+  el.innerHTML = `<h2>Keep the proof?</h2><p>${esc(CONSENT.purpose)}</p>
+    <p class="small mute">Fields stored in the receipt:</p><ul class="small">${CONSENT.fields.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
+    <p class="small mute">Not collected: ${esc(CONSENT.notShared.join('; '))}</p>
+    <p class="small"><b>If you decline:</b> ${esc(CONSENT.ifDecline)}</p>
+    <p class="small mute">Consent text version ${esc(CONSENT.version)} · ${consentHash().slice(0, 16)}…</p>
+    <div class="row"><button id="cYes">I consent: create my receipt</button><button class="ghost" id="cNo">No thanks</button></div>`;
+  $('#cYes').onclick = () => post('ConsentGiven', { version: CONSENT.version, textHash: consentHash() });
+  $('#cNo').onclick = () => post('ConsentDeclined');
+}

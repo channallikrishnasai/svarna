@@ -1,0 +1,238 @@
+// SWARNA prototype server: append-only signed event log, live WebSocket sessions, static files.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import QRCode from 'qrcode';
+import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const DATA = path.join(ROOT, 'data');
+const PORT = +process.env.PORT || 3000;
+fs.mkdirSync(path.join(DATA, 'frames'), { recursive: true });
+
+// Issuer key: generated once, kept out of every response.
+const KEYF = path.join(DATA, 'issuer.key');
+if (!fs.existsSync(KEYF)) fs.writeFileSync(KEYF, newSecret(), { mode: 0o600 });
+const SECRET = fs.readFileSync(KEYF, 'utf8').trim();
+const PUB = publicOf(SECRET);
+
+// Event log: one JSON line per event, never rewritten.
+const LOG = path.join(DATA, 'events.jsonl');
+const SESS = path.join(DATA, 'sessions.json');
+const txs = new Map(); // txId -> events[]
+if (fs.existsSync(LOG)) for (const line of fs.readFileSync(LOG, 'utf8').split('\n')) {
+  if (!line) continue;
+  const ev = JSON.parse(line);
+  if (!txs.has(ev.txId)) txs.set(ev.txId, []);
+  txs.get(ev.txId).push(ev);
+}
+const sessions = fs.existsSync(SESS) ? JSON.parse(fs.readFileSync(SESS, 'utf8')) : {}; // txId -> {j, c, shares:{token:exp}}
+const saveSessions = () => fs.writeFileSync(SESS, JSON.stringify(sessions));
+const subs = new Map(); // txId -> Set<ws>
+
+function append(txId, type, actor, payload) {
+  const evs = txs.get(txId) || [];
+  const prev = evs.at(-1);
+  const ev = signEvent({ txId, seq: evs.length, ts: new Date().toISOString(), type, actor, payload, prevHash: prev ? prev.hash : 'GENESIS' }, SECRET);
+  fs.appendFileSync(LOG, JSON.stringify(ev) + '\n');
+  evs.push(ev); txs.set(txId, evs);
+  for (const ws of subs.get(txId) || []) ws.send(JSON.stringify({ event: ev }));
+  return ev;
+}
+
+const tok = () => crypto.randomBytes(16).toString('hex');
+const isInt = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max;
+const role = (txId, t) => { const s = sessions[txId]; return !s || !t ? null : t === s.j ? 'jeweller' : t === s.c ? 'customer' : null; };
+class Bad extends Error {}
+const need = (cond, msg) => { if (!cond) throw new Bad(msg); };
+
+function lanUrl() {
+  for (const list of Object.values(os.networkInterfaces()))
+    for (const i of list || []) if (i.family === 'IPv4' && !i.internal) return `http://${i.address}:${PORT}`;
+  return `http://localhost:${PORT}`;
+}
+
+// Optional vision reader (e.g. a Lyzr agent behind an HTTP endpoint): POST {imageBase64} -> {valueG, confidence}.
+async function readScale(jpegB64) {
+  if (!process.env.SCALE_READER_URL) return null;
+  const r = await fetch(process.env.SCALE_READER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imageBase64: jpegB64 }) });
+  if (!r.ok) return null;
+  const { valueG, confidence } = await r.json();
+  return typeof valueG === 'number' && typeof confidence === 'number' ? { valueMg: Math.round(valueG * 1000), confidence } : null;
+}
+
+function saveFrame(dataUrl) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl || '');
+  need(m, 'frame must be a JPEG data URL');
+  const buf = Buffer.from(m[1], 'base64');
+  need(buf.length < 300_000, 'frame too large');
+  const h = sha(new Uint8Array(buf));
+  fs.writeFileSync(path.join(DATA, 'frames', h + '.jpg'), buf);
+  return h;
+}
+
+// Jeweller inputs: validated here, never trusted from the client shape.
+function jewellerEvent(txId, type, p) {
+  const s = valuate(txs.get(txId));
+  need(!s.receipt, 'transaction closed');
+  switch (type) {
+    case 'MeasurementRecorded': {
+      need(['gross', 'stones', 'fineness'].includes(p.field), 'bad field');
+      if (p.field === 'fineness') {
+        need(isInt(p.value, 1, 999), 'fineness 1–999'); need(['hallmark', 'manual'].includes(p.source), 'bad source');
+        return append(txId, type, 'jeweller', { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined });
+      }
+      need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); need(['scale', 'manual'].includes(p.source), 'bad source');
+      const out = { field: p.field, valueMg: p.valueMg, source: p.source };
+      if (p.source === 'scale') { out.frameHash = saveFrame(p.frame); out.byHand = !!p.byHand; if (isInt(p.confidencePct, 0, 100)) out.confidencePct = p.confidencePct; }
+      if (p.field === 'stones') need(!s.m.gross || p.valueMg <= s.m.gross.valueMg, 'components exceed gross weight');
+      return append(txId, type, 'jeweller', out);
+    }
+    case 'RateRecorded':
+      need(isInt(p.ratePaise, 1, 100_000_000), 'bad rate');
+      return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'reference', asOf: new Date().toISOString() });
+    case 'DeductionEntered': {
+      need(typeof p.name === 'string' && /^[a-z]{2,20}$/.test(p.name), 'bad name'); need(isInt(p.amountPaise, 0, 100_000_000), 'bad amount');
+      const ev = append(txId, type, 'jeweller', { name: p.name, amountPaise: p.amountPaise, source: 'manual' });
+      const flag = checkDeduction(s.posted, p.name, p.amountPaise);
+      if (flag) append(txId, 'DeductionFlagged', 'rules', { name: p.name, rule: flag.rule, postedPaise: flag.posted, enteredPaise: flag.entered, eventSeq: ev.seq });
+      return ev;
+    }
+    case 'ValuationGenerated':
+      need(s.offerPaise !== null, 'inputs incomplete');
+      return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
+        lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });
+  }
+  need(false, 'type not allowed');
+}
+
+function customerEvent(txId, type, p) {
+  const s = valuate(txs.get(txId));
+  need(!s.receipt, 'transaction closed');
+  switch (type) {
+    case 'DRSRequested':
+      need(s.flags.some((f) => f.name === p.name), 'no open flag');
+      return append(txId, type, 'customer', { name: p.name });
+    case 'OfferAccepted':
+      need(s.offer && !s.stale, 'no current offer'); need(p.valuationHash === s.offer.ev.hash, 'offer changed, review again');
+      return append(txId, type, 'customer', { valuationHash: p.valuationHash });
+    case 'OfferDeclined':
+      return append(txId, type, 'customer', { valuationHash: s.offer?.ev.hash ?? null });
+    case 'ConsentGiven': {
+      need(s.decision, 'decide on the offer first');
+      need(p.version === CONSENT.version && p.textHash === consentHash(), 'consent text mismatch');
+      const ev = append(txId, type, 'customer', { version: CONSENT.version, textHash: p.textHash });
+      append(txId, 'ReceiptIssued', 'issuer', { receiptNo: 'SW-' + txId.slice(0, 8).toUpperCase(), outcome: s.decision.type === 'OfferAccepted' ? 'accepted' : 'declined',
+        offerPaise: s.decision.type === 'OfferAccepted' ? s.offer.offerPaise : null, shop: s.shop, demo: s.demo });
+      return ev;
+    }
+    case 'ConsentDeclined':
+      return append(txId, type, 'customer', {});
+  }
+  need(false, 'type not allowed');
+}
+
+// ---- HTTP ----
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
+const STATIC = [['/vendor/three/', 'node_modules/three/'], ['/vendor/@noble/', 'node_modules/@noble/'], ['/shared/', 'shared/'], ['/', 'public/']];
+
+function serveStatic(req, res, url) {
+  let p = url.pathname === '/' ? '/index.html' : url.pathname;
+  for (const [prefix, dir] of STATIC) if (p.startsWith(prefix)) {
+    const base = path.join(ROOT, dir), file = path.join(base, decodeURIComponent(p.slice(prefix.length)));
+    if (!file.startsWith(base)) break;
+    return fs.readFile(file, (err, buf) => {
+      if (err) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      res.end(buf);
+    });
+  }
+  res.writeHead(404); res.end('not found');
+}
+
+const body = (req) => new Promise((ok, fail) => {
+  let n = 0; const chunks = [];
+  req.on('data', (c) => { n += c.length; if (n > 600_000) { fail(new Bad('body too large')); req.destroy(); } else chunks.push(c); });
+  req.on('end', () => { try { ok(chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}); } catch { fail(new Bad('bad json')); } });
+});
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+
+async function api(req, res, url) {
+  const parts = url.pathname.split('/').filter(Boolean); // api, tx, :id, ...
+  const t = req.headers['x-token'];
+  if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, scaleReader: !!process.env.SCALE_READER_URL });
+  if (req.method === 'GET' && parts[1] === 'qr') {
+    const d = url.searchParams.get('d') || ''; need(d.length < 600, 'too long');
+    res.writeHead(200, { 'content-type': 'image/svg+xml' });
+    return res.end(await QRCode.toString(d, { type: 'svg', margin: 1, color: { dark: '#1a1206', light: '#fff8e6' } }));
+  }
+  if (req.method === 'GET' && parts[1] === 'frame') {
+    need(/^[0-9a-f]{64}$/.test(parts[2] || ''), 'bad hash');
+    return fs.readFile(path.join(DATA, 'frames', parts[2] + '.jpg'), (e, b) => { if (e) return json(res, 404, { error: 'no frame' }); res.writeHead(200, { 'content-type': 'image/jpeg' }); res.end(b); });
+  }
+  if (req.method === 'POST' && parts[1] === 'verify') {
+    const { events } = await body(req); need(Array.isArray(events) && events.length, 'events required');
+    const server = txs.get(events[0].txId) || [];
+    return json(res, 200, { ...verifyChain(events, PUB), knownToIssuer: server.length > 0, matchesIssuerCopy: server.length > 0 && server.at(-1).hash === events.at(-1).hash && server.length === events.length });
+  }
+  if (req.method === 'POST' && parts[1] === 'scale-read') {
+    const { frame } = await body(req); const m = /^data:image\/jpeg;base64,(.+)$/.exec(frame || ''); need(m, 'frame required');
+    return json(res, 200, { reading: await readScale(m[1]).catch(() => null) });
+  }
+  if (parts[1] !== 'tx') return json(res, 404, { error: 'unknown' });
+
+  if (req.method === 'POST' && parts.length === 2) {
+    const p = await body(req);
+    need(isInt(p.refiningPaise, 0, 10_000_000) && isInt(p.testingPaise, 0, 10_000_000), 'charges required');
+    const txId = crypto.randomUUID();
+    sessions[txId] = { j: tok(), c: tok(), shares: {} }; saveSessions();
+    append(txId, 'TransactionCreated', 'jeweller', { shop: String(p.shop || 'Demo Jewellers').slice(0, 60), demo: true });
+    append(txId, 'ChargesFrozen', 'jeweller', { refiningPaise: p.refiningPaise, testingPaise: p.testingPaise });
+    return json(res, 200, { txId, jToken: sessions[txId].j, cToken: sessions[txId].c });
+  }
+  const txId = parts[2], evs = txs.get(txId);
+  need(evs, 'not found');
+
+  if (req.method === 'GET' && parts[3] === 'receipt') { // shared link: expiring token, read-only
+    const exp = sessions[txId]?.shares?.[url.searchParams.get('s')];
+    if (!exp || exp < Date.now()) return json(res, 403, { error: 'link expired or invalid' });
+    need(valuate(evs).receipt, 'no receipt');
+    return json(res, 200, { events: evs, pub: PUB, expires: exp });
+  }
+  const r = role(txId, t);
+  if (!r) return json(res, 403, { error: 'invalid token' });
+  if (req.method === 'GET' && parts.length === 3) return json(res, 200, { events: evs, pub: PUB, role: r });
+  if (req.method === 'POST' && parts[3] === 'events') {
+    const { type, payload = {} } = await body(req);
+    const ev = r === 'jeweller' ? jewellerEvent(txId, type, payload) : customerEvent(txId, type, payload);
+    return json(res, 200, { ok: true, seq: ev.seq });
+  }
+  if (req.method === 'POST' && parts[3] === 'share' && r === 'customer') {
+    need(valuate(evs).receipt, 'no receipt');
+    const s = tok(), exp = Date.now() + 24 * 3600_000;
+    sessions[txId].shares[s] = exp; saveSessions();
+    return json(res, 200, { s, exp });
+  }
+  json(res, 404, { error: 'unknown' });
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, 'http://x');
+  if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url);
+  try { await api(req, res, url); }
+  catch (e) { if (e instanceof Bad) json(res, 400, { error: e.message }); else { console.error(e); json(res, 500, { error: 'server error' }); } }
+});
+
+new WebSocketServer({ server, path: '/ws' }).on('connection', (ws, req) => {
+  const u = new URL(req.url, 'http://x'), txId = u.searchParams.get('tx');
+  if (!role(txId, u.searchParams.get('t'))) return ws.close(4003, 'invalid token');
+  if (!subs.has(txId)) subs.set(txId, new Set());
+  subs.get(txId).add(ws);
+  ws.on('close', () => subs.get(txId).delete(ws));
+});
+
+server.listen(PORT, () => console.log(`SWARNA running\n  Console:  http://localhost:${PORT}/console.html\n  Phones:   ${lanUrl()} (same Wi-Fi or hotspot)`));

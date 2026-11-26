@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SWARNA · Receipt</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+</head>
+<body>
+<canvas class="bg" id="bg" aria-hidden="true" style="opacity:.35"></canvas>
+<header class="top"><a class="brand" href="/">SWARNA</a><b>Receipt</b><a href="/passport.html">Passport</a></header>
+<main class="phone">
+  <section class="panel" id="load" hidden>
+    <h2>Verify a receipt</h2>
+    <p class="mute">Open a receipt from your Passport, scan a receipt QR, or load a downloaded receipt file. The signature is checked on this device.</p>
+    <label for="file">Receipt file (.json)</label><input type="file" id="file" accept="application/json,.json">
+  </section>
+  <section class="panel" id="rc" hidden></section>
+  <section class="panel" id="vf" hidden>
+    <h2>Verify Transaction</h2>
+    <p class="small mute">Each row is computed now, from the chain itself, on this device.</p>
+    <p><button id="verify">Verify on this device</button> <button class="ghost" id="online">Online check with issuer</button></p>
+    <table class="kv" id="vt"></table>
+    <p class="small mute">Hashing detects changes made after issuance; the signature shows who issued it. Neither proves the original weight or purity was correct. That is why every input keeps its source label.</p>
+  </section>
+  <section class="panel" id="sh" hidden>
+    <h2>Share</h2>
+    <p class="small mute">Creates a read-only link that expires in 24 hours. No personal details are in the QR.</p>
+    <div class="row"><button id="share">Show QR for another phone</button><button class="ghost" id="dl">Download receipt</button></div>
+    <div id="shareOut"></div>
+  </section>
+</main>
+<script type="module" src="/receipt.js"></script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWARNA · Passport</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+</head>
+<body>
+<canvas class="bg" id="bg" aria-hidden="true" style="opacity:.5"></canvas>
+<header class="top"><a class="brand" href="/">SWARNA</a><b>Swarna Passport</b></header>
+<main class="phone">
+  <section class="panel">
+    <h2>Your family's receipts</h2>
+    <p class="small mute">Stored only on this phone. You decide who sees each one; share links expire.</p>
+    <ul class="lines" id="list"></ul>
+  </section>
+</main>
+<script type="module">
+  import { mountScene } from '/scene.js';
+  import { valuate, verifyChain, fmt } from '/shared/core.js';
+  import { esc } from '/ui.js';
+  mountScene(document.getElementById('bg'), { mini: true });
+  const pp = JSON.parse(localStorage.getItem('swarna.passport') || '{}');
+  const ul = document.getElementById('list');
+  function draw() {
+    const ids = Object.keys(pp).sort((a, b) => pp[b].savedAt.localeCompare(pp[a].savedAt));
+    ul.innerHTML = ids.length ? ids.map((id, i) => {
+      const s = valuate(pp[id].events), v = pp[id].pub ? verifyChain(pp[id].events, pp[id].pub) : null, r = s.receipt;
+      return `<li class="line arrive" style="animation-delay:${i * 80}ms"><div class="l-main"><span class="l-label">${esc(r?.receiptNo || id.slice(0, 8))} · ${esc(s.shop)}</span>
+        <span class="l-val">${r?.outcome === 'accepted' ? fmt(r.offerPaise, 'paise') : 'declined'}</span></div>
+        <div class="l-meta"><span class="ts">${new Date(pp[id].savedAt).toLocaleString()}</span>
+        <span class="${v && v.chainOk && v.sigOk ? 'ok' : 'bad'}">${v && v.chainOk && v.sigOk ? '✓ signature valid' : '✗ check failed'}</span>
+        <a class="why btn" href="/receipt.html#tx=${id}">Open</a><button class="ghost" data-del="${id}" style="padding:.2rem .7rem;font-size:.8rem">Remove</button></div></li>`;
+    }).join('') : '<li class="mute">No receipts yet. They appear here after you consent at a Glass Counter.</li>';
+  }
+  ul.onclick = (e) => { const id = e.target.dataset.del; if (id && confirm('Remove this receipt from this phone? The shop keeps its own signed record.')) { delete pp[id]; localStorage.setItem('swarna.passport', JSON.stringify(pp)); draw(); } };
+  draw();
+</script>
+</body>
+</html>

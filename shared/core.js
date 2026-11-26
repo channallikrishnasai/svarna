@@ -1,0 +1,152 @@
+// Shared by server and browser: canonical JSON, hashing, signatures, valuation, fairness rules.
+// No AI here, ever. Money is integer paise, weight is integer milligrams.
+import * as ed from '@noble/ed25519';
+import { sha256, sha512 } from '@noble/hashes/sha2.js';
+ed.hashes.sha512 = sha512;
+
+const enc = new TextEncoder();
+export const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+export const unhex = (h) => Uint8Array.from(h.match(/../g) || [], (x) => parseInt(x, 16));
+export const sha = (s) => hex(sha256(typeof s === 'string' ? enc.encode(s) : s));
+
+// Canonical JSON: sorted keys, integers only (floats would make hashes platform-dependent).
+export function canon(v) {
+  if (v === null || typeof v === 'boolean' || typeof v === 'string') return JSON.stringify(v);
+  if (typeof v === 'number') {
+    if (!Number.isSafeInteger(v)) throw new Error('canon: non-integer number ' + v);
+    return String(v);
+  }
+  if (Array.isArray(v)) return '[' + v.map(canon).join(',') + ']';
+  if (typeof v === 'object') {
+    return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort()
+      .map((k) => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}';
+  }
+  throw new Error('canon: unsupported ' + typeof v);
+}
+
+export const bodyOf = ({ hash, sig, ...body }) => body;
+export const eventHash = (ev) => sha(canon(bodyOf(ev)));
+export const newSecret = () => hex(ed.utils.randomSecretKey());
+export const publicOf = (secretHex) => hex(ed.getPublicKey(unhex(secretHex)));
+
+export function signEvent(body, secretHex) {
+  const hash = sha(canon(body));
+  return { ...body, hash, sig: hex(ed.sign(unhex(hash), unhex(secretHex))) };
+}
+
+// Verify Transaction: every row is recomputed from the chain itself.
+export function verifyChain(events, pubHex) {
+  const r = { txId: events[0]?.txId || null, found: events.length > 0, chainOk: true, brokenAt: null,
+    sigOk: true, badSigAt: null, consent: null, ts: events[0]?.ts || null, sources: [] };
+  let prev = 'GENESIS';
+  events.forEach((ev, i) => {
+    let ok = ev.seq === i && ev.txId === r.txId && ev.prevHash === prev;
+    try { ok = ok && eventHash(ev) === ev.hash; } catch { ok = false; }
+    if (!ok && r.chainOk) { r.chainOk = false; r.brokenAt = i; }
+    let sigOk = false;
+    try { sigOk = ed.verify(unhex(ev.sig), unhex(ev.hash), unhex(pubHex)); } catch {}
+    if (!sigOk && r.sigOk) { r.sigOk = false; r.badSigAt = i; }
+    prev = ev.hash;
+    if (ev.type === 'ConsentGiven') r.consent = ev.payload.version;
+    if (ev.type === 'MeasurementRecorded') r.sources.push({ field: ev.payload.field, source: sourceLabel(ev.payload) });
+  });
+  return r;
+}
+
+// ---- Shop & consent texts (versioned: the version she saw is stored with her consent) ----
+export const CONSENT = {
+  version: 'consent-v1',
+  purpose: 'To keep your receipt in your Swarna Passport.',
+  fields: ['Shop name', 'Weights and purity as recorded', 'Rate, charges and final offer', 'Timestamps and evidence hashes', 'Your accept/decline decision'],
+  notShared: ['Your name, phone number or address (never collected)'],
+  ifDecline: 'No receipt is stored. Everything you already saw on this screen stays visible until you close it.',
+};
+export const consentHash = () => sha(canon(CONSENT));
+
+export const DEDUCTIONS = { refining: 'Refining charge', testing: 'Testing charge' };
+export const FIELDS = { gross: 'Gross weight', stones: 'Separately measured non-gold components', fineness: 'Recorded fineness' };
+
+export function sourceLabel(p) {
+  switch (p.source) {
+    case 'scale': return p.byHand ? 'read from scale, confirmed by hand' : 'read from scale';
+    case 'hallmark': return 'recorded from hallmark information (not independently tested)';
+    case 'posted': return 'posted shop charge';
+    case 'reference': return 'reference rate (DEMO)';
+    default: return 'entered by hand';
+  }
+}
+
+// Fairness rule: deterministic comparison with the frozen, posted charge.
+export function checkDeduction(posted, name, amountPaise) {
+  if (!(name in posted)) return { rule: 'R2: deduction not in posted charges', posted: 0, entered: amountPaise };
+  if (amountPaise > posted[name]) return { rule: 'R1: entered deduction exceeds posted charge', posted: posted[name], entered: amountPaise };
+  return null;
+}
+
+// Fold the event log into the current state. Live Mirror, DRS and the receipt all read this.
+export function valuate(events) {
+  const s = { posted: null, frozenAt: null, shop: null, demo: false, m: {}, rate: null, ded: {}, flags: [],
+    lines: [], goldPaise: null, offerPaise: null, offer: null, stale: false, decision: null, consent: null,
+    receipt: null, drs: [], lastInputSeq: -1 };
+  for (const ev of events) {
+    const p = ev.payload;
+    switch (ev.type) {
+      case 'TransactionCreated': s.shop = p.shop; s.demo = !!p.demo; break;
+      case 'ChargesFrozen': s.posted = { refining: p.refiningPaise, testing: p.testingPaise }; s.frozenAt = ev.ts;
+        for (const k in s.posted) s.ded[k] = { amountPaise: s.posted[k], source: 'posted', ev };
+        break;
+      case 'MeasurementRecorded': s.m[p.field] = { ...p, ev }; s.lastInputSeq = ev.seq; break;
+      case 'RateRecorded': s.rate = { ...p, ev }; s.lastInputSeq = ev.seq; break;
+      case 'DeductionEntered': s.ded[p.name] = { ...p, ev }; s.lastInputSeq = ev.seq; break;
+      case 'ValuationGenerated': s.offer = { ...p, ev }; s.decision = null; break;
+      case 'DRSRequested': s.drs.push(ev); break;
+      case 'OfferAccepted': case 'OfferDeclined': s.decision = { type: ev.type, ev }; break;
+      case 'ConsentGiven': case 'ConsentDeclined': s.consent = { type: ev.type, ev }; break;
+      case 'ReceiptIssued': s.receipt = { ...p, ev }; break;
+    }
+  }
+  s.stale = !!s.offer && s.lastInputSeq > s.offer.ev.seq;
+  const L = (key, label, value, unit, src, ev, extra) => s.lines.push({ key, label, value, unit, source: src, ev, ...extra });
+  const g = s.m.gross, st = s.m.stones, f = s.m.fineness;
+  if (g) L('gross', FIELDS.gross, g.valueMg, 'mg', sourceLabel(g), g.ev, { frameHash: g.frameHash });
+  if (st) L('stones', FIELDS.stones, st.valueMg, 'mg', sourceLabel(st), st.ev);
+  if (g && st) {
+    const netMg = g.valueMg - st.valueMg;
+    L('net', 'Net gold-bearing metal weight', netMg, 'mg', 'calculated: gross − components');
+    if (f) {
+      L('fineness', FIELDS.fineness, f.value, '‰', sourceLabel(f), f.ev);
+      const fineUg = BigInt(netMg) * BigInt(f.value); // mg × parts-per-thousand = micrograms
+      L('fine', 'Fine gold equivalent', Number(fineUg), 'ug', 'calculated: net × fineness ÷ 1000');
+      if (s.rate) {
+        L('rate', 'Reference rate (24K, per gram)', s.rate.ratePaise, 'paise', sourceLabel(s.rate), s.rate.ev);
+        s.goldPaise = Number(roundDiv(fineUg * BigInt(s.rate.ratePaise), 1000000n));
+        L('value', 'Gold value', s.goldPaise, 'paise', 'calculated: fine gold × rate');
+        let total = 0;
+        for (const [name, d] of Object.entries(s.ded)) {
+          const flag = s.posted ? checkDeduction(s.posted, name, d.amountPaise) : null;
+          if (flag) s.flags.push({ name, ...flag, ev: d.ev });
+          total += d.amountPaise;
+          L('ded:' + name, DEDUCTIONS[name] || name, -d.amountPaise, 'paise', sourceLabel(d), d.ev, { flag, posted: s.posted?.[name] ?? null, name });
+        }
+        s.offerPaise = s.goldPaise - total;
+        L('offer', 'Final offer', s.offerPaise, 'paise', 'calculated: value − deductions');
+      }
+    }
+  }
+  return s;
+}
+
+// Round half up for non-negative BigInt.
+function roundDiv(n, d) { return (n * 2n + d) / (2n * d); }
+
+const inr = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+export const fmt = (v, unit) => {
+  switch (unit) {
+    case 'mg': return (v / 1000).toFixed(3).replace(/0$/, '') + ' g';
+    case 'ug': return (v / 1e6).toFixed(3) + ' g';
+    case '‰': return v + '/1000';
+    case 'paise': return (v < 0 ? '−' : '') + '₹' + inr.format(Math.abs(v) / 100);
+    default: return String(v);
+  }
+};
+export const spoken = (v, unit) => unit === 'paise' ? String(Math.abs(v) / 100) : unit === 'mg' ? String(v / 1000) : unit === 'ug' ? (v / 1e6).toFixed(3) : String(v);

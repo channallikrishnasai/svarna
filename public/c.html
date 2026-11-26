@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SWARNA · Live Mirror</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">SWARNA</a>
+  <div class="langs" role="group" aria-label="Voice language"><button data-l="kn" aria-pressed="true">ಕನ್ನಡ</button><button data-l="hi" aria-pressed="false">हिंदी</button><button data-l="en" aria-pressed="false">EN</button></div>
+  <span id="status" class="status">connecting</span></header>
+<main class="phone">
+  <div class="hero3d"><canvas id="mini" aria-hidden="true"></canvas></div>
+  <div><span class="demo-badge">DEMO RATE · SAMPLE PIECE</span> <b id="shop"></b></div>
+  <div id="frozen" class="banner">Joining the counter…</div>
+  <section class="panel">
+    <h2>Live Mirror</h2>
+    <p class="small mute">Each line appears as the jeweller enters it, with where it came from. Tap <b>Why?</b> to hear it.</p>
+    <p class="speech" id="speech" aria-live="polite"></p>
+    <ul class="lines" id="lines"></ul>
+  </section>
+  <section class="panel" id="offerPanel"><h2>Offer</h2><div id="offer" class="mute">Waiting for the jeweller to present the offer.</div></section>
+  <section class="panel" id="consentPanel" hidden></section>
+</main>
+
+<div class="modal" id="flagModal" hidden><div class="panel" role="alertdialog" aria-labelledby="fT">
+  <h2 id="fT">⚠ Unusual deduction</h2><p id="fBody"></p><p>Request a Gold DRS review?</p>
+  <div class="row"><button id="fYes">Request review</button><button class="ghost" id="fNo">Not now</button></div>
+</div></div>
+<div class="modal" id="drsModal" hidden><div class="panel" role="dialog" aria-labelledby="dT">
+  <h2 id="dT">Gold DRS · Evidence replay</h2>
+  <div id="drsStep"></div><div class="dots" id="dots"></div>
+  <div class="row"><button class="ghost" id="dBack">Back</button><button id="dNext">Next</button></div>
+</div></div>
+<script type="module" src="/customer.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWARNA · The Glass Counter</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+</head>
+<body>
+<canvas class="bg" id="bg" aria-hidden="true"></canvas>
+<header class="top"><a class="brand" href="/">SWARNA</a><span class="demo-badge">PROTOTYPE · DEMO DATA</span></header>
+<main>
+  <section class="hero">
+    <h1>Know what your gold is worth.<br>Watch it being worked out.<br>Keep the proof.</h1>
+    <p class="lead">The glass counter for India's gold. Every line of an old-gold exchange, live on the customer's phone, in her own language.</p>
+    <div class="cta">
+      <a class="btn" href="/console.html">Open Partner Console</a>
+      <a class="btn ghost" href="/passport.html">My Swarna Passport</a>
+      <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
+    </div>
+  </section>
+  <section class="features">
+    <div class="panel reveal"><div class="num">1</div><h2>Live Mirror</h2><p class="mute">She scans the counter QR. Every value the jeweller enters lands on her phone with its source tag. Tap <b>Why?</b> to hear it in Kannada.</p></div>
+    <div class="panel reveal"><div class="num">2</div><h2>Scale Witness</h2><p class="mute">The scale reading is stored with a camera frame, its hash and a timestamp. Low confidence goes to the operator and is marked as confirmed by hand.</p></div>
+    <div class="panel reveal"><div class="num">3</div><h2>Gold DRS</h2><p class="mute">Shop charges are frozen before testing starts. A deduction above the posted charge buzzes her phone and opens an evidence replay. A person decides.</p></div>
+    <div class="panel reveal"><div class="num">4</div><h2>Swarna Passport</h2><p class="mute">With her consent, a signed receipt joins her Passport. It checks its own signature offline. Share links expire.</p></div>
+  </section>
+  <section class="boundaries reveal">
+    <h2>Honest boundaries</h2>
+    <ul>
+      <li>AI reads the evidence. Deterministic code calculates the value. People decide anything uncertain.</li>
+      <li>We can't make a false reading impossible. We make it traceable.</li>
+      <li>A signature proves who recorded something, not that the measurement was right.</li>
+      <li>HUID is "recorded as entered" until an authorised verification integration exists.</li>
+      <li>A receipt doesn't prove ownership, identity after melting, or loan eligibility.</li>
+    </ul>
+  </section>
+</main>
+<script type="module">
+  import { mountScene } from '/scene.js';
+  mountScene(document.getElementById('bg'), { x: innerWidth > 900 ? 2.2 : 0 });
+  const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.15 });
+  document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+</script>
+</body>
+</html>
