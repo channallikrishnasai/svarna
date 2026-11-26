@@ -21,7 +21,7 @@ function authUser(req) {
   if (!s || s.exp < Date.now()) { if (m) webSessions.delete(m[1]); return null; }
   return s.user;
 }
-const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html']);
+const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html', '/access.html']);
 import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -270,6 +270,16 @@ async function api(req, res, url) {
     return u ? json(res, 200, { user: u }) : json(res, 401, { error: 'not signed in' });
   }
 
+  // Access log: owners only. Newest first. Passwords and session ids are never written here.
+  if (req.method === 'GET' && parts[1] === 'access') {
+    const me = authUser(req);
+    if (!me) return json(res, 401, { error: 'sign in first' });
+    if (roleOf(loadUsers(USERS_FILE), me) !== 'owner') return json(res, 403, { error: 'Only an owner can see the access log.' });
+    const want = url.searchParams.get('route') || '';
+    const rows = fs.existsSync(ACCESS) ? fs.readFileSync(ACCESS, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+    const shown = rows.filter((r) => !want || r.route === want).reverse().slice(0, 300);
+    return json(res, 200, { rows: shown, total: rows.length });
+  }
   // Staff: any signed-in shop user can list, add, reset and remove logins. Passwords are never returned.
   if (parts[1] === 'staff') {
     const me = authUser(req);

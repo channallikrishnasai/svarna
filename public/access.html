@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWARNA · Access log</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+</head>
+<body>
+<header class="top"><a class="brand" href="/">SWARNA</a><b>Access log</b><a class="btn ghost" href="/staff.html">Staff</a><button class="ghost" id="logout">Sign out</button></header>
+<main class="grid" style="grid-template-columns:1fr;max-width:900px;margin:0 auto">
+  <section class="panel">
+    <h2>Who did what</h2>
+    <p class="small mute">Sign-ins, staff changes, receipt views and lender reads. Newest first. Passwords and session ids are never recorded.</p>
+    <div class="row">
+      <div><label for="filter">Show</label><select id="filter">
+        <option value="">Everything</option><option value="login">Sign-ins</option><option value="staff">Staff changes</option><option value="share">Receipt views</option><option value="lender">Lender reads</option>
+      </select></div>
+      <div><button class="ghost" id="reload">Refresh</button></div>
+    </div>
+    <p id="msg" class="small" role="status"></p>
+    <table class="kv" id="rows"><tr><td class="mute">Loading…</td></tr></table>
+  </section>
+</main>
+<script type="module">
+  import { wireLogout, esc } from '/ui.js';
+  const label = { login: 'Sign-in', staff: 'Staff change', share: 'Receipt view', lender: 'Lender read' };
+  async function load() {
+    const route = document.getElementById('filter').value;
+    const r = await fetch('/api/access' + (route ? '?route=' + route : ''));
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { document.getElementById('msg').innerHTML = `<span class="bad">${esc(j.error || 'Could not load')}</span>`; return; }
+    document.getElementById('msg').textContent = `${j.total} entries recorded in total.`;
+    document.getElementById('rows').innerHTML = j.rows.length ? j.rows.map((x) => {
+      const who = x.by || x.user || (x.txId ? 'receipt ' + x.txId.slice(0, 8) : '—');
+      const what = x.action ? `${x.action}${x.user ? ' · ' + x.user : ''}` : x.granted === false ? 'refused' : 'granted';
+      return `<tr><td><b>${esc(label[x.route] || x.route)}</b><br><span class="small mute">${new Date(x.ts).toLocaleString()}</span></td>
+        <td>${esc(who)}<br><span class="small ${x.granted === false ? 'bad' : 'ok'}">${esc(what)}</span></td></tr>`;
+    }).join('') : '<tr><td class="mute">Nothing recorded yet.</td></tr>';
+  }
+  document.getElementById('filter').onchange = load;
+  document.getElementById('reload').onclick = load;
+  wireLogout(document.getElementById('logout'));
+  load();
+</script>
+</body>
+</html>
