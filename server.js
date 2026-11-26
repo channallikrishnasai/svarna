@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
+import { readDisplay, readDocument } from './ocr.mjs';
 import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -57,12 +58,16 @@ function lanUrl() {
 }
 
 // Optional vision reader (e.g. a Lyzr agent behind an HTTP endpoint): POST {imageBase64} -> {valueG, confidence}.
+// Scale Witness: a configured vision agent if set, else local OCR of the display. Either is only a proposal.
 async function readScale(jpegB64) {
-  if (!process.env.SCALE_READER_URL) return null;
-  const r = await fetch(process.env.SCALE_READER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imageBase64: jpegB64 }) });
-  if (!r.ok) return null;
-  const { valueG, confidence } = await r.json();
-  return typeof valueG === 'number' && typeof confidence === 'number' ? { valueMg: Math.round(valueG * 1000), confidence } : null;
+  if (process.env.SCALE_READER_URL) {
+    const r = await fetch(process.env.SCALE_READER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imageBase64: jpegB64 }) });
+    if (!r.ok) return null;
+    const { valueG, confidence } = await r.json();
+    return typeof valueG === 'number' && typeof confidence === 'number' ? { valueMg: Math.round(valueG * 1000), confidence, engine: 'vision-agent' } : null;
+  }
+  const d = await readDisplay(Buffer.from(jpegB64, 'base64'));
+  return d.valueG == null ? null : { valueMg: Math.round(d.valueG * 1000), confidence: d.confidence, engine: 'local-ocr' };
 }
 
 function saveFrame(dataUrl) {
@@ -86,7 +91,8 @@ function jewellerEvent(txId, type, p) {
         need(isInt(p.value, 1, 999), 'fineness 1–999'); need(['hallmark', 'manual'].includes(p.source), 'bad source');
         return append(txId, type, 'jeweller', { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined });
       }
-      need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); need(['scale', 'manual'].includes(p.source), 'bad source');
+      need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
+      if (p.source === 'document') return append(txId, type, 'jeweller', { field: p.field, valueMg: p.valueMg, source: 'document', docHash: String(p.docHash || '').slice(0, 64), confirmedBy: 'operator' });
       const out = { field: p.field, valueMg: p.valueMg, source: p.source };
       if (p.source === 'scale') { out.frameHash = saveFrame(p.frame); out.byHand = !!p.byHand; if (isInt(p.confidencePct, 0, 100)) out.confidencePct = p.confidencePct; }
       if (p.field === 'stones') need(!s.m.gross || p.valueMg <= s.m.gross.valueMg, 'components exceed gross weight');
@@ -178,6 +184,12 @@ async function api(req, res, url) {
     const { events } = await body(req); need(Array.isArray(events) && events.length, 'events required');
     const server = txs.get(events[0].txId) || [];
     return json(res, 200, { ...verifyChain(events, PUB), knownToIssuer: server.length > 0, matchesIssuerCopy: server.length > 0 && server.at(-1).hash === events.at(-1).hash && server.length === events.length });
+  }
+  if (req.method === 'POST' && parts[1] === 'doc-read') { // Document agent: old bills and test reports. Proposals only.
+    const { image } = await body(req); const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(image || ''); need(m, 'image required');
+    const buf = Buffer.from(m[2], 'base64'); need(buf.length < 8_000_000, 'image too large');
+    const doc = await readDocument(buf);
+    return json(res, 200, { ...doc, docHash: sha(new Uint8Array(buf)) });
   }
   if (req.method === 'POST' && parts[1] === 'scale-read') {
     const { frame } = await body(req); const m = /^data:image\/jpeg;base64,(.+)$/.exec(frame || ''); need(m, 'frame required');

@@ -31,6 +31,9 @@
     <p id="vision" class="small mute"></p>
     <div class="row"><div><label for="gross">Scale display (g)</label><input id="gross" type="number" step="0.001" min="0" placeholder="20.00"></div>
       <div><button id="recGross">Record gross weight</button></div></div>
+    <h2>Document reader (old bill / test report)</h2>
+    <label class="btn ghost" style="margin:0">Choose bill photo<input id="docFile" type="file" accept="image/*" hidden></label>
+    <div id="docOut" class="small mute" style="margin-top:.5rem"></div>
     <p class="small"><button class="ghost" id="recGrossManual">Record without camera (hand entry)</button></p>
     <p><button class="ghost" id="newTx">New session</button></p>
   </section>

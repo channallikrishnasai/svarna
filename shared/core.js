@@ -69,6 +69,7 @@ export const FIELDS = { gross: 'Gross weight', stones: 'Separately measured non-
 export function sourceLabel(p) {
   switch (p.source) {
     case 'scale': return p.byHand ? 'read from scale, confirmed by hand' : 'read from scale';
+    case 'document': return 'read from an old bill (OCR), confirmed by operator';
     case 'hallmark': return 'recorded from hallmark information (not independently tested)';
     case 'posted': return 'posted shop charge';
     case 'reference': return 'reference rate (DEMO)';

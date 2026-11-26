@@ -101,4 +101,27 @@ $('#recRef').onclick = () => send('DeductionEntered', { name: 'refining', amount
 $('#recTest').onclick = () => send('DeductionEntered', { name: 'testing', amountPaise: rupees('#dTest') });
 $('#present').onclick = () => send('ValuationGenerated', {});
 
+// Document reader: OCR proposes, the operator picks each value. Nothing is recorded until confirmed.
+$('#docFile').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const image = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+  $('#docOut').textContent = 'Reading the document on this computer…';
+  try {
+    const d = await api('doc-read', { body: { image } });
+    const rows = Object.entries(d.fields);
+    if (!rows.length) { $('#docOut').textContent = `No weight, purity, HUID or date found (OCR confidence ${Math.round(d.confidence * 100)}%). Type values by hand.`; return; }
+    $('#docOut').innerHTML = `<p>OCR confidence ${Math.round(d.confidence * 100)}%. Check each value against the bill:</p>` + rows.map(([k, v]) =>
+      `<div class="row" style="align-items:center"><span style="flex:2">${esc(k)}: <b>${esc(v.value)}</b><br><span class="mute">"${esc(v.line)}"</span></span>
+       <button class="ghost" data-k="${esc(k)}" data-v="${esc(v.value)}">Use</button></div>`).join('');
+    $('#docOut').onclick = (ev) => {
+      const b = ev.target.closest('button[data-k]'); if (!b) return;
+      const k = b.dataset.k, v = b.dataset.v;
+      if (k === 'grossG') send('MeasurementRecorded', { field: 'gross', valueMg: Math.round(Number(v) * 1000), source: 'document', docHash: d.docHash });
+      else if (k === 'fineness') send('MeasurementRecorded', { field: 'fineness', value: Number(v), source: 'hallmark', huid: undefined });
+      else if (k === 'huid') $('#huid').value = v;
+      b.textContent = 'Used'; b.disabled = true;
+    };
+  } catch (err) { $('#docOut').textContent = 'Document reader failed: ' + err.message; }
+};
+
 if (sess) open();
