@@ -16,7 +16,13 @@ export function live(txId, token, onEvents, onStatus = () => {}) {
   let events = [];
   const merge = (evs) => { let changed = false; for (const e of evs) if (!events[e.seq]) { events[e.seq] = e; changed = true; } if (changed) onEvents(events.filter(Boolean)); };
   async function connect() {
-    try { merge((await api('tx/' + txId, { token })).events); } catch (e) { onStatus('error', e.message); return; }
+    try { merge((await api('tx/' + txId, { token })).events); }
+    catch (e) {
+      // fetch throws TypeError only when the server can't be reached: stay offline and keep retrying.
+      // Anything else is the server refusing (expired or invalid link): stop and say so.
+      if (e instanceof TypeError) { onStatus('offline'); setTimeout(connect, 2000); } else onStatus('error', e.message);
+      return;
+    }
     const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?tx=${txId}&t=${token}`);
     ws.onopen = () => onStatus('live');
     ws.onmessage = (m) => merge([JSON.parse(m.data).event]);

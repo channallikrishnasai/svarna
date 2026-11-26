@@ -12,7 +12,7 @@ import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
 import { loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
 
 // Shop sign-in: an HttpOnly cookie holding a random session id, kept 12 hours. Restarting the server signs everyone out.
-const USERS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'users.json');
+const USERS_FILE = path.join(process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'users.json');
 const webSessions = new Map(); // cookie token -> { user, exp }
 const SESSION_MS = 12 * 3600_000;
 function authUser(req) {
@@ -25,7 +25,7 @@ const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html', '/
 import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const DATA = path.join(ROOT, 'data');
+const DATA = process.env.DATA_DIR || path.join(ROOT, 'data'); // DATA_DIR lets tests run on a throwaway folder
 const PORT = +process.env.PORT || 3000;
 fs.mkdirSync(path.join(DATA, 'frames'), { recursive: true });
 
@@ -112,7 +112,7 @@ function jewellerEvent(txId, type, p) {
         need(isInt(p.value, 1, 999), 'fineness 1–999'); need(['hallmark', 'manual'].includes(p.source), 'bad source');
         return append(txId, type, 'jeweller', { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined });
       }
-      need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
+      need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); if (p.field === 'gross') need(p.valueMg >= 1, 'gross weight must be more than 0 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
       if (p.source === 'document') return append(txId, type, 'jeweller', { field: p.field, valueMg: p.valueMg, source: 'document', docHash: String(p.docHash || '').slice(0, 64), confirmedBy: 'operator' });
       const out = { field: p.field, valueMg: p.valueMg, source: p.source };
       if (p.source === 'scale') { out.frameHash = saveFrame(p.frame); out.byHand = !!p.byHand; if (isInt(p.confidencePct, 0, 100)) out.confidencePct = p.confidencePct; }
@@ -202,7 +202,7 @@ function serveStatic(req, res, url) {
     const base = path.join(ROOT, dir), file = path.join(base, decodeURIComponent(p.slice(prefix.length)));
     if (!file.startsWith(base)) break;
     return fs.readFile(file, (err, buf) => {
-      if (err) { res.writeHead(404); return res.end('not found'); }
+      if (err) return fs.readFile(path.join(ROOT, 'public', '404.html'), (e2, page) => { res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }); res.end(e2 ? 'not found' : page); });
       res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
       res.end(buf);
     });
@@ -220,6 +220,7 @@ const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'applic
 async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // api, tx, :id, ...
   const t = req.headers['x-token'];
+  if (req.method === 'GET' && parts[1] === 'health') return json(res, 200, { ok: true, uptimeS: Math.round(process.uptime()), transactions: [...txs.keys()].filter((k) => k !== 'register').length, ocr: true });
   if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, scaleReader: !!process.env.SCALE_READER_URL });
   if (req.method === 'GET' && parts[1] === 'qr') {
     const d = url.searchParams.get('d') || ''; need(d.length < 600, 'too long');
@@ -244,6 +245,23 @@ async function api(req, res, url) {
   if (req.method === 'POST' && parts[1] === 'scale-read') {
     const { frame } = await body(req); const m = /^data:image\/jpeg;base64,(.+)$/.exec(frame || ''); need(m, 'frame required');
     return json(res, 200, { reading: await readScale(m[1]).catch(() => null) });
+  }
+  // First run: with no logins yet, the owner account is created from the counter computer itself (never over Wi-Fi).
+  if (parts[1] === 'setup') {
+    const empty = Object.keys(loadUsers(USERS_FILE)).length === 0;
+    const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress);
+    if (req.method === 'GET') return json(res, 200, { needed: empty, local });
+    if (req.method === 'POST') {
+      if (!empty) return json(res, 403, { error: 'Setup is already done. Sign in instead.' });
+      if (!local) return json(res, 403, { error: 'Create the owner account on the counter computer itself.' });
+      const { username = '', password = '' } = await body(req);
+      const name = String(username).trim().toLowerCase();
+      need(validName(name), 'username: 3–30 letters, digits, - or _');
+      need(typeof password === 'string' && password.length >= 10 && password.length <= 200, 'owner password: at least 10 characters');
+      saveUsers(USERS_FILE, { [name]: { ...(await hashPassword(password)), role: 'owner', created: new Date().toISOString() } });
+      accessLog({ route: 'staff', by: name, action: 'owner created at setup', user: name });
+      return json(res, 200, { ok: true, username: name });
+    }
   }
   // Sign-in for shop staff.
   if (req.method === 'POST' && parts[1] === 'login') {

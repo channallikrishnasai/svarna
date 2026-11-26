@@ -5,7 +5,11 @@
   "main": "index.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js"
+    "test": "node test.js",
+    "add-user": "node scripts/add-user.mjs",
+    "reset-demo": "node scripts/reset-demo.mjs",
+    "eval:ocr": "node scripts/eval-ocr.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "keywords": [],
   "type": "module",

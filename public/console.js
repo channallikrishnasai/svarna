@@ -2,7 +2,7 @@ import { mountScene } from '/scene.js';
 import { wireLogout } from '/ui.js';
 wireLogout(document.getElementById('logout'));
 // The register is for owners only, so staff never see its link.
-fetch('/api/me').then((r) => r.json()).then((m) => { document.getElementById('registerLink').hidden = m.role !== 'owner'; }).catch(() => {});
+fetch('/api/me').then((r) => r.json()).then((m) => { document.getElementById('registerLink').hidden = m.role !== 'owner'; document.getElementById('who').textContent = m.user ? 'Signed in: ' + m.user + ' (' + m.role + ')' : ''; }).catch(() => {});
 import { $, api, live, toast, renderLines, esc } from '/ui.js';
 import { valuate, fmt } from '/shared/core.js';
 
@@ -13,6 +13,12 @@ let sess = JSON.parse(localStorage.getItem(KEY) || 'null');
 let state = null, lastSeq = -1, frameData = null;
 const rupees = (id) => Math.round(Number($(id).value) * 100);
 const grams = (id) => Math.round(Number($(id).value) * 1000);
+// Read a number field; refuse blanks and out-of-range values before anything is signed.
+function num(id, label, { min = 0 } = {}) {
+  const raw = $(id).value.trim(), v = Number(raw);
+  if (raw === '' || !Number.isFinite(v) || v < min) { toast(label + (min > 0 ? ' must be more than 0.' : ' is missing.'), 'err'); $(id).focus(); return null; }
+  return v;
+}
 
 $('#start').onclick = async () => {
   try {
@@ -60,7 +66,7 @@ async function open() {
   $('#custLink').href = `/c.html#tx=${sess.txId}&t=${sess.cToken}`;
   if (info.scaleReader) $('#vision').textContent = 'Vision reader connected: captured frames are read automatically.';
   live(sess.txId, sess.jToken, render, (s, msg) => {
-    $('#status').textContent = s === 'error' ? msg : s; $('#status').className = 'status ' + s;
+    $('#status').textContent = s === 'error' ? msg : s === 'offline' ? 'offline, retrying' : s; $('#status').className = 'status ' + s;
     if (s === 'error') { localStorage.removeItem(KEY); }
   });
 }
@@ -95,7 +101,9 @@ $('#cam').onclick = async () => {
 };
 function grab(src, w, h) {
   const c = $('#frame'), ctx = c.getContext('2d');
-  const s = Math.max(320 / w, 240 / h);
+  // Fit the whole picture (no cropping): a cropped scale display can lose its digits.
+  const s = Math.min(320 / w, 240 / h);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 320, 240);
   ctx.drawImage(src, (320 - w * s) / 2, (240 - h * s) / 2, w * s, h * s);
   c.hidden = false; frameData = c.toDataURL('image/jpeg', 0.75);
   propose();
@@ -118,16 +126,17 @@ async function propose() {
 }
 $('#recGross').onclick = () => {
   if (!frameData) return toast('Capture a scale frame first, or use hand entry.', 'err');
+  if (num('#gross', 'Gross weight', { min: 0.001 }) === null) return;
   const valueMg = grams('#gross');
   const byHand = !proposal || proposal.valueMg !== valueMg;
   send('MeasurementRecorded', { field: 'gross', valueMg, source: 'scale', frame: frameData, byHand, confidencePct: proposal ? Math.round(proposal.confidence * 100) : undefined });
 };
-$('#recGrossManual').onclick = () => send('MeasurementRecorded', { field: 'gross', valueMg: grams('#gross'), source: 'manual' });
-$('#recStones').onclick = () => send('MeasurementRecorded', { field: 'stones', valueMg: grams('#stones'), source: 'manual' });
+$('#recGrossManual').onclick = () => num('#gross', 'Gross weight', { min: 0.001 }) !== null && send('MeasurementRecorded', { field: 'gross', valueMg: grams('#gross'), source: 'manual' });
+$('#recStones').onclick = () => num('#stones', 'Stones weight') !== null && send('MeasurementRecorded', { field: 'stones', valueMg: grams('#stones'), source: 'manual' });
 $('#recFine').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#fine').value, source: 'hallmark', huid: $('#huid').value || undefined });
-$('#recRate').onclick = () => send('RateRecorded', { ratePaise: rupees('#rate') });
-$('#recRef').onclick = () => send('DeductionEntered', { name: 'refining', amountPaise: rupees('#dRef') });
-$('#recTest').onclick = () => send('DeductionEntered', { name: 'testing', amountPaise: rupees('#dTest') });
+$('#recRate').onclick = () => num('#rate', 'Reference rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate') });
+$('#recRef').onclick = () => num('#dRef', 'Refining charge') !== null && send('DeductionEntered', { name: 'refining', amountPaise: rupees('#dRef') });
+$('#recTest').onclick = () => num('#dTest', 'Testing charge') !== null && send('DeductionEntered', { name: 'testing', amountPaise: rupees('#dTest') });
 $('#present').onclick = () => send('ValuationGenerated', {});
 
 // Document reader: OCR proposes, the operator picks each value. Nothing is recorded until confirmed.

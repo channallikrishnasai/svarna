@@ -131,3 +131,15 @@ header.top { box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.8); }
 /* Header labels stay on one line; the header wraps its items instead. */
 header.top { flex-wrap: wrap; }
 header.top > * { white-space: nowrap; }
+
+/* Paper copy of a receipt: black on white, no buttons, no 3D, no share section. */
+@media print {
+  html, body { background: #fff !important; color: #000; }
+  canvas, header.top, button, .btn, #sh, #load, .toast { display: none !important; }
+  .panel { background: #fff !important; box-shadow: none !important; border: 1px solid #999; break-inside: avoid; }
+  .panel::before { display: none; }
+  h2, .ok, .bad, .mute, .small, table.kv td, table.kv td:first-child { color: #000 !important; }
+  .demo-badge { color: #000; border-color: #000; }
+  main.phone { max-width: none; }
+}
+.who { font-size: .8rem; color: var(--mute); }

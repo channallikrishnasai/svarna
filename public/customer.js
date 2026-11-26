@@ -3,6 +3,8 @@ import { $, api, live, toast, renderLines, explain, flagText, speak, esc } from 
 import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS } from '/shared/core.js';
 
 const h = new URLSearchParams(location.hash.slice(1));
+// A new QR scanned into an open tab only changes the hash; start over on the new session.
+addEventListener('hashchange', () => location.reload());
 const txId = h.get('tx'), token = h.get('t');
 const scene = mountScene($('#mini'), { mini: true });
 let lang = localStorage.getItem('swarna.lang') || 'kn';
@@ -21,7 +23,7 @@ $('#lines').onclick = (e) => {
 };
 
 if (!txId || !token) $('#frozen').textContent = 'Scan the counter QR code to join.';
-else live(txId, token, render, (s, msg) => { $('#status').textContent = s === 'error' ? msg : s; $('#status').className = 'status ' + s; });
+else live(txId, token, render, (s, msg) => { $('#status').textContent = s === 'error' ? msg : s === 'offline' ? 'offline, retrying' : s; $('#status').className = 'status ' + s; });
 
 function render(evs) {
   events = evs; state = valuate(evs);

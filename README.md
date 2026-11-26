@@ -1,24 +1,78 @@
-# SWARNA · The Glass Counter (prototype)
+# SWARNA · The Glass Counter
+
+Know what your gold is worth. Watch it being worked out. Keep the proof.
+
+## Run it
 
 ```
 npm install
-npm start      # console: http://localhost:3000/console.html
-npm test       # valuation, fairness rule, chain + signature self-check
+npm start          # http://localhost:3000
 ```
 
-Phones join over the same Wi‑Fi or a laptop hotspot by scanning the counter QR. No internet needed.
+On the counter computer, open `http://localhost:3000/login.html` and create the owner account (first run only; this cannot be done from another device). Phones join over the same Wi-Fi or a laptop hotspot by scanning the counter QR. No internet is needed after the first OCR run downloads its English language data (~20 MB).
 
-- `shared/core.js`: valuation engine (integer paise / mg, no AI), fairness rules, canonical JSON, SHA‑256 + Ed25519 chain, verification. Runs in Node and in the browser.
-- `server.js`: append-only signed log (`data/events.jsonl`), WebSocket live sessions, scale frames, expiring share links.
-- `public/`: landing, Partner Console, customer Live Mirror (`c.html`), receipt verify, Passport, 3D scene (`scene.js`).
-- Optional vision reader for Scale Witness: set `SCALE_READER_URL` to an endpoint (e.g. a Lyzr agent) that takes `{imageBase64}` and returns `{valueG, confidence}`. Without it, the operator types the reading and it's marked "confirmed by hand".
+## Demo runbook (90 seconds)
 
-`data/issuer.key` is the signing key. Don't commit or share it.
+Before the slot:
+1. `npm run reset-demo -- --yes --keep-logins` (stop the server first), then `npm start`.
+2. Sign in on the laptop, open the Partner Console, click **Freeze charges & open session**.
+3. Put the sample piece on the scale. Keep the backup video and a phone hotspot ready.
 
-## More features
-- **Register** (`/register.html`): HUID stock (recorded as entered, duplicates refused) and a karigar ledger (issued, returned, scrap, loss against a band that is an assumption for the demo).
-- **Offline drafts**: console entries are saved on the computer first and retried with the same id, so nothing is written twice.
-- **Lender access**: `GET /api/lender/receipt/:txId?s=<share>` with header `x-lender-key` (set `LENDER_KEY`). It needs the customer's live share link, and every read is logged to `data/access.jsonl`.
-- **Documents**: old bills are read by OCR and each value must be confirmed by the operator.
+On stage:
+1. **Scan**: the judge scans the counter QR. Their phone shows the frozen charges and time.
+2. **Scale Witness**: **Start camera** (or **Photo**), **Capture reading**. OCR proposes the weight; **Record gross weight**.
+3. **Live Mirror**: record stones, fineness (from hallmark), and the DEMO rate. The judge taps **Why?** (ಕನ್ನಡ / हिंदी / EN).
+4. **The twist**: enter refining ₹2,000. The judge's phone buzzes: *Unusual deduction*. They tap **Request review**.
+5. **Gold DRS**: they step through the 6 evidence screens. The console shows the review request.
+6. **Consent and proof**: correct refining to ₹1,000, **Present offer**. The judge accepts, then consents. The signed receipt opens; **Show QR for another phone** opens it on a second phone.
 
-Prototype gaps: the register token is handed out without a login, and the lender key is a single shared secret. Both need real accounts before a pilot.
+If the hall Wi-Fi drops, the console keeps entries on the laptop ("N waiting to sync") and sends each exactly once when it's back.
+
+## Checks
+
+```
+npm test                       # valuation, fairness rule, chain, signatures, register, passwords, roles
+npm run smoke                  # whole flow over HTTP on a throwaway data folder, incl. lender access
+npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with labels.json for real photos
+```
+
+`eval:ocr` reports per-field precision and recall, the share of readings sent to the operator, and any confident wrong reading (exit code 2), which is the failure that matters most.
+
+## What's where
+
+- `shared/core.js`: valuation engine (integer paise and milligrams, no AI), fairness rules, canonical JSON, SHA-256 + Ed25519 signed chain, verification. Runs in Node and in the browser.
+- `server.js`: append-only signed log (`data/events.jsonl`), live WebSocket sessions, sign-in, roles, register, lender access, access log.
+- `ocr.mjs`: local OCR (tesseract.js) for scale displays and old bills. It only proposes; the operator confirms.
+- `public/`: landing, sign-in, Partner Console, customer Live Mirror (`c.html`), receipt (verify, print, share), Passport, Register, Staff, Access log, 3D scene.
+
+## Roles
+
+- **Owner**: everything, plus staff logins, roles, the HUID register and karigar ledger, and the access log.
+- **Staff**: runs the counter.
+- **Customers** never sign in; they join with the counter QR.
+
+`npm run add-user -- <name> <password>` also creates or resets a login from the command line.
+
+## Integrations
+
+- **Vision agent for Scale Witness** (e.g. Lyzr): set `SCALE_READER_URL` to an endpoint taking `{imageBase64}` and returning `{valueG, confidence}`. Without it, local OCR reads the display.
+- **Lender access**: set `LENDER_KEY`. `GET /api/lender/receipt/:txId?s=<share>` with header `x-lender-key` needs the customer's live share link; every read is logged.
+- `DATA_DIR` moves all data to another folder; `GET /api/health` reports status.
+
+## Honest boundaries
+
+- AI reads evidence; deterministic code calculates the value; people decide anything uncertain.
+- A signature proves who recorded something, not that the measurement was right.
+- HUID is "recorded as entered" until an authorised verification integration exists.
+- A receipt doesn't prove ownership, identity after melting, or loan eligibility.
+- Demo rates and sample pieces are labelled DEMO on screen.
+
+## Known gaps
+
+- Kannada voice templates need review by a native speaker before use.
+- Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
+- The karigar loss band (2%) is an assumption until trade interviews set it.
+- The session cookie isn't marked Secure, because the counter runs over plain HTTP.
+- OCR is English only; real-photo accuracy hasn't been measured yet.
+
+`data/issuer.key` is the receipt signing key. Never commit or share it.

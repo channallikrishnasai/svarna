@@ -2,37 +2,56 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="SWARNA shop sign-in for jewellers and their staff.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <title>SWARNA · Shop sign-in</title>
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top"><a class="brand" href="/">SWARNA</a><b>Shop sign-in</b></header>
+<header class="top"><a class="brand" href="/">SWARNA</a><b id="mode">Shop sign-in</b></header>
 <main class="phone" style="margin-top:2rem">
   <section class="panel">
-    <h2>Sign in</h2>
-    <p class="small mute">For jewellers and their staff. Customers don't sign in: they scan the counter QR.</p>
+    <h2 id="title">Sign in</h2>
+    <p class="small mute" id="lead">For jewellers and their staff. Customers don't sign in: they scan the counter QR.</p>
     <form id="f" autocomplete="on">
       <label for="u">Username</label><input id="u" name="username" autocomplete="username" required maxlength="30">
       <label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required minlength="8">
+      <div id="confirmRow" hidden><label for="p2">Repeat password</label><input id="p2" type="password" autocomplete="new-password"></div>
       <p><button type="submit" id="go">Sign in</button></p>
       <p id="msg" class="small" role="alert"></p>
     </form>
   </section>
 </main>
 <script type="module">
+  const $ = (id) => document.getElementById(id);
   const next = new URLSearchParams(location.search).get('next') || '/console.html';
   const safe = next.startsWith('/') && !next.startsWith('//') ? next : '/console.html';
-  document.getElementById('f').onsubmit = async (e) => {
+  const bad = (t) => { $('msg').innerHTML = ''; const s = document.createElement('span'); s.className = 'bad'; s.textContent = t; $('msg').append(s); };
+  const post = (path, body) => fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async (r) => ({ ok: r.ok, j: await r.json().catch(() => ({})) }));
+  let setup = false;
+  try {
+    const s = await fetch('/api/setup').then((r) => r.json());
+    if (s.needed) {
+      setup = true;
+      $('mode').textContent = 'First-time setup'; $('title').textContent = 'Create the owner account';
+      $('lead').textContent = s.local ? 'No logins exist yet. The owner adds staff later from the Staff page. Use a password of at least 10 characters.'
+                                      : 'No logins exist yet. Open this page on the counter computer itself to create the owner account.';
+      $('p').autocomplete = 'new-password'; $('p').minLength = 10; $('confirmRow').hidden = false; $('p2').required = true;
+      $('go').textContent = 'Create owner account'; $('go').disabled = !s.local;
+    }
+  } catch {}
+  $('f').onsubmit = async (e) => {
     e.preventDefault();
-    const msg = document.getElementById('msg'), go = document.getElementById('go');
-    go.disabled = true; msg.textContent = '';
+    const username = $('u').value, password = $('p').value;
+    if (setup && password !== $('p2').value) return bad('The two passwords are different.');
+    $('go').disabled = true; $('msg').textContent = '';
     try {
-      const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: document.getElementById('u').value, password: document.getElementById('p').value }) });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) { msg.innerHTML = `<span class="bad">${j.error || 'Could not sign in.'}</span>`; go.disabled = false; return; }
+      if (setup) { const r = await post('/api/setup', { username, password }); if (!r.ok) { $('go').disabled = false; return bad(r.j.error || 'Could not create the account.'); } }
+      const r = await post('/api/login', { username, password });
+      if (!r.ok) { $('go').disabled = false; return bad(r.j.error || 'Could not sign in.'); }
       location.replace(safe);
-    } catch { msg.innerHTML = '<span class="bad">No connection to the counter computer.</span>'; go.disabled = false; }
+    } catch { $('go').disabled = false; bad('No connection to the counter computer.'); }
   };
 </script>
 </body>

@@ -4,6 +4,8 @@ import { valuate, verifyChain, fmt } from '/shared/core.js';
 
 const scene = mountScene($('#bg'), { mini: true });
 const h = new URLSearchParams(location.hash.slice(1));
+// A new QR scanned into an open tab only changes the hash; start over on the new session.
+addEventListener('hashchange', () => location.reload());
 const txId = h.get('tx'), share = h.get('s');
 const pp = JSON.parse(localStorage.getItem('swarna.passport') || '{}');
 let bundle = null; // { events, pub, token? }
@@ -51,6 +53,7 @@ function verify() {
   if (v.chainOk && v.sigOk) scene.pulse('done'); else scene.pulse('flag');
 }
 $('#verify').onclick = verify;
+$('#print').onclick = () => window.print();
 $('#online').onclick = async () => {
   try {
     const r = await api('verify', { body: { events: bundle.events } });

@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="description" content="Check a SWARNA receipt signature on this device.">
+<meta name="theme-color" content="#0b0906">
 <title>SWARNA · Receipt</title>
 <link rel="stylesheet" href="/style.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
@@ -20,7 +23,7 @@
   <section class="panel" id="vf" hidden>
     <h2>Verify Transaction</h2>
     <p class="small mute">Each row is computed now, from the chain itself, on this device.</p>
-    <p><button id="verify">Verify on this device</button> <button class="ghost" id="online">Online check with issuer</button></p>
+    <p><button id="verify">Verify on this device</button> <button class="ghost" id="print">Print</button> <button class="ghost" id="online">Online check with issuer</button></p>
     <table class="kv" id="vt"></table>
     <p class="small mute">Hashing detects changes made after issuance; the signature shows who issued it. Neither proves the original weight or purity was correct. That is why every input keeps its source label.</p>
   </section>
