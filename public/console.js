@@ -3,6 +3,7 @@ import { $, api, live, toast, renderLines, esc } from '/ui.js';
 import { valuate, fmt } from '/shared/core.js';
 
 const scene = mountScene($('#bg'));
+mountScene($('#mini3d'), { mini: true });
 const KEY = 'swarna.console';
 let sess = JSON.parse(localStorage.getItem(KEY) || 'null');
 let state = null, lastSeq = -1, frameData = null;
