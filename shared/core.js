@@ -111,7 +111,8 @@ export function valuate(events) {
   const g = s.m.gross, st = s.m.stones, f = s.m.fineness;
   if (g) L('gross', FIELDS.gross, g.valueMg, 'mg', sourceLabel(g), g.ev, { frameHash: g.frameHash });
   if (st) L('stones', FIELDS.stones, st.valueMg, 'mg', sourceLabel(st), st.ev);
-  if (g && st) {
+  // Defensive: the server refuses zero or negative net weight, and the valuation never prices one.
+  if (g && st && g.valueMg - st.valueMg > 0) {
     const netMg = g.valueMg - st.valueMg;
     L('net', 'Net gold-bearing metal weight', netMg, 'mg', 'calculated: gross − components');
     if (f) {

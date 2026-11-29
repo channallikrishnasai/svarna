@@ -137,6 +137,21 @@ try {
   assert.equal((await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } })).s, 200);
   step('logo: stored by hash, served publicly, bad bytes refused');
 
+  // Weights: net gold-bearing weight must stay above zero, whichever order the values are entered.
+  const t3 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const W = (type, payload, token = t3.jToken) => call('POST', `/api/tx/${t3.txId}/events`, { token, body: { type, payload } });
+  assert.equal((await W('MeasurementRecorded', { field: 'stones', valueMg: 10000, source: 'manual' })).s, 200);
+  assert.equal((await W('MeasurementRecorded', { field: 'gross', valueMg: 5000, source: 'manual' })).s, 400); // stones first: gross too small
+  assert.equal((await W('MeasurementRecorded', { field: 'gross', valueMg: 10000, source: 'manual' })).s, 400); // equal leaves zero net
+  assert.equal((await W('MeasurementRecorded', { field: 'gross', valueMg: 12000, source: 'manual' })).s, 200);
+  assert.equal((await W('MeasurementRecorded', { field: 'stones', valueMg: 12000, source: 'manual' })).s, 400);
+  assert.equal((await W('MeasurementRecorded', { field: 'gross', valueMg: 9000, source: 'document', docHash: 'a'.repeat(64) })).s, 400); // bill path is checked too
+  const t4 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const W2 = (type, payload) => call('POST', `/api/tx/${t4.txId}/events`, { token: t4.jToken, body: { type, payload } });
+  assert.equal((await W2('MeasurementRecorded', { field: 'gross', valueMg: 5000, source: 'manual' })).s, 200);
+  assert.equal((await W2('MeasurementRecorded', { field: 'stones', valueMg: 10000, source: 'manual' })).s, 400); // gross first: stones too big
+  step('weights: stones and gross checked in both orders and on the bill path');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';

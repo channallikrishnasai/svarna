@@ -120,6 +120,12 @@ function saveFrame(dataUrl) {
   return h;
 }
 
+// Net gold-bearing weight must stay above zero, whichever of gross or stones is entered first.
+function weightOrder(s, field, valueMg) {
+  if (field === 'gross') need(!s.m.stones || valueMg > s.m.stones.valueMg, 'gross weight must be more than the stones weight (net would be zero or negative)');
+  if (field === 'stones') need(!s.m.gross || valueMg < s.m.gross.valueMg, 'stones must be less than the gross weight (net must stay above zero)');
+}
+
 // Jeweller inputs: validated here, never trusted from the client shape.
 function jewellerEvent(txId, type, p) {
   const s = valuate(txs.get(txId));
@@ -132,10 +138,10 @@ function jewellerEvent(txId, type, p) {
         return append(txId, type, 'jeweller', { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined });
       }
       need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); if (p.field === 'gross') need(p.valueMg >= 1, 'gross weight must be more than 0 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
+      weightOrder(s, p.field, p.valueMg); // every source (scale, bill, hand) goes through this check
       if (p.source === 'document') return append(txId, type, 'jeweller', { field: p.field, valueMg: p.valueMg, source: 'document', docHash: String(p.docHash || '').slice(0, 64), confirmedBy: 'operator' });
       const out = { field: p.field, valueMg: p.valueMg, source: p.source };
       if (p.source === 'scale') { out.frameHash = saveFrame(p.frame); out.byHand = !!p.byHand; if (isInt(p.confidencePct, 0, 100)) out.confidencePct = p.confidencePct; }
-      if (p.field === 'stones') need(!s.m.gross || p.valueMg <= s.m.gross.valueMg, 'components exceed gross weight');
       return append(txId, type, 'jeweller', out);
     }
     case 'RateRecorded':
