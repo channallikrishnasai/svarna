@@ -30,6 +30,23 @@ export async function viewOverview() {
       <section class="panel"><h2>Recent transactions</h2>${txTable(d.recent)}<p><a href="#transactions">All transactions →</a></p></section>
     </div>`;
   $('#ovNew').onclick = newExchange;
+  // Ask SWARNA: the AI answers from this shop's records through read-only tools, and shows each tool it used.
+  main().insertAdjacentHTML('beforeend', `<section class="panel" id="askPanel"><h2>Ask SWARNA</h2>
+    <p class="small mute">Answers come from this shop's records through read-only tools. Each tool the AI used is listed under its answer. It cannot change anything.</p>
+    <label for="askQ">Question</label><input id="askQ" maxlength="500" placeholder="For example: how many exchanges are waiting for a customer answer?">
+    <p><button id="askGo">Ask</button></p><div id="askOut" aria-live="polite"></div></section>`);
+  $('#askGo').onclick = async () => {
+    const q = $('#askQ').value.trim();
+    if (q.length < 3) return toast('Type a question of at least 3 characters.', 'err');
+    $('#askOut').innerHTML = '<p class="mute small">Asking…</p>';
+    try {
+      const r = await api('ai/ask', { body: { question: q } });
+      const note = { off: 'AI is not set up on this counter. The owner can add the Gemini key in the settings file.', refused: `The answer was not shown. ${r.error || ''}` }[r.status];
+      $('#askOut').innerHTML = r.answer
+        ? `<div class="explain"><p>${esc(r.answer)}</p><p class="small mute">Tools used: ${r.calls.length ? r.calls.map((c) => `${esc(c.name)}${c.ok ? '' : ' (refused)'}`).join(', ') : 'none'}</p></div>`
+        : `<p class="small mute">${esc(note || 'No answer.')}</p>`;
+    } catch (e) { $('#askOut').innerHTML = `<p class="bad small">${esc(e.message)}</p>`; }
+  };
 }
 
 function txTable(rows) {
