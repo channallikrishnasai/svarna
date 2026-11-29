@@ -292,6 +292,20 @@ function stepAnalysis(b) {
     <p class="rec" id="rec"></p>`;
   $('#recStones').onclick = () => num('#stones', 'Stones weight') !== null && send('MeasurementRecorded', { field: 'stones', valueMg: grams('#stones'), source: 'manual' });
   $('#recFine').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#fine').value, source: 'hallmark', huid: $('#huid').value || undefined });
+  // Purity from an instrument or the operator's touchstone judgement: each is labelled as what it is.
+  const opts = PURITY.map((v) => `<option value="${v}">${v}</option>`).join('');
+  b.insertAdjacentHTML('beforeend', `<h3>Purity reading (optional)</h3>
+    <p class="small mute">A karat meter reading is stored with its photo. A touchstone is recorded as your judgement, not as an instrument reading.</p>
+    <div class="row"><div><label for="meterFile">Karat meter photo</label><input id="meterFile" type="file" accept="image/*"></div>
+      <div><label for="meterVal">Meter reading</label><select id="meterVal">${opts}</select></div><div><button id="recMeter">Record meter reading</button></div></div>
+    <div class="row"><div><label for="tsVal">Touchstone judgement</label><select id="tsVal">${opts}</select></div><div><button class="ghost" id="recTouch">Record touchstone judgement</button></div></div>`);
+  $('#recMeter').onclick = async () => {
+    const f = $('#meterFile').files[0];
+    if (!f) return toast('Choose the meter photo first.', 'err');
+    try { send('MeasurementRecorded', { field: 'fineness', value: +$('#meterVal').value, source: 'meter', frame: await toJpeg(f), meter: 'Karat meter' }); }
+    catch { toast('That file is not an image the browser can read.', 'err'); }
+  };
+  $('#recTouch').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#tsVal').value, source: 'touchstone' });
   updatePanels();
 }
 
@@ -320,6 +334,25 @@ function stepOffer(b) {
     <p class="rec" id="rec"></p>`;
   $('#present').onclick = () => send('ValuationGenerated', {});
   updatePanels();
+}
+
+const PURITY = [999, 995, 958, 916, 875, 850, 750, 585, 375];
+
+// Any picked image becomes a JPEG no wider than 1024 px, the format the server stores for readings.
+function toJpeg(file) {
+  return new Promise((ok, bad) => {
+    const img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 1024 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      ok(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => bad(new Error('not an image'));
+    img.src = URL.createObjectURL(file);
+  });
 }
 
 // ---------- live panels ----------
