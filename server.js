@@ -267,16 +267,19 @@ function drsCases(evs, s) {
 }
 const isPending = (c) => c.status === 'awaiting_jeweller' || c.status === 'awaiting_customer' || c.status === 'escalated';
 
+// Offers still valid for the customer: stale offers (inputs changed since) are excluded from totals.
+const liveOffers = (rows) => rows.filter((r) => !r.offerStale);
 function summaryOf({ txId, evs, s }) {
   const cases = drsCases(evs, s), pendingCases = cases.filter(isPending).length;
   let status;
   if (s.receipt) status = s.receipt.outcome === 'accepted' ? 'Completed' : 'Declined';
   else if (pendingCases || s.flags.length) status = 'Review';
+  else if (s.offer && s.stale) status = 'Recalculation required'; // an input changed after the offer was presented
   else if (s.offer) status = 'Awaiting decision';
   else status = 'In progress';
   const ded = s.goldPaise !== null && s.offerPaise !== null ? s.goldPaise - s.offerPaise : null;
   return { txId, shop: s.shop, demo: s.demo, startedAt: evs[0].ts, grams: s.m.gross ? s.m.gross.valueMg : null,
-    goldPaise: s.goldPaise, offerPaise: s.offer ? s.offer.offerPaise : null,
+    goldPaise: s.goldPaise, offerPaise: s.offer ? s.offer.offerPaise : null, offerStale: !!(s.offer && s.stale),
     deductionPct: ded !== null && s.goldPaise ? Math.round((ded * 10000) / s.goldPaise) / 100 : null,
     status, pendingCases, flags: s.flags.length, receiptNo: s.receipt?.receiptNo ?? null };
 }
@@ -308,7 +311,7 @@ async function bizRoute(req, res, url, parts, who) {
   if (m === 'GET' && sub === 'dashboard') {
     const all = rows(), today = dayKey(new Date().toISOString()), todays = all.filter((r) => dayKey(r.startedAt) === today);
     return json(res, 200, { today, todayCount: todays.length, todayGoldMg: sum(todays, 'grams'), totalCount: all.length,
-      totalGoldMg: sum(all, 'grams'), offersPaise: sum(all, 'offerPaise'), pendingReviews: sum(all, 'pendingCases'), recent: all.slice(0, 5) });
+      totalGoldMg: sum(all, 'grams'), offersPaise: sum(liveOffers(all), 'offerPaise'), pendingReviews: sum(all, 'pendingCases'), recent: all.slice(0, 5) });
   }
   if (m === 'GET' && sub === 'transactions' && parts.length === 2) {
     const q = (url.searchParams.get('q') || '').toLowerCase(), st = url.searchParams.get('status') || '';
@@ -352,7 +355,7 @@ async function bizRoute(req, res, url, parts, who) {
     const days = Math.min(365, Math.max(1, +url.searchParams.get('days') || 30)), all = rows(), buckets = [];
     for (let i = days - 1; i >= 0; i--) {
       const k = dayKey(new Date(Date.now() - i * 86400000).toISOString()), inDay = all.filter((r) => dayKey(r.startedAt) === k);
-      buckets.push({ date: k, count: inDay.length, grams: sum(inDay, 'grams'), offersPaise: sum(inDay, 'offerPaise') });
+      buckets.push({ date: k, count: inDay.length, grams: sum(inDay, 'grams'), offersPaise: sum(liveOffers(inDay), 'offerPaise') });
     }
     const pcts = all.map((r) => r.deductionPct).filter((x) => x !== null);
     return json(res, 200, { days, buckets, avgDeductionPct: pcts.length ? Math.round((pcts.reduce((a, b) => a + b, 0) / pcts.length) * 100) / 100 : null, byStatus: countBy(all, 'status') });

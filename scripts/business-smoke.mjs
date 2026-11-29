@@ -163,6 +163,22 @@ try {
   assert.equal((await W5('DeductionEntered', { name: 'refining', amountPaise: 200000 })).s, 400);
   step('deductions cannot exceed the gold value; no negative offer is issued');
 
+  // Stale offer: changing an input after an offer is presented moves the exchange to "Recalculation required"
+  // and leaves its offer out of the totals.
+  const t6 = (await call('POST', '/api/tx', { body: { refiningPaise: 10000, testingPaise: 5000 } })).b;
+  const W6 = (type, payload) => call('POST', `/api/tx/${t6.txId}/events`, { token: t6.jToken, body: { type, payload } });
+  await W6('MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
+  await W6('MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
+  await W6('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await W6('RateRecorded', { ratePaise: 1300000 });
+  assert.equal((await W6('ValuationGenerated', {})).s, 200);
+  const before = (await call('GET', '/api/dashboard/summary')).b.offersPaise;
+  await W6('RateRecorded', { ratePaise: 1250000 }); // input changed after the offer
+  const row = (await call('GET', '/api/transactions?q=' + t6.txId.slice(0, 8))).b.rows.find((r) => r.txId === t6.txId);
+  assert.equal(row.status, 'Recalculation required');
+  assert.equal((await call('GET', '/api/dashboard/summary')).b.offersPaise, before - row.offerPaise);
+  step('stale offer: marked for recalculation and excluded from offer totals');
+
   // Fineness: only standard purities are accepted, from any source.
   for (const bad of [1, 47, 123, 1000]) assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: bad, source: 'hallmark' })).s, 400);
   assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 750, source: 'manual' })).s, 200);

@@ -17,7 +17,7 @@ export async function viewOverview() {
       <button id="ovNew" class="newx-inline">+ New Gold Exchange</button></div>
     <div class="kpis">
       <div class="kpi"><span class="k">Today's transactions</span><span class="v">${d.todayCount}</span><span class="s">${d.totalCount} in total</span></div>
-      <div class="kpi"><span class="k">Gold weight processed</span><span class="v">${g(d.totalGoldMg)}</span><span class="s">today ${g(d.todayGoldMg)}</span></div>
+      <div class="kpi"><span class="k">Gross weight processed</span><span class="v">${g(d.totalGoldMg)}</span><span class="s">today ${g(d.todayGoldMg)}</span></div>
       <div class="kpi"><span class="k">Total offers</span><span class="v">${esc(rs(d.offersPaise))}</span><span class="s">latest offer per exchange</span></div>
       <div class="kpi ${d.pendingReviews ? 'attn' : ''}"><span class="k">Pending reviews</span><span class="v">${d.pendingReviews}</span><a class="s" href="#drs">Open Gold DRS →</a></div>
     </div>
@@ -47,7 +47,7 @@ export async function viewTransactions() {
     <div class="filters">
       <input id="q" type="search" placeholder="Search shop, exchange or receipt number" aria-label="Search transactions">
       <select id="stF" aria-label="Filter by status">
-        <option value="">All statuses</option>${['Completed', 'Awaiting decision', 'In progress', 'Review', 'Declined'].map((s) => `<option>${s}</option>`).join('')}
+        <option value="">All statuses</option>${['Completed', 'Awaiting decision', 'Recalculation required', 'In progress', 'Review', 'Declined'].map((s) => `<option>${s}</option>`).join('')}
       </select>
     </div>
     <div class="split">
@@ -58,11 +58,11 @@ export async function viewTransactions() {
     const q = encodeURIComponent($('#q').value.trim()), s = encodeURIComponent($('#stF').value);
     const { rows } = await api(`transactions?q=${q}&status=${s}`);
     $('#txList').innerHTML = rows.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Exchange</th><th>Shop</th><th>Weight</th><th>Offer</th><th>Status</th></tr></thead><tbody>
-      ${rows.map((r) => `<tr class="click" data-id="${esc(r.txId)}" tabindex="0"><td>${esc(r.receiptNo || ids(r.txId))}<br><span class="mute small">${esc(when(r.startedAt))}</span></td>
+      ${rows.map((r) => `<tr><td><button class="row-btn" data-id="${esc(r.txId)}">${esc(r.receiptNo || ids(r.txId))}</button><br><span class="mute small">${esc(when(r.startedAt))}</span></td>
         <td>${esc(r.shop || '—')}${r.demo ? ' <span class="mute small">(demo)</span>' : ''}</td><td>${r.grams === null ? '—' : esc(g(r.grams))}</td>
         <td>${r.offerPaise === null ? '—' : esc(rs(r.offerPaise))}</td><td>${pill(r.status, STATUS_CLASS[r.status])}${r.pendingCases ? ` <span class="small">· ${r.pendingCases} DRS</span>` : ''}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="mute">No exchanges match.</p>';
-    document.querySelectorAll('tr.click').forEach((tr) => { tr.onclick = () => showTx(tr.dataset.id); tr.onkeydown = (e) => e.key === 'Enter' && showTx(tr.dataset.id); });
+    document.querySelectorAll('button.row-btn').forEach((b) => { b.onclick = () => showTx(b.dataset.id); });
   };
   $('#q').oninput = debounce(load, 200);
   $('#stF').onchange = load;
