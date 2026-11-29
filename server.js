@@ -193,6 +193,14 @@ function registerEvent(type, p, rev) {
       need(st.some((s) => s.huid === huid && s.status === 'in stock'), 'no item in stock with this HUID');
       return { type, payload: { huid } };
     }
+    case 'HUIDChecked': {
+      // A check is a record of what someone found on the hallmarking portal or service. It never changes the HUID itself.
+      const huid = String(p.huid || '').toUpperCase();
+      need(st.some((s) => s.huid === huid), 'no item in the register with this HUID');
+      need(['matches', 'mismatch', 'not found'].includes(p.result), 'result: matches, mismatch or not found');
+      need(['portal', 'service'].includes(p.method), 'method: portal (checked by hand) or service');
+      return { type, payload: { huid, result: p.result, method: p.method } };
+    }
     case 'KarigarIssued':
       need(typeof p.karigar === 'string' && p.karigar.trim().length > 0 && p.karigar.length <= 40, 'karigar name required');
       need(isInt(p.mg, 1, 5_000_000), 'weight 1–5000 g');
@@ -536,6 +544,22 @@ async function api(req, res, url) {
     return json(res, 404, { error: 'unknown' });
   }
   // AI: off unless GEMINI_API_KEY is set on the server. Only signed-in shop users can ask, and each answer is checked.
+  // HUID check service: optional. Without HUID_VERIFY_URL nothing is claimed as verified. The reply is a suggestion for the operator to record.
+  if (parts[1] === 'huid' && req.method === 'POST' && parts[2] === 'check') {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    const { huid } = await body(req);
+    const h = String(huid || '').toUpperCase();
+    need(/^[A-Z0-9]{6}$/.test(h), 'HUID is 6 letters or digits');
+    const url = process.env.HUID_VERIFY_URL;
+    if (!url) return json(res, 200, { huid: h, status: 'not connected', message: 'No HUID verification service is connected. Check the hallmarking portal by hand and record the result in the Gold Register.' });
+    try {
+      const r = await fetch(`${url}?huid=${encodeURIComponent(h)}`, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error('service ' + r.status);
+      const j = await r.json();
+      return json(res, 200, { huid: h, status: 'checked', found: !!j.found, matches: j.found ? !!j.matches : null, message: 'Result from the connected service. Record it in the Gold Register to keep it.' });
+    } catch { return json(res, 200, { huid: h, status: 'unavailable', message: 'The HUID service did not answer. Check by hand and record the result.' }); }
+  }
   if (parts[1] === 'ai') {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });

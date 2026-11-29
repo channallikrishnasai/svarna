@@ -237,6 +237,16 @@ try {
   assert.equal((await R('StockAdded', { huid: 'EF34GH', item: 'Ring 22K', mg: 3000, fineness: 916 })).s, 200);
   step('register: HUID stays unique after the item is sold');
 
+  // HUID checks: recorded as what someone found; nothing is verified without a check; no service here means "not connected".
+  assert.equal((await R('HUIDChecked', { huid: 'EF34GH', result: 'matches', method: 'portal' })).s, 200);
+  assert.equal((await R('HUIDChecked', { huid: 'EF34GH', result: 'maybe', method: 'portal' })).s, 400);
+  assert.equal((await R('HUIDChecked', { huid: 'ZZ99ZZ', result: 'matches', method: 'portal' })).s, 400);
+  const led2 = (await call('GET', '/api/register/session')).b.token;
+  const ledger = (await call('GET', '/api/register/ledger', { token: led2 })).b;
+  assert.equal(ledger.stock.find((s) => s.huid === 'EF34GH').lastCheck.result, 'matches');
+  assert.equal((await call('POST', '/api/huid/check', { body: { huid: 'EF34GH' } })).b.status, 'not connected');
+  step('HUID: checks are recorded; nothing is verified until a check exists');
+
   // Karigar: returns (finished plus scrap) cannot exceed the gold still outstanding.
   assert.equal((await R('KarigarIssued', { karigar: 'Ravi', mg: 10000 })).s, 200);
   assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 8000, scrapMg: 500 })).s, 200); // outstanding 1500 left

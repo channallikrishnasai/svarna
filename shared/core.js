@@ -164,6 +164,8 @@ export function stockView(events) {
     const p = ev.payload;
     if (ev.type === 'StockAdded') items.set(p.huid, { huid: p.huid, item: p.item, mg: p.mg, fineness: p.fineness, status: 'in stock', ts: ev.ts, source: 'recorded as entered' });
     if (ev.type === 'StockSold' && items.has(p.huid)) items.get(p.huid).status = 'sold';
+    // The latest HUID check is shown beside the item. Until a check is recorded, the HUID is only 'recorded as entered'.
+    if (ev.type === 'HUIDChecked' && items.has(p.huid)) items.get(p.huid).lastCheck = { result: p.result, method: p.method, ts: ev.ts, by: p.by };
   }
   return [...items.values()];
 }
