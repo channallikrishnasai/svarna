@@ -53,18 +53,35 @@ try {
   assert.equal(cases[0].posted, 100000); assert.equal(cases[0].entered, 150000); assert.equal(cases[0].differencePaise, 50000);
   step('dashboard and DRS cases show the request with posted, entered and difference');
 
-  // Ordering rules: no resolution before an explanation; short text refused.
+  // Lifecycle: explanation first; the customer then accepts or disputes; only a disputed case is closed by the jeweller.
   assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'explained' } })).s, 400);
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'x' } })).s, 400);
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'Refining rate per the bill, customer agreed.' } })).s, 200);
-  assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'corrected', note: 'Charge corrected to posted rate.' } })).s, 200);
-  step('DRS order enforced: explanation first, then resolution');
+  assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'Again' } })).s, 400);
+  assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'corrected' } })).s, 400); // customer has not disputed
+  assert.equal((await call('POST', `/api/tx/${txId}/events`, { token: cToken, body: { type: 'DRSCustomerDecision', payload: { name: 'refining', decision: 'accepted' } } })).s, 200);
+  step('DRS: explanation, then the customer accepts');
 
   cases = (await call('GET', '/api/drs/cases?status=resolved')).b.cases;
-  assert.equal(cases.length, 1); assert.equal(cases[0].outcome, 'corrected');
-  assert.equal(cases[0].history.at(-1).type, 'DRSResolved'); // immutable history ends with the resolution
+  assert.equal(cases.length, 1); assert.equal(cases[0].outcome, 'accepted');
+  assert.equal(cases[0].history.at(-1).type, 'DRSCustomerDecision'); // immutable history ends with the decision
   assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'explained' } })).s, 400);
   step('closed case cannot be changed; history is kept');
+
+  // Dispute path: the customer disputes the explanation, the case escalates, and only then can the jeweller close it.
+  const t7 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const W7 = (token, type, payload) => call('POST', `/api/tx/${t7.txId}/events`, { token, body: { type, payload } });
+  await W7(t7.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
+  await W7(t7.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
+  await W7(t7.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await W7(t7.jToken, 'RateRecorded', { ratePaise: 1300000 });
+  await W7(t7.jToken, 'DeductionEntered', { name: 'refining', amountPaise: 150000 });
+  assert.equal((await W7(t7.cToken, 'DRSRequested', { name: 'refining' })).s, 200);
+  assert.equal((await call('POST', `/api/drs/${t7.txId}/respond`, { body: { name: 'refining', text: 'Bill rate applied.' } })).s, 200);
+  assert.equal((await W7(t7.cToken, 'DRSCustomerDecision', { name: 'refining', decision: 'disputed' })).s, 200);
+  assert.ok((await call('GET', '/api/drs/cases?status=escalated')).b.cases.some((c) => c.txId === t7.txId));
+  assert.equal((await call('POST', `/api/drs/${t7.txId}/resolve`, { body: { name: 'refining', outcome: 'corrected', note: 'Charge corrected in the workspace.' } })).s, 200);
+  step('DRS: a disputed case escalates, and only then can the jeweller close it');
 
   // Transaction detail: lines, reconciliation across sources.
   const det = (await call('GET', `/api/transactions/${txId}`)).b;
@@ -75,7 +92,8 @@ try {
 
   // Analytics, notifications, intelligence, reports.
   const an = (await call('GET', '/api/analytics?days=7')).b;
-  assert.equal(an.buckets.length, 7); assert.equal(an.buckets.at(-1).count, 1); assert.equal(an.byStatus.Review, 1);
+  // Two exchanges in this run have flagged deductions (the disputed one is still under Review, flagged).
+  assert.equal(an.buckets.length, 7); assert.equal(an.buckets.at(-1).count, 2); assert.equal(an.byStatus.Review, 2);
   assert.ok(an.avgDeductionPct > 0);
   const notes = (await call('GET', '/api/notifications')).b.rows;
   assert.ok(notes.some((n) => n.type === 'DRSResolved'));

@@ -210,6 +210,12 @@ function customerEvent(txId, type, p) {
     case 'DRSRequested':
       need(s.flags.some((f) => f.name === p.name), 'no open flag');
       return append(txId, type, 'customer', { name: p.name });
+    case 'DRSCustomerDecision': {
+      const c = [...drsCases(txs.get(txId), s)].reverse().find((x) => x.name === p.name);
+      need(c && c.status === 'awaiting_customer', 'no explanation is waiting for your answer');
+      need(p.decision === 'accepted' || p.decision === 'disputed', 'decision: accepted or disputed');
+      return append(txId, type, 'customer', { name: p.name, decision: p.decision });
+    }
     case 'OfferAccepted':
       need(s.offer && !s.stale, 'no current offer'); need(p.valuationHash === s.offer.ev.hash, 'offer changed, review again');
       return append(txId, type, 'customer', { valuationHash: p.valuationHash });
@@ -255,13 +261,15 @@ function drsCases(evs, s) {
     const after = evs.slice(i + 1, end);
     const resp = after.find((e) => e.type === 'DRSResponded' && e.payload.name === name);
     const res = after.find((e) => e.type === 'DRSResolved' && e.payload.name === name);
-    const status = res ? (res.payload.outcome === 'escalated' ? 'escalated' : 'resolved') : resp ? 'awaiting_customer' : 'awaiting_jeweller';
+    const dec = after.find((e) => e.type === 'DRSCustomerDecision' && e.payload.name === name);
+    // Lifecycle: requested, explained by jeweller, customer accepts (resolved) or disputes (escalated), jeweller closes an escalated case.
+    const status = res ? 'resolved' : dec ? (dec.payload.decision === 'accepted' ? 'resolved' : 'escalated') : resp ? 'awaiting_customer' : 'awaiting_jeweller';
     const entered = s?.ded[name]?.amountPaise ?? null, posted = s?.posted?.[name] ?? null;
     cases.push({ name, seq: ev.seq, requestedAt: ev.ts, complaint: 'Customer requested a Gold DRS review of this deduction.',
       posted, entered, differencePaise: entered !== null && posted !== null ? entered - posted : null,
       explanation: resp?.payload.text ?? null, respondedAt: resp?.ts ?? null,
-      outcome: res?.payload.outcome ?? null, note: res?.payload.note ?? null, resolvedAt: res?.ts ?? null, status,
-      history: evs.filter((e) => ['DeductionEntered', 'DeductionFlagged', 'DRSRequested', 'DRSResponded', 'DRSResolved'].includes(e.type) && e.payload.name === name).map((e) => ({ seq: e.seq, ts: e.ts, type: e.type, actor: e.actor, hash: e.hash, payload: e.payload })) });
+      outcome: res?.payload.outcome ?? (dec ? dec.payload.decision : null), note: res?.payload.note ?? null, resolvedAt: res?.ts ?? null, status,
+      history: evs.filter((e) => ['DeductionEntered', 'DeductionFlagged', 'DRSRequested', 'DRSResponded', 'DRSCustomerDecision', 'DRSResolved'].includes(e.type) && e.payload.name === name).map((e) => ({ seq: e.seq, ts: e.ts, type: e.type, actor: e.actor, hash: e.hash, payload: e.payload })) });
   });
   return cases;
 }
@@ -337,15 +345,15 @@ async function bizRoute(req, res, url, parts, who) {
     const p = await body(req);
     const c = [...drsCases(t.evs, t.s)].reverse().find((x) => x.name === String(p.name || ''));
     need(c, 'no Gold DRS request for this deduction');
-    need(!['resolved', 'escalated'].includes(c.status), 'this case is already closed');
+    need(c.status !== 'resolved', 'this case is already closed'); // escalated cases stay open until the jeweller closes them
     if (parts[3] === 'respond') {
       need(c.status === 'awaiting_jeweller', 'explanation already recorded');
       const text = String(p.text || '').trim(); need(text.length >= 3 && text.length <= 500, 'explanation: 3–500 characters');
       return json(res, 200, { ok: true, seq: append(t.txId, 'DRSResponded', 'jeweller', { name: c.name, text, by: who }).seq });
     }
     if (parts[3] === 'resolve') {
-      need(c.status === 'awaiting_customer', 'record the jeweller explanation first');
-      need(['corrected', 'explained', 'escalated'].includes(p.outcome), 'outcome: corrected, explained or escalated');
+      need(c.status === 'escalated', 'only a disputed case can be closed here: the customer must dispute the explanation first');
+      need(['corrected', 'explained'].includes(p.outcome), 'outcome: corrected or explained');
       const note = String(p.note || '').trim().slice(0, 500);
       return json(res, 200, { ok: true, seq: append(t.txId, 'DRSResolved', 'jeweller', { name: c.name, outcome: p.outcome, note, by: who }).seq });
     }
