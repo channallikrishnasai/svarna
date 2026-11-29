@@ -7,21 +7,30 @@
 <meta name="theme-color" content="#0b0906">
 <title>SWARNA · The Glass Counter</title>
 <link rel="stylesheet" href="/style.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
 </head>
 <body>
-<canvas class="bg" id="bg" aria-hidden="true"></canvas>
 <header class="top"><a class="brand" href="/">SWARNA</a><span class="demo-badge">PROTOTYPE · DEMO DATA</span></header>
 <main>
-  <section class="hero">
-    <h1>Know what your gold is worth.<br>Watch it being worked out.<br>Keep the proof.</h1>
-    <p class="lead">The glass counter for India's gold. Every line of an old-gold exchange, live on the customer's phone, in her own language.</p>
-    <div class="cta">
-      <a class="btn" href="/console.html">Open Partner Console</a>
-      <a class="btn ghost" href="/passport.html">My Swarna Passport</a>
-      <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
+  <!-- Scroll film: the piece turns as you scroll (frames are prerendered in Blender). -->
+  <section class="film-wrap" id="film-section" aria-label="The SWARNA piece, turned by scrolling">
+    <div class="film-sticky">
+      <canvas id="film" role="img" aria-label="A gold chain with a ruby pendant, slowly turning on dark velvet"></canvas>
+      <div class="film-shade" aria-hidden="true"></div>
+      <div class="film-copy">
+        <h1 class="stage on" data-at="0" data-to="0.34">Know what your gold is worth.</h1>
+        <h2 class="stage" data-at="0.34" data-to="0.68">Watch it being worked out.</h2>
+        <h2 class="stage" data-at="0.68" data-to="1.01">Keep the proof.</h2>
+        <p class="lead stage on" data-at="0" data-to="0.34">The glass counter for India's gold. Every line of an old-gold exchange, live on the customer's phone, in her own language.</p>
+        <div class="cta stage" data-at="0.7" data-to="1.01">
+          <a class="btn" href="/console.html">Open Partner Console</a>
+          <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
+        </div>
+      </div>
+      <div class="film-bar" aria-hidden="true"><span id="film-bar"></span></div>
+      <p class="film-hint" aria-hidden="true">Scroll to turn it</p>
     </div>
   </section>
+
   <section class="features">
     <div class="panel reveal"><div class="num">1</div><h2>Live Mirror</h2><p class="mute">She scans the counter QR. Every value the jeweller enters lands on her phone with its source tag. Tap <b>Why?</b> to hear it in Kannada.</p></div>
     <div class="panel reveal"><div class="num">2</div><h2>Scale Witness</h2><p class="mute">The scale reading is stored with a camera frame, its hash and a timestamp. Low confidence goes to the operator and is marked as confirmed by hand.</p></div>
@@ -39,9 +48,8 @@
     </ul>
   </section>
 </main>
+<script src="/film.js" defer></script>
 <script type="module">
-  import { mountScene } from '/scene.js';
-  mountScene(document.getElementById('bg'), { x: innerWidth > 900 ? 3.2 : 0 });
   const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.15 });
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 </script>

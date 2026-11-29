@@ -132,6 +132,33 @@ header.top { box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.8); }
 header.top { flex-wrap: wrap; }
 header.top > * { white-space: nowrap; }
 
+/* Scroll film: the piece turns frame by frame with the scroll (see film.js). */
+.film-wrap { position: relative; height: 340vh; background: #060504; }
+.film-sticky { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+#film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.film-shade { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(120% 90% at 65% 40%, transparent 40%, rgba(6, 5, 4, 0.85) 100%),
+              linear-gradient(90deg, rgba(6, 5, 4, 0.92) 0%, rgba(6, 5, 4, 0.35) 45%, transparent 70%); }
+.film-copy { position: absolute; left: clamp(1.25rem, 6vw, 6rem); bottom: clamp(3rem, 12vh, 8rem); max-width: min(40rem, 88vw); }
+.film-copy h1, .film-copy h2 { font-size: clamp(2.6rem, 6vw, 5.6rem); line-height: 1.02; margin: 0; }
+.stage { position: absolute; left: 0; bottom: 0; width: 100%; opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .9s cubic-bezier(0.2, 0.9, 0.25, 1); pointer-events: none; }
+.film-copy .stage.on { position: relative; opacity: 1; transform: none; pointer-events: auto; }
+.film-copy .lead.stage { font-size: 1.1rem; max-width: 34ch; }
+.film-copy .cta.stage { display: flex; gap: .8rem; flex-wrap: wrap; }
+.film-copy .cta.stage.on { position: relative; }
+.film-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 230, 170, 0.12); }
+.film-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #b87a22, #ffd98a); transform-origin: left; transform: scaleX(0); }
+.film-hint { position: absolute; right: clamp(1.25rem, 6vw, 6rem); bottom: 2.2rem; margin: 0; font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
+@media (max-width: 900px) { .film-shade { background: linear-gradient(180deg, transparent 30%, rgba(6, 5, 4, 0.95) 85%); } .film-hint { display: none; } }
+@media (prefers-reduced-motion: reduce) { .stage { transition: none; } }
+
+/* Landing hero: headline on the left, the rendered piece on the right. */
+.hero-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 2rem; max-width: 1280px; }
+.hero-split h1 { font-size: clamp(2rem, 3.6vw, 3.2rem); }
+.hero-art { margin: 0; }
+.hero-art img { display: block; width: 100%; height: auto; border-radius: 18px; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7); }
+@media (max-width: 900px) { .hero-split { grid-template-columns: 1fr; } }
+
 /* Paper copy of a receipt: black on white, no buttons, no 3D, no share section. */
 @media print {
   html, body { background: #fff !important; color: #000; }

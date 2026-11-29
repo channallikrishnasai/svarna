@@ -1,0 +1,135 @@
+C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\build_piece.py:21: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\build_piece.py:32: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\build_piece.py:43: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\build_piece.py:53: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
+  m.use_nodes = True
+C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\build_piece.py:145: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+  world.use_nodes = True
+00:04.422  cycles           | WARNING CUEW initialization failed: Error opening the library
+00:27.719  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f000.png'
+FRAME 0
+00:47.078  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f001.png'
+FRAME 1
+01:01.594  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f002.png'
+FRAME 2
+01:22.500  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f003.png'
+FRAME 3
+01:38.000  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f004.png'
+FRAME 4
+01:54.484  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f005.png'
+FRAME 5
+02:10.406  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f006.png'
+FRAME 6
+02:26.687  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f007.png'
+FRAME 7
+02:43.656  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f008.png'
+FRAME 8
+02:55.766  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f009.png'
+FRAME 9
+03:07.937  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f010.png'
+FRAME 10
+03:25.312  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f011.png'
+FRAME 11
+03:41.656  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f012.png'
+FRAME 12
+03:58.578  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f013.png'
+FRAME 13
+04:17.609  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f014.png'
+FRAME 14
+04:31.812  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f015.png'
+FRAME 15
+04:46.375  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f016.png'
+FRAME 16
+05:00.484  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f017.png'
+FRAME 17
+05:14.547  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f018.png'
+FRAME 18
+05:30.672  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f019.png'
+FRAME 19
+05:48.187  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f020.png'
+FRAME 20
+06:03.937  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f021.png'
+FRAME 21
+06:20.953  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f022.png'
+FRAME 22
+06:37.812  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f023.png'
+FRAME 23
+06:54.109  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f024.png'
+FRAME 24
+07:11.156  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f025.png'
+FRAME 25
+07:32.234  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f026.png'
+FRAME 26
+07:54.891  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f027.png'
+FRAME 27
+08:12.703  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f028.png'
+FRAME 28
+08:28.531  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f029.png'
+FRAME 29
+08:44.734  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f030.png'
+FRAME 30
+09:02.844  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f031.png'
+FRAME 31
+09:18.891  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f032.png'
+FRAME 32
+09:37.281  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f033.png'
+FRAME 33
+09:55.969  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f034.png'
+FRAME 34
+10:13.812  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f035.png'
+FRAME 35
+10:37.969  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f036.png'
+FRAME 36
+10:54.953  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f037.png'
+FRAME 37
+11:13.984  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f038.png'
+FRAME 38
+11:33.141  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f039.png'
+FRAME 39
+11:54.266  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f040.png'
+FRAME 40
+12:12.875  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f041.png'
+FRAME 41
+12:45.047  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f042.png'
+FRAME 42
+12:59.672  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f043.png'
+FRAME 43
+13:18.156  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f044.png'
+FRAME 44
+13:36.422  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f045.png'
+FRAME 45
+13:56.734  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f046.png'
+FRAME 46
+14:17.828  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f047.png'
+FRAME 47
+14:34.812  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f048.png'
+FRAME 48
+14:52.219  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f049.png'
+FRAME 49
+15:08.641  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f050.png'
+FRAME 50
+15:24.984  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f051.png'
+FRAME 51
+15:42.109  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f052.png'
+FRAME 52
+15:59.047  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f053.png'
+FRAME 53
+16:16.391  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f054.png'
+FRAME 54
+16:32.047  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f055.png'
+FRAME 55
+16:50.172  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f056.png'
+FRAME 56
+17:06.750  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f057.png'
+FRAME 57
+17:24.219  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f058.png'
+FRAME 58
+17:40.437  render           | Saved: 'C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames\f059.png'
+FRAME 59
+TURNTABLE_DONE C:\Users\chann\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\scratch-workspaces\cba2cedf-852c-42db-9b8e-dca50fefc547\23da0a0e-c588-4320-a367-eaa9d51209b6\scratch-2026-11-26-5e3d50\render\frames
+Blender 5.3.0 (hash 02f0899d78e3 built 2026-11-10 01:33:43)
+
+Blender quit
