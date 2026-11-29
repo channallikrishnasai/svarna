@@ -120,6 +120,9 @@ function saveFrame(dataUrl) {
   return h;
 }
 
+// Purities accepted from a hallmark or a hand entry (parts per thousand). Anything else needs a documented process first.
+const SUPPORTED_FINENESS = [999, 995, 958, 916, 875, 850, 750, 585, 375];
+
 // Net gold-bearing weight must stay above zero, whichever of gross or stones is entered first.
 function weightOrder(s, field, valueMg) {
   if (field === 'gross') need(!s.m.stones || valueMg > s.m.stones.valueMg, 'gross weight must be more than the stones weight (net would be zero or negative)');
@@ -134,7 +137,7 @@ function jewellerEvent(txId, type, p) {
     case 'MeasurementRecorded': {
       need(['gross', 'stones', 'fineness'].includes(p.field), 'bad field');
       if (p.field === 'fineness') {
-        need(isInt(p.value, 1, 999), 'fineness 1–999'); need(['hallmark', 'manual'].includes(p.source), 'bad source');
+        need(SUPPORTED_FINENESS.includes(p.value), `fineness must be one of ${SUPPORTED_FINENESS.join(', ')} (parts per thousand)`); need(['hallmark', 'manual'].includes(p.source), 'bad source');
         return append(txId, type, 'jeweller', { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined });
       }
       need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); if (p.field === 'gross') need(p.valueMg >= 1, 'gross weight must be more than 0 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');

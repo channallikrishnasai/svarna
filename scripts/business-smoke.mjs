@@ -163,6 +163,11 @@ try {
   assert.equal((await W5('DeductionEntered', { name: 'refining', amountPaise: 200000 })).s, 400);
   step('deductions cannot exceed the gold value; no negative offer is issued');
 
+  // Fineness: only standard purities are accepted, from any source.
+  for (const bad of [1, 47, 123, 1000]) assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: bad, source: 'hallmark' })).s, 400);
+  assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 750, source: 'manual' })).s, 200);
+  step('fineness: only standard purities are accepted');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';
