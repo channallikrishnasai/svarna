@@ -31,11 +31,20 @@ function show() {
   $('#sh').hidden = !bundle.token;
   $('#rc').innerHTML = `<h2>${r ? esc(r.receiptNo) : 'Incomplete record'}</h2>
     <p><b>${esc(s.shop)}</b> ${s.demo ? '<span class="demo-badge">DEMO</span>' : ''}<br><span class="mute small">${r ? new Date(r.ev.ts).toLocaleString() : ''}</span></p>
+    ${shopLines(r)}
     <p>Outcome: <b>${r ? (r.outcome === 'accepted' ? 'Offer accepted · ' + fmt(r.offerPaise, 'paise') : 'Offer declined') : '—'}</b></p>
     <table class="kv">${s.lines.map((l) => `<tr><td>${esc(l.label)}</td><td>${esc(fmt(l.value, l.unit))}<br><span class="small mute">${esc(l.source)}</span></td></tr>`).join('')}</table>
     <p class="small mute">Not proof of ownership, identity after melting, or loan eligibility.</p>`;
+  if (r && r.receiptNote) $('#rc').insertAdjacentHTML('beforeend', `<p class="small">${esc(r.receiptNote)}</p>`);
   if (bundle.expires) $('#rc').insertAdjacentHTML('beforeend', `<p class="small mute">Shared link valid until ${new Date(bundle.expires).toLocaleString()}.</p>`);
   verify();
+}
+
+// Address, phone and GST as they were when the receipt was signed. Older receipts simply have none.
+function shopLines(r) {
+  if (!r) return '';
+  const parts = [r.shopAddress, r.shopPhone && `Ph ${r.shopPhone}`, r.shopGstin && `GST ${r.shopGstin}`].filter(Boolean);
+  return parts.length ? `<p class="small mute">${parts.map(esc).join(' · ')}</p>` : '';
 }
 
 const yes = (ok, a, b) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? a : b}</span>`;

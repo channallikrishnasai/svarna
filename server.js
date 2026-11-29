@@ -56,6 +56,11 @@ const ACCESS = path.join(DATA, 'access.jsonl');
 const SHOP_FILE = path.join(DATA, 'shop.json');
 const loadShop = () => (fs.existsSync(SHOP_FILE) ? JSON.parse(fs.readFileSync(SHOP_FILE, 'utf8')) : { name: '', address: '', city: '', phone: '', gstin: '', receiptNote: '' });
 const saveShop = (p) => fs.writeFileSync(SHOP_FILE, JSON.stringify(p, null, 2));
+// Shop details written into the signed receipt at issue time; changing the profile later never alters it.
+function shopDetailsForReceipt() {
+  const sp = loadShop();
+  return { shopAddress: [sp.address, sp.city].filter(Boolean).join(', '), shopPhone: sp.phone || '', shopGstin: sp.gstin || '', receiptNote: sp.receiptNote || '' };
+}
 function cleanShop(p) {
   const text = (k, max) => { const v = String(p[k] ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim(); need(v.length <= max, `${k}: ${max} characters at most`); return v; };
   const out = { name: text('name', 60), address: text('address', 120), city: text('city', 40), phone: text('phone', 20), gstin: text('gstin', 15).toUpperCase(), receiptNote: text('receiptNote', 200) };
@@ -194,7 +199,7 @@ function customerEvent(txId, type, p) {
       need(p.version === CONSENT.version && p.textHash === consentHash(), 'consent text mismatch');
       const ev = append(txId, type, 'customer', { version: CONSENT.version, textHash: p.textHash });
       append(txId, 'ReceiptIssued', 'issuer', { receiptNo: 'SW-' + txId.slice(0, 8).toUpperCase(), outcome: s.decision.type === 'OfferAccepted' ? 'accepted' : 'declined',
-        offerPaise: s.decision.type === 'OfferAccepted' ? s.offer.offerPaise : null, shop: s.shop, demo: s.demo });
+        offerPaise: s.decision.type === 'OfferAccepted' ? s.offer.offerPaise : null, shop: s.shop, demo: s.demo, ...shopDetailsForReceipt() });
       return ev;
     }
     case 'ConsentDeclined':
@@ -616,7 +621,9 @@ async function api(req, res, url) {
     need(isInt(p.refiningPaise, 0, 10_000_000) && isInt(p.testingPaise, 0, 10_000_000), 'charges required');
     const txId = crypto.randomUUID();
     sessions[txId] = { j: tok(), c: tok(), shares: {} }; saveSessions();
-    append(txId, 'TransactionCreated', 'jeweller', { shop: String(p.shop || 'Demo Jewellers').slice(0, 60), demo: true });
+    // The shop profile name wins when it is set, so a jeweller cannot type a different name onto a receipt.
+    const profileName = loadShop().name;
+    append(txId, 'TransactionCreated', 'jeweller', { shop: String(profileName || p.shop || 'Demo Jewellers').slice(0, 60), demo: true });
     append(txId, 'ChargesFrozen', 'jeweller', { refiningPaise: p.refiningPaise, testingPaise: p.testingPaise });
     return json(res, 200, { txId, jToken: sessions[txId].j, cToken: sessions[txId].c });
   }

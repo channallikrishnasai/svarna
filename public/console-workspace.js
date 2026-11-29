@@ -165,7 +165,12 @@ function stepCustomer(b) {
         <div><label for="pTest">Testing (₹)</label><input id="pTest" type="number" min="0" value="500"></div></div>
       <p><button id="start">Freeze charges &amp; open exchange</button></p>`;
     $('#start').onclick = freezeCharges;
-    api('shop').then((r) => { const el = $('#shop'); if (el && !el.value) el.value = r.profile.name || ''; }).catch(() => {});
+    // The shop name comes from Administration, Shop profile, so it matches the receipt.
+    api('shop').then((r) => {
+      const el = $('#shop'); if (!el) return;
+      if (r.profile.name) { el.value = r.profile.name; el.readOnly = true; el.title = 'Set in Administration, Shop profile'; }
+      else el.placeholder = 'Ask an owner to set the shop name in Administration, Shop profile';
+    }).catch(() => {});
     return;
   }
   b.innerHTML = `<h2>01 · Customer and consent</h2>

@@ -102,6 +102,27 @@ try {
   assert.equal((await call('GET', '/api/shop')).b.profile.gstin, '29ABCDE1234F1Z5');
   step('shop profile: owner saves, values checked, staff read-only');
 
+  // Receipt: the profile name wins over a typed name, and the details are written into the signed receipt.
+  const t2 = (await call('POST', '/api/tx', { body: { shop: 'Typed Name Ltd', refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const E2 = (token, type, payload) => call('POST', `/api/tx/${t2.txId}/events`, { token, body: { type, payload } });
+  await E2(t2.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 10000, source: 'manual' });
+  await E2(t2.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 0, source: 'manual' });
+  await E2(t2.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await E2(t2.jToken, 'RateRecorded', { ratePaise: 1300000 });
+  await E2(t2.jToken, 'ValuationGenerated', {});
+  const offerHash = (await call('GET', `/api/tx/${t2.txId}`, { token: t2.jToken })).b.events.filter((e) => e.type === 'ValuationGenerated').at(-1).hash;
+  assert.equal((await E2(t2.cToken, 'OfferAccepted', { valuationHash: offerHash })).s, 200);
+  const consentHash = (await call('GET', '/api/info')).b.consentHash;
+  assert.equal((await E2(t2.cToken, 'ConsentGiven', { version: 'consent-v1', textHash: consentHash })).s, 200);
+  const evs = (await call('GET', `/api/tx/${t2.txId}`, { token: t2.cToken })).b.events;
+  const receipt = evs.find((e) => e.type === 'ReceiptIssued').payload;
+  assert.equal(evs[0].payload.shop, 'Test Jewellers');
+  assert.equal(receipt.shop, 'Test Jewellers');
+  assert.equal(receipt.shopGstin, '29ABCDE1234F1Z5');
+  assert.equal(receipt.shopAddress, 'MG Road, Mysuru');
+  assert.equal(receipt.receiptNote, 'Thank you');
+  step('receipt carries the profile name and details, not the typed name');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';
