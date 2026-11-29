@@ -314,3 +314,7 @@ textarea { width: 100%; padding: 0.6rem 0.7rem; border-radius: 10px; border: 1px
   .demo-badge { color: #000 !important; border-color: #000 !important; }
   .print-foot { display: block !important; margin-top: 5mm; font-size: 8.5pt; color: #333; border-top: 0.4pt solid #777; padding-top: 2mm; }
 }
+@media print {
+  #vt, table.kv { table-layout: fixed !important; width: 100% !important; }
+  #vt td, table.kv td { overflow-wrap: anywhere !important; word-break: break-word; }
+}
