@@ -168,6 +168,26 @@ try {
   assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 750, source: 'manual' })).s, 200);
   step('fineness: only standard purities are accepted');
 
+  // Register: a HUID stays unique after the item is sold; karigar returns cannot exceed what is outstanding.
+  const reg = (await call('GET', '/api/register/session')).b.token;
+  const R = (type, payload) => call('POST', '/api/register/events', { token: reg, body: { type, payload, cid: crypto.randomUUID() } });
+  assert.equal((await R('StockAdded', { huid: 'AB12CD', item: 'Necklace 22K', mg: 12000, fineness: 916 })).s, 200);
+  assert.equal((await R('StockAdded', { huid: 'AB12CD', item: 'Ring', mg: 3000, fineness: 916 })).s, 400);
+  assert.equal((await R('StockSold', { huid: 'AB12CD' })).s, 200);
+  assert.equal((await R('StockAdded', { huid: 'AB12CD', item: 'Necklace again', mg: 12000, fineness: 916 })).s, 400); // sold, still unique
+  assert.equal((await R('StockAdded', { huid: 'EF34GH', item: 'Ring 22K', mg: 3000, fineness: 916 })).s, 200);
+  step('register: HUID stays unique after the item is sold');
+
+  // Karigar: returns (finished plus scrap) cannot exceed the gold still outstanding.
+  assert.equal((await R('KarigarIssued', { karigar: 'Ravi', mg: 10000 })).s, 200);
+  assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 8000, scrapMg: 500 })).s, 200); // outstanding 1500 left
+  assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 1000, scrapMg: 600 })).s, 400); // 1600 > 1500
+  assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 10000, scrapMg: 0 })).s, 400); // more than issued
+  assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 1000, scrapMg: 400 })).s, 200); // exactly 1400 leaves 100
+  assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 150, scrapMg: 0 })).s, 400); // only 100 outstanding
+  assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 100, scrapMg: 0 })).s, 200); // exactly zero outstanding
+  step('karigar: returns cannot exceed the outstanding balance, across partial returns');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';

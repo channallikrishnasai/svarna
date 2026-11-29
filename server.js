@@ -177,7 +177,8 @@ function registerEvent(type, p, rev) {
   switch (type) {
     case 'StockAdded':
       need(typeof p.huid === 'string' && /^[A-Z0-9]{6}$/.test(p.huid.toUpperCase()), 'HUID is 6 letters or digits');
-      need(!st.some((s) => s.huid === p.huid.toUpperCase() && s.status === 'in stock'), 'this HUID is already in stock');
+      // A HUID is unique for the life of the register: sold items keep theirs.
+      need(!st.some((s) => s.huid === p.huid.toUpperCase()), 'this HUID was already recorded (in stock or sold)');
       need(typeof p.item === 'string' && p.item.trim().length > 0 && p.item.length <= 60, 'item name required');
       need(isInt(p.mg, 1, 5_000_000), 'weight 1–5000 g'); need(isInt(p.fineness, 1, 999), 'fineness 1–999');
       return { type, payload: { huid: p.huid.toUpperCase(), item: p.item.trim(), mg: p.mg, fineness: p.fineness, source: 'recorded as entered' } };
@@ -193,6 +194,9 @@ function registerEvent(type, p, rev) {
     case 'KarigarReturned': {
       need(typeof p.karigar === 'string' && kv.some((k) => k.karigar === p.karigar), 'no gold issued to this karigar');
       need(isInt(p.mg, 1, 5_000_000), 'finished weight 1–5000 g'); need(isInt(p.scrapMg ?? 0, 0, 5_000_000), 'scrap weight');
+      // Finished gold plus scrap can never exceed what is still outstanding with this karigar.
+      const bal = kv.find((k) => k.karigar === p.karigar), outstanding = bal.issuedMg - bal.returnedMg - bal.scrapMg;
+      need(p.mg + (p.scrapMg ?? 0) <= outstanding, `return is more than the outstanding ${(outstanding / 1000).toFixed(3)} g with this karigar`);
       return { type, payload: { karigar: p.karigar.trim(), mg: p.mg, scrapMg: p.scrapMg ?? 0 } };
     }
   }
