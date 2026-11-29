@@ -28,19 +28,17 @@
       </div>
       <div class="film-bar" aria-hidden="true"><span id="film-bar"></span></div>
       <p class="film-hint" aria-hidden="true">Scroll to turn it</p>
+      <figure class="film-demo">
+        <video controls muted loop playsinline preload="metadata" poster="/assets/counter-demo.jpg" aria-describedby="demoCap">
+          <source src="/assets/counter-demo.webm" type="video/webm">
+          <source src="/assets/counter-demo.mp4" type="video/mp4">
+          <p>Your browser cannot play this video. The steps are on the <a href="/console.html">Partner Console</a>.</p>
+        </video>
+        <figcaption id="demoCap">Demo recording of one exchange in the Partner Console: demo data, a sample piece, not a shop's real transaction.</figcaption>
+      </figure>
     </div>
   </section>
 
-  <section class="demo reveal" aria-labelledby="demoTitle">
-    <p class="demo-k">The counter, in use</p>
-    <h2 id="demoTitle">One exchange, from charges to offer</h2>
-    <video class="demo-video" controls muted loop playsinline preload="metadata" poster="/assets/counter-demo.jpg" aria-describedby="demoCap">
-      <source src="/assets/counter-demo.webm" type="video/webm">
-      <source src="/assets/counter-demo.mp4" type="video/mp4">
-      <p>Your browser cannot play this video. The steps are on the <a href="/console.html">Partner Console</a>.</p>
-    </video>
-    <p class="small mute" id="demoCap">Screen recording of the Partner Console with demo data: a sample piece at a demo rate, a hallmark with a photo, and the offer it produces. It is not a shop's real transaction.</p>
-  </section>
   <section class="counter reveal" aria-label="Demo counter figures">
     <div class="stat"><span class="stat-k" id="st-rate-k">Latest shop rate</span><span class="stat-v" id="st-rate">Loading…</span><span class="stat-k" id="st-rate-at"></span></div>
     <div class="stat"><span class="stat-k">Exchanges worked out</span><span class="stat-v" id="st-ex">—</span></div>
