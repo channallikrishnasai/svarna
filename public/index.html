@@ -32,12 +32,11 @@
   </section>
 
   <section class="counter reveal" aria-label="Demo counter figures">
-    <div class="stat"><span class="stat-k">Gold 22K (demo)</span><span class="stat-v">₹ 7,240 / g</span></div>
-    <div class="stat"><span class="stat-k">Gold 24K (demo)</span><span class="stat-v">₹ 7,896 / g</span></div>
-    <div class="stat"><span class="stat-k">Exchanges worked out</span><span class="stat-v">1,284</span></div>
-    <div class="stat"><span class="stat-k">Receipts signed</span><span class="stat-v">1,197</span></div>
+    <div class="stat"><span class="stat-k">Latest 24K reference rate</span><span class="stat-v" id="st-rate">Loading…</span><span class="stat-k" id="st-rate-at"></span></div>
+    <div class="stat"><span class="stat-k">Exchanges worked out</span><span class="stat-v" id="st-ex">—</span></div>
+    <div class="stat"><span class="stat-k">Receipts signed</span><span class="stat-v" id="st-rc">—</span></div>
   </section>
-  <p class="note reveal">Figures are demo data for this prototype.</p>
+  <p class="note reveal">Live from this server. Figures show what has been recorded so far.</p>
 
   <section class="features">
     <a class="panel reveal link" href="/c.html"><div class="num">1</div><h2>Live Mirror</h2><p class="mute">She scans the counter QR. Every value the jeweller enters lands on her phone with its source tag. Tap <b>Why?</b> to hear it in Kannada.</p><span class="go">Open Live Mirror →</span></a>
@@ -64,6 +63,14 @@
 </main>
 <script src="/film.js" defer></script>
 <script type="module">
+  fetch('/api/stats').then((r) => r.json()).then((s) => {
+    document.getElementById('st-ex').textContent = s.exchanges.toLocaleString('en-IN');
+    document.getElementById('st-rc').textContent = s.receipts.toLocaleString('en-IN');
+    if (s.rate24kPerGramPaise) {
+      document.getElementById('st-rate').textContent = '₹ ' + (s.rate24kPerGramPaise / 100).toLocaleString('en-IN') + ' / g';
+      document.getElementById('st-rate-at').textContent = 'Recorded ' + new Date(s.rateAsOf).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+    } else document.getElementById('st-rate').textContent = 'Not recorded yet';
+  }).catch(() => { document.getElementById('st-rate').textContent = 'Unavailable'; });
   const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.15 });
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
 </script>

@@ -221,6 +221,17 @@ async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // api, tx, :id, ...
   const t = req.headers['x-token'];
   if (req.method === 'GET' && parts[1] === 'health') return json(res, 200, { ok: true, uptimeS: Math.round(process.uptime()), transactions: [...txs.keys()].filter((k) => k !== 'register').length, ocr: true });
+  // Public counts for the homepage: totals and the latest reference rate only, no names or tokens.
+  if (req.method === 'GET' && parts[1] === 'stats') {
+    let exchanges = 0, receipts = 0, rate = null;
+    for (const [id, evs] of txs) {
+      if (id === 'register' || !evs.some((e) => e.type === 'TransactionCreated')) continue;
+      exchanges++;
+      if (evs.some((e) => e.type === 'ReceiptIssued')) receipts++;
+      for (const e of evs) if (e.type === 'RateRecorded' && (!rate || e.ts > rate.asOf)) rate = { ratePaise: e.payload.ratePaise, asOf: e.ts };
+    }
+    return json(res, 200, { exchanges, receipts, rate24kPerGramPaise: rate?.ratePaise ?? null, rateAsOf: rate?.asOf ?? null });
+  }
   if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, scaleReader: !!process.env.SCALE_READER_URL });
   if (req.method === 'GET' && parts[1] === 'qr') {
     const d = url.searchParams.get('d') || ''; need(d.length < 600, 'too long');
