@@ -34,7 +34,30 @@ export async function viewOverview() {
   main().insertAdjacentHTML('beforeend', `<section class="panel" id="askPanel"><h2>Ask SWARNA</h2>
     <p class="small mute">Answers come from this shop's records through read-only tools. Each tool the AI used is listed under its answer. It cannot change anything.</p>
     <label for="askQ">Question</label><input id="askQ" maxlength="500" placeholder="For example: how many exchanges are waiting for a customer answer?">
-    <p><button id="askGo">Ask</button></p><div id="askOut" aria-live="polite"></div></section>`);
+    <p><button id="askGo">Ask</button> <button class="ghost" id="askMic" aria-pressed="false">Speak the question</button>
+      <select id="askLang" aria-label="Question language"><option value="en-IN">English</option><option value="hi-IN">हिंदी</option><option value="kn-IN">ಕನ್ನಡ</option></select></p>
+    <p class="small mute" id="askMicNote"></p><div id="askOut" aria-live="polite"></div></section>`);
+  // Speaking the question uses the browser's own speech recognition, where the browser has it (Chrome and Edge).
+  // The words are only typed into the question box; the person checks them and presses Ask.
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Rec) { $('#askMic').disabled = true; $('#askMicNote').textContent = 'This browser cannot take spoken questions. Type the question instead.'; }
+  else {
+    let rec = null;
+    $('#askMic').onclick = () => {
+      if (rec) { rec.stop(); return; }
+      rec = new Rec();
+      rec.lang = $('#askLang').value;
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      const btn = $('#askMic');
+      btn.setAttribute('aria-pressed', 'true'); btn.textContent = 'Listening… (press to stop)';
+      $('#askMicNote').textContent = '';
+      rec.onresult = (e) => { $('#askQ').value = e.results[0][0].transcript; $('#askMicNote').textContent = 'Check the question, then press Ask.'; };
+      rec.onerror = (e) => { $('#askMicNote').textContent = e.error === 'not-allowed' ? 'Microphone access was refused. Type the question instead.' : 'The question was not heard. Try again, or type it.'; };
+      rec.onend = () => { rec = null; btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Speak the question'; };
+      rec.start();
+    };
+  }
   $('#askGo').onclick = async () => {
     const q = $('#askQ').value.trim();
     if (q.length < 3) return toast('Type a question of at least 3 characters.', 'err');
