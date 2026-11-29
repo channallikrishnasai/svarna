@@ -270,30 +270,33 @@ try {
   assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 100, scrapMg: 0 })).s, 200); // exactly zero outstanding
   step('karigar: returns cannot exceed the outstanding balance, across partial returns');
 
-  // Purity instruments: a karat meter reading needs its photo; a touchstone is labelled as the operator's judgement.
+  // Purity instruments: a karat meter reading needs its photo; a touchstone is recorded by a named shop user,
+  // and never over a hallmark or meter value already on record.
   const t9 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
   const W9 = (type, payload) => call('POST', `/api/tx/${t9.txId}/events`, { token: t9.jToken, body: { type, payload } });
   assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'meter' })).s, 400); // no photo
   assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'meter', frame: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', meter: 'Karat meter A' })).s, 200);
   let t9ev = (await call('GET', `/api/tx/${t9.txId}`, { token: t9.jToken })).b.events;
   assert.ok(t9ev.at(-1).payload.frameHash && t9ev.at(-1).payload.source === 'meter');
-  assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 750, source: 'touchstone' })).s, 200);
-  t9ev = (await call('GET', `/api/tx/${t9.txId}`, { token: t9.jToken })).b.events;
-  assert.equal(t9ev.at(-1).payload.operatorJudgement, true);
+  assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 750, source: 'touchstone' })).s, 400); // token path refused for touchstone
+  assert.equal((await call('POST', `/api/tx/${t9.txId}/touchstone`, { body: { value: 750 } })).s, 400); // meter already on record
   assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'bogus' })).s, 400);
-  step('purity: meter readings keep their photo; touchstone is labelled as judgement');
+  step('purity: meter keeps its photo; a touchstone cannot replace an instrument reading or come from a counter token');
 
-  // A touchstone alone cannot set the offer until a second shop user confirms it.
+  // A touchstone alone cannot set the offer until a different shop user confirms it; never after the receipt.
   const t10 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
   const W10 = (token, type, payload) => call('POST', `/api/tx/${t10.txId}/events`, { token, body: { type, payload } });
   await W10(t10.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
   await W10(t10.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
-  await W10(t10.jToken, 'MeasurementRecorded', { field: 'fineness', value: 750, source: 'touchstone' });
   await W10(t10.jToken, 'RateRecorded', { ratePaise: 1300000 });
+  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone`, { body: { value: 750 } })).s, 200); // owner records it
   assert.equal((await W10(t10.jToken, 'ValuationGenerated', {})).s, 400);
+  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 400); // same person cannot confirm
   { const saved = cookie; cookie = ''; assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 401); cookie = saved; }
-  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 200);
+  assert.equal((await call('POST', '/api/login', { body: { username: 'clerk1', password: 'clerk-pass-123' } })).s, 200);
+  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 200); // a different shop user confirms
   assert.equal((await W10(t10.jToken, 'ValuationGenerated', {})).s, 200);
+  assert.equal((await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } })).s, 200);
   step('touchstone alone: no offer until a shop user confirms it');
 
   // AI: a bill is read by the AI service; its values are checked (an invalid purity is dropped, never corrected).
@@ -330,12 +333,13 @@ try {
   cookie = (await (async () => { await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } }); return cookie; })());
   step('evidence reconciliation: the AI explains the comparison; accusations and invented numbers are refused');
 
-  // Scale photos: shop sign-in, or the exchange's own token only. Nobody else can fetch them by hash.
+  // Scale photos: shop sign-in, or the exchange's own token in a header only. Nobody else can fetch them by hash.
   const frameHash = (await call('GET', `/api/tx/${t8.txId}`, { token: t8.jToken })).b.events.find((e) => e.payload && e.payload.frameHash).payload.frameHash;
   const savedCookie = cookie; cookie = '';
   assert.equal((await fetch(`${BASE}/api/frame/${frameHash}`)).status, 401);
-  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}?tx=${t8.txId}&t=${'0'.repeat(32)}`)).status, 401);
-  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}?tx=${t8.txId}&t=${t8.cToken}`)).status, 200);
+  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}`, { headers: { 'x-tx': t8.txId, 'x-token': '0'.repeat(32) } })).status, 401);
+  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}?tx=${t8.txId}&t=${t8.cToken}`)).status, 401); // tokens in the URL are not accepted
+  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}`, { headers: { 'x-tx': t8.txId, 'x-token': t8.cToken } })).status, 200);
   cookie = savedCookie;
   assert.equal((await fetch(`${BASE}/api/frame/${frameHash}`, { headers: { cookie } })).status, 200);
   step('scale photos: shop sign-in or the exchange token only');

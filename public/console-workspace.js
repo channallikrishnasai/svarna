@@ -305,7 +305,11 @@ function stepAnalysis(b) {
     try { send('MeasurementRecorded', { field: 'fineness', value: +$('#meterVal').value, source: 'meter', frame: await toJpeg(f), meter: 'Karat meter' }); }
     catch { toast('That file is not an image the browser can read.', 'err'); }
   };
-  $('#recTouch').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#tsVal').value, source: 'touchstone' });
+  // A touchstone is recorded from this signed-in account, so the record shows who made the judgement.
+  $('#recTouch').onclick = async () => {
+    try { await api(`tx/${sess.txId}/touchstone`, { body: { value: +$('#tsVal').value } }); toast('Touchstone judgement recorded.'); }
+    catch (e) { toast(e.message, 'err'); }
+  };
   // A touchstone alone cannot set the offer: a second shop user confirms it here, or a hallmark or meter reading is added.
   b.insertAdjacentHTML('beforeend', `<div id="tsConfirm" class="small"></div>`);
   if (st && st.m.fineness && st.m.fineness.source === 'touchstone' && sess) {

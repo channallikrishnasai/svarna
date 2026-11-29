@@ -1,13 +1,13 @@
 import { mountScene } from '/scene.js';
-import { $, api, live, toast, renderLines, explain, flagText, speak, esc } from '/ui.js';
+import { $, api, live, toast, renderLines, explain, flagText, speak, esc, loadFrames } from '/ui.js';
 import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS } from '/shared/core.js';
 
 const h = new URLSearchParams(location.hash.slice(1));
 // A new QR scanned into an open tab only changes the hash; start over on the new session.
 addEventListener('hashchange', () => location.reload());
 const txId = h.get('tx'), token = h.get('t');
-// Photos on the customer's phone are fetched with this exchange's token; the server shares nothing else.
-window.frameQuery = `?tx=${encodeURIComponent(txId || '')}&t=${encodeURIComponent(token || '')}`;
+// Photos on the customer's phone are fetched with this exchange's token in a header; the server shares nothing else.
+window.frameAuth = { 'x-tx': txId || '', 'x-token': token || '' };
 const scene = mountScene($('#mini'), { mini: true });
 let lang = localStorage.getItem('swarna.lang') || 'kn';
 let state = null, events = [], alerted = new Set(), lastSeq = -1;
@@ -32,6 +32,7 @@ function render(evs) {
   $('#shop').textContent = state.shop || '';
   if (state.posted) $('#frozen').innerHTML = `Shop charges frozen at <b>${new Date(state.frozenAt).toLocaleTimeString()}</b>: refining ${fmt(state.posted.refining, 'paise')}, testing ${fmt(state.posted.testing, 'paise')}.`;
   renderLines($('#lines'), state.lines);
+  loadFrames($('#lines'));
   const newest = evs.at(-1);
   if (lastSeq >= 0 && newest.seq > lastSeq) scene.pulse(newest.type === 'ReceiptIssued' ? 'done' : 'line');
   lastSeq = newest.seq;
@@ -87,7 +88,7 @@ function replay(f) {
   const steps = [
     `<h3>1 · Posted charge</h3><p>${esc(DEDUCTIONS[f.name] || f.name)} posted at <b>${fmt(f.posted, 'paise')}</b>, frozen at <b>${new Date(posted.ts).toLocaleTimeString()}</b>, before testing started.</p><p class="small mute">Event #${posted.seq} · ${posted.hash.slice(0, 24)}…</p>`,
     `<h3>2 · Entered deduction</h3><p>Entered <b>${fmt(f.entered, 'paise')}</b> at <b>${new Date(f.ev.ts).toLocaleTimeString()}</b>, entered by hand.</p><p class="small mute">Event #${f.ev.seq} · ${f.ev.hash.slice(0, 24)}…</p>`,
-    g ? `<h3>3 · Scale evidence</h3>${g.frameHash ? `<img src="/api/frame/${g.frameHash}${window.frameQuery}" alt="Scale frame">` : '<p class="mute">No camera frame for this reading.</p>'}<p>${fmt(g.valueMg, 'mg')}, ${esc(state.lines[0].source)}, at ${new Date(g.ev.ts).toLocaleTimeString()}.</p>${g.frameHash ? `<p class="small mute">Frame SHA-256 ${g.frameHash.slice(0, 24)}…</p>` : ''}` : '<h3>3 · Scale evidence</h3><p class="mute">No scale reading recorded yet.</p>',
+    g ? `<h3>3 · Scale evidence</h3>${g.frameHash ? `<img data-frame="${esc(g.frameHash)}" alt="Scale frame">` : '<p class="mute">No camera frame for this reading.</p>'}<p>${fmt(g.valueMg, 'mg')}, ${esc(state.lines[0].source)}, at ${new Date(g.ev.ts).toLocaleTimeString()}.</p>${g.frameHash ? `<p class="small mute">Frame SHA-256 ${g.frameHash.slice(0, 24)}…</p>` : ''}` : '<h3>3 · Scale evidence</h3><p class="mute">No scale reading recorded yet.</p>',
     `<h3>4 · Every input's source</h3><table class="kv">${state.lines.filter((l) => l.ev).map((l) => `<tr><td>${esc(l.label)}</td><td>${esc(fmt(l.value, l.unit))}<br><span class="small mute">${esc(l.source)}</span></td></tr>`).join('')}</table>`,
     `<h3>5 · The rule that fired</h3><p><b>${esc(f.rule)}</b></p><p class="mute">Deterministic rule: compare each entered deduction with the frozen posted charge. No AI was involved.</p>`,
     `<h3>6 · A person decides</h3><p>This shows the evidence. It does not accuse anyone. The jeweller can correct the deduction or explain it, and you decide whether to accept the offer.</p>`,
@@ -95,6 +96,7 @@ function replay(f) {
   let i = 0;
   const show = () => {
     $('#drsStep').innerHTML = `<div class="drs-step">${steps[i]}</div>`;
+    loadFrames($('#drsStep'));
     $('#dots').innerHTML = steps.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('');
     $('#dBack').disabled = i === 0; $('#dNext').textContent = i === steps.length - 1 ? 'Close' : 'Next';
   };

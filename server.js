@@ -121,7 +121,7 @@ function saveFrame(dataUrl) {
   const buf = Buffer.from(m[1], 'base64');
   need(buf.length < 300_000, 'frame too large');
   const h = sha(new Uint8Array(buf));
-  fs.writeFileSync(path.join(DATA, 'frames', h + '.jpg'), buf);
+  writeAtomic(path.join(DATA, 'frames', h + '.jpg'), buf);
   return h;
 }
 
@@ -143,11 +143,11 @@ function jewellerEvent(txId, type, p) {
       need(['gross', 'stones', 'fineness'].includes(p.field), 'bad field');
       if (p.field === 'fineness') {
         need(SUPPORTED_FINENESS.includes(p.value), `fineness must be one of ${SUPPORTED_FINENESS.join(', ')} (parts per thousand)`);
-        need(['hallmark', 'manual', 'meter', 'touchstone'].includes(p.source), 'bad source');
+        // A touchstone is a judgement by a named shop user: it comes only through /api/tx/:id/touchstone, never from a counter token.
+        need(['hallmark', 'manual', 'meter'].includes(p.source), 'bad source');
         const out = { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined };
         // A karat meter reading must come with its photo; a touchstone is the operator's judgement and is labelled as such.
         if (p.source === 'meter') { out.frameHash = saveFrame(p.frame); out.meter = String(p.meter || 'karat meter').slice(0, 40); }
-        if (p.source === 'touchstone') { out.operatorJudgement = true; }
         return append(txId, type, 'jeweller', out);
       }
       need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); if (p.field === 'gross') need(p.valueMg >= 1, 'gross weight must be more than 0 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
@@ -573,7 +573,7 @@ async function api(req, res, url) {
       need((m[1] === 'image/png' && isPng) || (m[1] === 'image/jpeg' && isJpg), 'the file is not a valid PNG or JPEG');
       const hash = sha(new Uint8Array(buf)), ext = isPng ? '.png' : '.jpg';
       fs.mkdirSync(LOGO_DIR, { recursive: true });
-      fs.writeFileSync(path.join(LOGO_DIR, hash + ext), buf);
+      writeAtomic(path.join(LOGO_DIR, hash + ext), buf);
       saveShop({ ...loadShop(), logoHash: hash });
       accessLog({ route: 'shop', by: who, action: 'logo uploaded' });
       return json(res, 200, { ok: true, logoHash: hash });
@@ -649,8 +649,9 @@ async function api(req, res, url) {
   if (req.method === 'GET' && parts[1] === 'frame') {
     need(/^[0-9a-f]{64}$/.test(parts[2] || ''), 'bad hash');
     // A frame is shared only with the shop's signed-in users, or with someone holding a token for the exchange it belongs to.
-    const tx = url.searchParams.get('tx'), tk = url.searchParams.get('t');
-    const belongs = !!tx && !!tk && !!role(tx, tk) && (txs.get(tx) || []).some((e) => e.payload && e.payload.frameHash === parts[2]);
+    // Tokens travel in headers only (x-tx, x-token), never in the address bar, history or logs.
+    const tx = req.headers['x-tx'], tk = req.headers['x-token'];
+    const belongs = !!tx && !!tk && !!role(String(tx), String(tk)) && (txs.get(String(tx)) || []).some((e) => e.payload && e.payload.frameHash === parts[2]);
     if (!authUser(req) && !belongs) return json(res, 401, { error: 'sign in, or open the link from your counter' });
     return fs.readFile(path.join(DATA, 'frames', parts[2] + '.jpg'), (e, b) => { if (e) return json(res, 404, { error: 'no frame' }); res.writeHead(200, { 'content-type': 'image/jpeg' }); res.end(b); });
   }
@@ -828,13 +829,29 @@ async function api(req, res, url) {
     append(txId, 'ChargesFrozen', 'jeweller', { refiningPaise: p.refiningPaise, testingPaise: p.testingPaise });
     return json(res, 200, { txId, jToken: sessions[txId].j, cToken: sessions[txId].c });
   }
+  // A shop user records a touchstone judgement. Refused when an instrument or hallmark purity is already on record.
+  if (req.method === 'POST' && parts[1] === 'tx' && parts[3] === 'touchstone') {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    const evs0 = txs.get(parts[2]); need(evs0, 'not found');
+    const st0 = valuate(evs0);
+    need(!st0.receipt, 'transaction closed');
+    const { value } = await body(req);
+    need(SUPPORTED_FINENESS.includes(value), `fineness must be one of ${SUPPORTED_FINENESS.join(', ')}`);
+    const instrument = evs0.some((e) => e.type === 'MeasurementRecorded' && e.payload.field === 'fineness' && ['hallmark', 'meter'].includes(e.payload.source));
+    need(!instrument, 'a hallmark or meter purity is already on record. A touchstone cannot replace it.');
+    const ev = append(parts[2], 'MeasurementRecorded', 'jeweller', { field: 'fineness', value, source: 'touchstone', by: who });
+    return json(res, 200, { ok: true, seq: ev.seq });
+  }
   // A shop user confirms a touchstone judgement before it can set the offer. The record names who confirmed it.
   if (req.method === 'POST' && parts[1] === 'tx' && parts[3] === 'touchstone-confirm') {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });
     const evs0 = txs.get(parts[2]); need(evs0, 'not found');
     const st0 = valuate(evs0);
+    need(!st0.receipt, 'transaction closed');
     need(st0.m.fineness?.source === 'touchstone', 'there is no touchstone judgement to confirm');
+    need(st0.m.fineness.by && st0.m.fineness.by !== who, 'a second shop user must confirm: the person who entered the judgement cannot confirm it');
     const ev = append(parts[2], 'TouchstoneConfirmed', 'jeweller', { by: who, judgementSeq: st0.m.fineness.ev.seq });
     return json(res, 200, { ok: true, seq: ev.seq });
   }
