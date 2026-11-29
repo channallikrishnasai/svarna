@@ -55,7 +55,7 @@ To publish, give both the clone folder and the exact origin URL it must push to.
 node scripts/daily.mjs --publish C:\Users\chann\svarna-witness --publish-remote https://github.com/channallikrishnasai/svarna-witness.git
 ```
 
-The job is scheduled in Windows Task Scheduler as "SWARNA daily witness", at 23:55 every day. It runs only when the computer is on; a missed run starts at the next opportunity.
+The job is scheduled in Windows Task Scheduler as "SWARNA daily witness", at 23:55 every day. It currently runs without `--publish`, so it makes the backup and the local witness file but publishes nothing. Publishing is switched on once the shop has real exchanges to witness. It runs only when the computer is on; a missed run starts at the next opportunity.
 
 Each witness file is a digest of the last event hash of every exchange on that day. It proves nothing until someone outside the shop holds a copy; see Known gaps.
 

@@ -26,3 +26,5 @@ jobs:
         run: npm run drill
       - name: Storage (restart, duplicates, backup restore, lock, pruning)
         run: npm run storage
+      - name: Witness file (lists each exchange on the day, digest stable)
+        run: npm run witness-check
