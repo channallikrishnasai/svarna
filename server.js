@@ -138,8 +138,13 @@ function jewellerEvent(txId, type, p) {
     case 'MeasurementRecorded': {
       need(['gross', 'stones', 'fineness'].includes(p.field), 'bad field');
       if (p.field === 'fineness') {
-        need(SUPPORTED_FINENESS.includes(p.value), `fineness must be one of ${SUPPORTED_FINENESS.join(', ')} (parts per thousand)`); need(['hallmark', 'manual'].includes(p.source), 'bad source');
-        return append(txId, type, 'jeweller', { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined });
+        need(SUPPORTED_FINENESS.includes(p.value), `fineness must be one of ${SUPPORTED_FINENESS.join(', ')} (parts per thousand)`);
+        need(['hallmark', 'manual', 'meter', 'touchstone'].includes(p.source), 'bad source');
+        const out = { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined };
+        // A karat meter reading must come with its photo; a touchstone is the operator's judgement and is labelled as such.
+        if (p.source === 'meter') { out.frameHash = saveFrame(p.frame); out.meter = String(p.meter || 'karat meter').slice(0, 40); }
+        if (p.source === 'touchstone') { out.operatorJudgement = true; }
+        return append(txId, type, 'jeweller', out);
       }
       need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); if (p.field === 'gross') need(p.valueMg >= 1, 'gross weight must be more than 0 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
       weightOrder(s, p.field, p.valueMg); // every source (scale, bill, hand) goes through this check

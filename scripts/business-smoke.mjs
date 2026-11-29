@@ -247,6 +247,19 @@ try {
   assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 100, scrapMg: 0 })).s, 200); // exactly zero outstanding
   step('karigar: returns cannot exceed the outstanding balance, across partial returns');
 
+  // Purity instruments: a karat meter reading needs its photo; a touchstone is labelled as the operator's judgement.
+  const t9 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const W9 = (type, payload) => call('POST', `/api/tx/${t9.txId}/events`, { token: t9.jToken, body: { type, payload } });
+  assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'meter' })).s, 400); // no photo
+  assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'meter', frame: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', meter: 'Karat meter A' })).s, 200);
+  let t9ev = (await call('GET', `/api/tx/${t9.txId}`, { token: t9.jToken })).b.events;
+  assert.ok(t9ev.at(-1).payload.frameHash && t9ev.at(-1).payload.source === 'meter');
+  assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 750, source: 'touchstone' })).s, 200);
+  t9ev = (await call('GET', `/api/tx/${t9.txId}`, { token: t9.jToken })).b.events;
+  assert.equal(t9ev.at(-1).payload.operatorJudgement, true);
+  assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'bogus' })).s, 400);
+  step('purity: meter readings keep their photo; touchstone is labelled as judgement');
+
   // AI: a bill is read by the AI service; its values are checked (an invalid purity is dropped, never corrected).
   const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
   assert.equal((await call('GET', '/api/ai/status')).b.enabled, true);

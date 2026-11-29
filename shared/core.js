@@ -71,6 +71,8 @@ export function sourceLabel(p) {
     case 'scale': return p.byHand ? 'read from scale, confirmed by hand' : 'read from scale';
     case 'document': return 'read from an old bill (OCR), confirmed by operator';
     case 'hallmark': return 'recorded from hallmark information (not independently tested)';
+    case 'meter': return 'read from karat meter, photo stored (not independently tested)';
+    case 'touchstone': return 'touchstone judgement by the operator (not an instrument reading)';
     case 'posted': return 'posted shop charge';
     case 'reference': return 'reference rate (DEMO)';
     default: return 'entered by hand';
@@ -116,7 +118,7 @@ export function valuate(events) {
     const netMg = g.valueMg - st.valueMg;
     L('net', 'Net gold-bearing metal weight', netMg, 'mg', 'calculated: gross − components');
     if (f) {
-      L('fineness', FIELDS.fineness, f.value, '‰', sourceLabel(f), f.ev);
+      L('fineness', FIELDS.fineness, f.value, '‰', sourceLabel(f), f.ev, f.frameHash ? { frameHash: f.frameHash } : {});
       const fineUg = BigInt(netMg) * BigInt(f.value); // mg × parts-per-thousand = micrograms
       L('fine', 'Fine gold equivalent', Number(fineUg), 'ug', 'calculated: net × fineness ÷ 1000');
       if (s.rate) {
