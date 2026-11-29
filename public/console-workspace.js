@@ -259,13 +259,16 @@ function stepDocument(b) {
     const f = e.target.files[0]; if (!f) return;
     $('#docPrev').innerHTML = `<img class="thumb" alt="Preview of the chosen bill" src="${URL.createObjectURL(f)}">`;
     const image = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
-    $('#docOut').textContent = 'Reading the document on this computer…';
+    $('#docOut').textContent = 'Reading the document…';
     try {
       const d = await api('doc-read', { body: { image } });
       const rows = Object.entries(d.fields);
       if (!rows.length) { $('#docOut').textContent = `No weight, purity, HUID or date found (OCR confidence ${Math.round(d.confidence * 100)}%). Type values by hand.`; return; }
-      $('#docOut').innerHTML = `<p>OCR confidence ${Math.round(d.confidence * 100)}%. Check each value against the bill.</p>` + rows.map(([k, v]) =>
-        `<div class="row" style="align-items:center"><span style="flex:2">${esc(k)}: <b>${esc(v.value)}</b><br><span class="mute">"${esc(v.line)}"</span></span>
+      const LABEL = { grossG: 'Gross weight (g)', fineness: 'Purity (per 1000)', huid: 'HUID', date: 'Date' };
+      const who = d.reader === 'gemini' ? 'Read by the AI service (Gemini). SWARNA checked each value.' : 'Read on this computer (OCR).';
+      const extra = d.details && Object.keys(d.details).length ? `<p class="small mute">${Object.entries(d.details).map(([k, v]) => `${esc(k)}: ${esc(v)}`).join(' · ')}</p>` : '';
+      $('#docOut').innerHTML = `<p>${esc(who)} Confidence ${Math.round(d.confidence * 100)}%. Check each value against the bill before using it.</p>${extra}` + rows.map(([k, v]) =>
+        `<div class="row" style="align-items:center"><span style="flex:2">${esc(LABEL[k] || k)}: <b>${esc(v.value)}</b><br><span class="mute">"${esc(v.line)}"</span></span>
          <button class="ghost" data-k="${esc(k)}" data-v="${esc(v.value)}">Use</button></div>`).join('');
       $('#docOut').onclick = (ev) => {
         const btn = ev.target.closest('button[data-k]'); if (!btn) return;

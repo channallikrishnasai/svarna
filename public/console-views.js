@@ -133,7 +133,22 @@ export async function viewIntelligence() {
   } else if (intelTab === 'recon') {
     const withGross = list.rows.filter((r) => r.grams !== null);
     body.innerHTML = withGross.length ? `<label for="reconTx">Exchange</label><select id="reconTx">${withGross.map((r) => `<option value="${esc(r.txId)}">${esc(r.receiptNo || ids(r.txId))} · ${esc(r.shop || '')}</option>`).join('')}</select><div id="reconOut"></div>` : '<p class="mute">No exchanges with a gross weight yet.</p>';
-    const show = async () => { const d = await api('transactions/' + $('#reconTx').value); $('#reconOut').innerHTML = reconTable(d.reconciliation); };
+    const show = async () => { const d = await api('transactions/' + $('#reconTx').value); $('#reconOut').innerHTML = reconTable(d.reconciliation) + '<div id="aiOut"></div><p><button class="ghost" id="explainAi">Explain this comparison with AI</button></p>'; $('#explainAi').onclick = explain; };
+    // The AI explains the comparison in words. The numbers and the review decision are the system's, not the AI's.
+    const explain = async () => {
+      $('#aiOut').innerHTML = '<p class="mute small">Asking the AI service…</p>';
+      try {
+        const r = await api('ai/reconcile', { body: { txId: $('#reconTx').value } });
+        const note = {
+          off: 'AI is not set up on this counter. The owner can add a Gemini key on the server; the comparison above still applies.',
+          'needs two sources': 'The AI explanation needs at least two sources.',
+          refused: `The AI explanation was not shown. ${r.error || ''}`,
+        }[r.aiStatus];
+        $('#aiOut').innerHTML = r.explanation
+          ? `<div class="explain"><b>AI explanation</b> <span class="small mute">(${esc(r.explanation.model)}, checked against the recorded numbers)</span><p>${esc(r.explanation.summary)}</p>${r.explanation.disagreements.length ? `<ul>${r.explanation.disagreements.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`
+          : `<p class="small mute">${esc(note || '')}</p>`;
+      } catch (e) { $('#aiOut').innerHTML = `<p class="bad small">${esc(e.message)}</p>`; }
+    };
     if (withGross.length) { $('#reconTx').onchange = show; await show(); }
   } else {
     body.innerHTML = intel.items.length ? `<ul class="anom">${intel.items.map((i) => `<li><span class="pill warn-pill">${esc(i.kind)}</span> ${esc(i.text)}${i.txId ? ` <a href="#transactions" data-tx="${esc(i.txId)}">Open exchange →</a>` : ''}</li>`).join('')}</ul>
