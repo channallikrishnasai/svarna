@@ -330,10 +330,15 @@ try {
   await W8('MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'scale', frame: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', byHand: false, confidencePct: 95 });
   await W8('MeasurementRecorded', { field: 'gross', valueMg: 20450, source: 'document', docHash: 'a'.repeat(64) });
   await W8('MeasurementRecorded', { field: 'gross', valueMg: 19800, source: 'manual' });
-  reconcileAnswer = { summary: 'The scale reads 20.000 g, the previous bill 20.450 g and the operator entry 19.800 g. The largest difference is 0.650 g.', disagreements: ['The bill and the operator entry differ by 0.650 g.'], missingEvidence: [] };
+  reconcileAnswer = { summary: '{{source1_name}} reads {{source1_g}} g, {{source2_name}} {{source2_g}} g and {{source3_name}} {{source3_g}} g. The largest difference is {{diff_g}} g.', disagreements: ['{{source2_name}} and {{source3_name}} differ by {{diff_g}} g.'], missingEvidence: [] };
   const ok = await call('POST', '/api/ai/reconcile', { body: { txId: t8.txId } });
   assert.equal(ok.b.aiStatus, 'ok'); assert.equal(ok.b.deterministic.status, 'review');
-  assert.ok(ok.b.explanation.summary.includes('0.650'));
+  assert.ok(ok.b.explanation.summary.includes('0.650') && ok.b.explanation.summary.includes('Previous bill') && ok.b.explanation.summary.includes('20.450'));
+  // The model may not write its own numbers, or use a placeholder the record does not have.
+  reconcileAnswer = { summary: 'About 10 sources were compared; the difference is {{diff_g}} g.', disagreements: [], missingEvidence: [] };
+  assert.equal((await call('POST', '/api/ai/reconcile', { body: { txId: t8.txId } })).b.aiStatus, 'refused');
+  reconcileAnswer = { summary: 'The difference is {{source9_g}} g.', disagreements: [], missingEvidence: [] };
+  assert.equal((await call('POST', '/api/ai/reconcile', { body: { txId: t8.txId } })).b.aiStatus, 'refused');
   reconcileAnswer = { summary: 'This looks like fraud: 20.000 g recorded.', disagreements: [], missingEvidence: [] };
   const accused = await call('POST', '/api/ai/reconcile', { body: { txId: t8.txId } });
   assert.equal(accused.b.aiStatus, 'refused'); assert.equal(accused.b.explanation, null);

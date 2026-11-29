@@ -83,25 +83,35 @@ const REC_SCHEMA = {
 };
 const BANNED = /fraud|theft|steal|cheat|dishonest|criminal/i;
 
+// The model never writes a number or a name directly. It writes {{placeholders}}; the server fills every one from
+// the record. Any digit the model writes outside a placeholder is refused.
 export async function explainReconciliation(rec) {
-  const facts = rec.rows.map((r) => `${r.source}: ${(r.valueMg / 1000).toFixed(3)} g${r.byHand ? ' (entered by hand)' : ''}${r.confidencePct != null ? `, reading confidence ${r.confidencePct}%` : ''}`);
-  const missing = ['Scale OCR', 'Previous bill', 'Operator entry'].filter((s) => !rec.rows.some((r) => r.source === s));
+  const slots = { threshold_g: '0.050', diff_g: (rec.diffMg / 1000).toFixed(3) };
+  rec.rows.forEach((r, i) => { slots[`source${i + 1}_name`] = r.source; slots[`source${i + 1}_g`] = (r.valueMg / 1000).toFixed(3); });
+  const slotNames = Object.keys(slots);
   const prompt = `TASK:RECONCILE. Explain this weight comparison for the shop operator in plain English, in at most three sentences.
-Use only the numbers given. Say which sources disagree and by how much. Do not say or imply fraud, theft or cheating.
+Write every name and every number ONLY as one of these placeholders: ${slotNames.map((n) => '{{' + n + '}}').join(', ')}.
+Do not write any digit yourself. Say which sources disagree and by how much. Do not say or imply fraud, theft or cheating.
 Do not decide whether review is needed; that is decided elsewhere.
-Facts: ${facts.join('; ') || 'no sources'}. Largest difference: ${(rec.diffMg / 1000).toFixed(3)} g. Status: ${rec.status}.`;
+Sources: ${rec.rows.map((r, i) => `{{source${i + 1}_name}} is {{source${i + 1}_g}} g`).join('; ') || 'none'}. Largest difference: {{diff_g}} g.`;
   const raw = await generate([{ text: prompt }], REC_SCHEMA);
-  const allowed = new Set([...rec.rows.map((r) => (r.valueMg / 1000).toFixed(3)), (rec.diffMg / 1000).toFixed(3), '0.050']);
-  const summary = String(raw.summary || '').slice(0, 500);
-  const disagreements = (raw.disagreements || []).slice(0, 5).map((x) => String(x).slice(0, 200));
-  // Every number in the explanation must be one of the server's numbers, and no accusation may appear anywhere in it.
-  const invented = (text) => (text.match(/\d+(\.\d+)?/g) || []).filter((n) => !allowed.has(n) && !(n.length <= 2 && Number(n) <= 10 && !n.includes('.')));
+  const fill = (text) => {
+    const t = String(text || '').slice(0, 500);
+    // Only known placeholders may appear, and no digit may remain once they are removed.
+    const names = [...t.matchAll(/\{\{([a-z0-9_]+)\}\}/g)].map((m) => m[1]);
+    if (names.some((n) => !(n in slots))) throw new AiError('The explanation used a value that is not in the record, so it was not shown.', 502);
+    const bare = t.replace(/\{\{[a-z0-9_]+\}\}/g, '');
+    if (/\d/.test(bare)) throw new AiError('The explanation wrote a number itself, so it was not shown.', 502);
+    return t.replace(/\{\{([a-z0-9_]+)\}\}/g, (_, n) => slots[n]);
+  };
+  const summary = fill(raw.summary);
+  const disagreements = (raw.disagreements || []).slice(0, 5).map(fill);
+  // No accusation may appear anywhere in the explanation.
   if ([summary, ...disagreements].some((t) => BANNED.test(t))) throw new AiError('The explanation used accusing words, so it was not shown. The comparison itself is still valid.', 502);
-  if ([summary, ...disagreements].some((t) => invented(t).length)) throw new AiError('The explanation used numbers that are not in the record, so it was not shown.', 502);
   return {
     summary,
     disagreements,
-    missingEvidence: missing.map((s) => `${s} is not recorded for this exchange.`),
+    missingEvidence: ['Scale OCR', 'Previous bill', 'Operator entry'].filter((x) => !rec.rows.some((r) => r.source === x)).map((x) => `${x} is not recorded for this exchange.`),
     model: aiModel(),
   };
 }
