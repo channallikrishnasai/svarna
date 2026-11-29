@@ -80,5 +80,6 @@ npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with 
 - The karigar loss band (2%) is an assumption until trade interviews set it.
 - The session cookie isn't marked Secure, because the counter runs over plain HTTP.
 - OCR is English only; real-photo accuracy hasn't been measured yet.
+- **Event loss on a torn write.** The event log is appended one line per event. If a crash cuts a line short, the server starts anyway, skips that unreadable line and prints a warning. The event in that line is lost, and the signed chain for that exchange then fails verification from that point. The fix is to restore the data folder from a backup. There is no write-ahead log yet; the frames and logos are written atomically, the event log is not.
 
 `data/issuer.key` is the receipt signing key. Never commit or share it.

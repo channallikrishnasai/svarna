@@ -20,6 +20,8 @@ try {
   assert.ok(log.includes('unreadable line'), 'the skipped line was not reported:\n' + log);
   const h = await fetch(`http://127.0.0.1:${PORT}/api/health`);
   assert.equal(h.status, 200);
+  const health = await h.json();
+  assert.equal(health.transactions, 1, 'the valid event before the torn line did not survive the restart');
   console.log('  ✓ torn log line skipped with a warning; server starts and answers');
   console.log('\nrecovery: all passed');
 } catch (e) {
