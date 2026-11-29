@@ -30,6 +30,9 @@
       <p class="film-hint" aria-hidden="true">Scroll to turn it</p>
       <figure class="film-demo">
         <video controls muted loop playsinline preload="auto" poster="/assets/counter-demo.jpg" aria-describedby="demoCap">
+          <!-- On phones, a cut zoomed to the purity and rate steps, so the labels can be read at card size. -->
+          <source src="/assets/counter-demo-phone.webm" type="video/webm" media="(max-width: 900px)">
+          <source src="/assets/counter-demo-phone.mp4" type="video/mp4" media="(max-width: 900px)">
           <source src="/assets/counter-demo.webm" type="video/webm">
           <source src="/assets/counter-demo.mp4" type="video/mp4">
           <p>Your browser cannot play this video. The steps are on the <a href="/console.html">Partner Console</a>.</p>
