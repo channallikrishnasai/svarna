@@ -454,7 +454,8 @@ function runAgentTool(name, args, who) {
   switch (name) {
     case 'get_dashboard_summary': {
       const today = dayKey(new Date().toISOString()), todays = rows.filter((r) => dayKey(r.startedAt) === today);
-      return { today, todayCount: todays.length, todayGrossMg: sum(todays, 'grams'), totalCount: rows.length, totalGrossMg: sum(rows, 'grams'), offersPaise: sum(liveOffers(rows), 'offerPaise'), pendingReviews: sum(rows, 'pendingCases') };
+      // Weights are given in grams so an answer reads naturally; the milligram values stay for exactness.
+      return { today, todayCount: todays.length, todayGrossGrams: sum(todays, 'grams') / 1000, totalCount: rows.length, totalGrossGrams: sum(rows, 'grams') / 1000, offersRupees: sum(liveOffers(rows), 'offerPaise') / 100, pendingReviews: sum(rows, 'pendingCases') };
     }
     case 'list_transactions': return { rows: cut(args.status ? rows.filter((r) => r.status === args.status) : rows) };
     case 'get_transaction': {
