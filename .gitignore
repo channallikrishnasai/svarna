@@ -3,3 +3,6 @@ data/
 .tmp/
 .taste-skill/
 *.traineddata
+
+# Local settings and secrets: never commit
+.env
