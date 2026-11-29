@@ -58,6 +58,9 @@ npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with 
 
 - **Vision agent for Scale Witness** (e.g. Lyzr): set `SCALE_READER_URL` to an endpoint taking `{imageBase64}` and returning `{valueG, confidence}`. Without it, local OCR reads the display.
 - **Settings file**: copy `.env.example` to `.env` in the repo folder and fill it in. `npm start` loads it; `.env` is never committed.
+- **Purity instruments**: a karat meter reading is stored with its photo; a touchstone is recorded as the operator's judgement. Neither is an instrument-verified purity.
+- **HUID checks**: `HUID_VERIFY_URL` (optional) connects a verification service. Without it, the register says "not checked" and the operator records a result from the hallmarking portal by hand.
+- **AI agent**: `POST /api/ai/ask` lets Gemini answer questions by calling read-only tools over the shop's records, with the asker's permissions. It cannot change any record, and the answer lists the tools it used.
 - **Gemini (AI)**: set `GEMINI_API_KEY` in the server's environment (never in the browser or in the repository). With it, bills are read by Gemini and each reading is checked; the Evidence Reconciliation tab can explain a comparison. Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`). Without the key, AI is off and local OCR is used. Bill images are sent to Google when AI is on; only the signed-in shop's own uploads are sent. The model never calculates values, decides review, or accuses anyone.
 - **Lender access**: set `LENDER_KEY`. `GET /api/lender/receipt/:txId?s=<share>` with header `x-lender-key` needs the customer's live share link; every read is logged.
 - `DATA_DIR` moves all data to another folder; `GET /api/health` reports status.
