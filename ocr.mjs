@@ -37,7 +37,8 @@ export async function readDocument(buf) {
   const pur = find(/(?:purity|fineness|touch)[^\d]{0,12}(\d{3})\b/i) || find(/\b(\d{2})\s*(?:k|kt|carat)\b/i);
   if (pur) {
     const k = /k|kt/i.test(pur.line) && pur.value.length === 2 ? Math.round(Number(pur.value) / 24 * 1000) : Number(pur.value);
-    if (k >= 300 && k <= 999) fields.fineness = { value: k, line: pur.line };
+    // Only standard purities are proposed, as the server accepts; a read like 583 is not offered as a purity.
+    if ([999, 995, 958, 916, 875, 850, 750, 585, 375].includes(k)) fields.fineness = { value: k, line: pur.line };
   }
   const huid = find(/\bHUID[^A-Z0-9]{0,6}([A-Z0-9]{6})\b/i) || find(/\b([A-Z0-9]{6})\b(?=.*hallmark)/i);
   if (huid) fields.huid = { value: huid.value.toUpperCase(), line: huid.line };
