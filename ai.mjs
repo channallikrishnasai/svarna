@@ -126,6 +126,8 @@ export const AGENT_TOOLS = [{ functionDeclarations: [
   { name: 'get_analytics', description: 'All-time totals: exchanges, gross and net weight, offers still valid, accepted and declined, average deduction, DRS review rate.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'get_stock_item', description: 'One register item by HUID, with its latest HUID check. Owners only.', parameters: { type: 'OBJECT', properties: { huid: { type: 'STRING' } }, required: ['huid'] } },
   { name: 'get_rates', description: 'The gold rate per gram recorded on each exchange, in rupees, with where it came from, and how many exchanges have a rate.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'list_flags', description: 'Deductions above the posted charge that are still open, with the exchange they belong to. Use it for questions about flagged or unusual deductions.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'get_deduction_rules', description: 'The written rules for shop charges and how the gold value is calculated, as shown to customers.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'get_health', description: 'Whether the server is running, how long it has been up, and how many exchanges it holds.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'list_backups', description: 'The database backups kept on this counter: names, sizes and times. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'list_witness_days', description: 'The daily witness files: the date, the number of exchanges and the digest for each. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
