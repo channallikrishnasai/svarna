@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
+import { aiEnabled, aiModel, extractDocument, explainReconciliation, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
 import { loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
 
@@ -529,6 +530,23 @@ async function api(req, res, url) {
     }
     return json(res, 404, { error: 'unknown' });
   }
+  // AI: off unless GEMINI_API_KEY is set on the server. Only signed-in shop users can ask, and each answer is checked.
+  if (parts[1] === 'ai') {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    if (req.method === 'GET' && parts[2] === 'status') return json(res, 200, { enabled: aiEnabled(), model: aiEnabled() ? aiModel() : null });
+    if (req.method === 'POST' && parts[2] === 'reconcile') {
+      if (!takeToken(who, 'ai')) return json(res, 429, { error: 'Too many AI requests. Wait a few minutes.' });
+      const { txId } = await body(req);
+      const t = shopTx(String(txId || '')); need(t, 'not found');
+      const deterministic = reconcile(t.evs);
+      if (!aiEnabled()) return json(res, 200, { deterministic, explanation: null, aiStatus: 'off' });
+      if (deterministic.rows.length < 2) return json(res, 200, { deterministic, explanation: null, aiStatus: 'needs two sources' });
+      try { return json(res, 200, { deterministic, explanation: await explainReconciliation(deterministic), aiStatus: 'ok' }); }
+      catch (e) { if (e instanceof AiError) return json(res, 200, { deterministic, explanation: null, aiStatus: 'refused', error: e.message }); throw e; }
+    }
+    return json(res, 404, { error: 'unknown' });
+  }
   if (BIZ.has(parts[1])) {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });
@@ -558,8 +576,14 @@ async function api(req, res, url) {
   if (req.method === 'POST' && parts[1] === 'doc-read') { // Document agent: old bills and test reports. Proposals only.
     const { image } = await body(req); const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(image || ''); need(m, 'image required');
     const buf = Buffer.from(m[2], 'base64'); need(buf.length < 8_000_000, 'image too large');
+    const docHash = sha(new Uint8Array(buf));
+    // With a Gemini key configured the bill is read by the AI service (structured, checked fields); otherwise the local OCR reads it.
+    if (aiEnabled()) {
+      try { return json(res, 200, { ...(await extractDocument(buf, `image/${m[1]}`, SUPPORTED_FINENESS)), docHash }); }
+      catch (e) { if (e instanceof AiError) return json(res, e.status, { error: e.message }); throw e; }
+    }
     const doc = await readDocument(buf);
-    return json(res, 200, { ...doc, docHash: sha(new Uint8Array(buf)) });
+    return json(res, 200, { ...doc, reader: 'tesseract', docHash });
   }
   if (req.method === 'POST' && parts[1] === 'scale-read') {
     const { frame } = await body(req); const m = /^data:image\/jpeg;base64,(.+)$/.exec(frame || ''); need(m, 'frame required');

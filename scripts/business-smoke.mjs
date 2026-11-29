@@ -2,6 +2,7 @@
 // one Gold DRS case worked to resolution, then every dashboard view is checked against it.
 //   node scripts/business-smoke.mjs
 import { spawn } from 'node:child_process';
+import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,7 +14,26 @@ const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-biz-'));
 const PORT = 4000 + Math.floor(Math.random() * 90);
 const BASE = `http://127.0.0.1:${PORT}`;
 
-const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR, LENDER_KEY: 'x' }, stdio: ['ignore', 'pipe', 'pipe'] });
+// A local stand-in for the Gemini service: the server is pointed at it, so the tests never reach the internet.
+const AI_PORT = 5000 + Math.floor(Math.random() * 90);
+const aiKeysSeen = [];
+let reconcileAnswer = null;
+const aiStub = http.createServer((req, res) => {
+  let raw = '';
+  req.on('data', (d) => (raw += d));
+  req.on('end', () => {
+    aiKeysSeen.push(req.headers['x-goog-api-key']);
+    const sent = raw.includes('TASK:DOCUMENT') ? 'doc' : raw.includes('TASK:RECONCILE') ? 'rec' : 'other';
+    const answer = sent === 'doc'
+      ? { grossGrams: 20.12, grossQuote: 'NET WT 20.120 g', fineness: 47, finenessQuote: '47', huid: 'ab12cd', huidQuote: 'HUID AB12CD', date: '2026-11-01', jeweller: 'Ravi Jewellers', item: 'Necklace', confidence: 0.82 }
+      : sent === 'rec' ? reconcileAnswer : {};
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+  });
+});
+await new Promise((ok) => aiStub.listen(AI_PORT, '127.0.0.1', ok));
+
+const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR, LENDER_KEY: 'x', GEMINI_API_KEY: 'test-key-not-real', GEMINI_BASE_URL: `http://127.0.0.1:${AI_PORT}` }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
 let cookie = '';
 async function call(method, p, { body, token } = {}) {
@@ -227,6 +247,40 @@ try {
   assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 100, scrapMg: 0 })).s, 200); // exactly zero outstanding
   step('karigar: returns cannot exceed the outstanding balance, across partial returns');
 
+  // AI: a bill is read by the AI service; its values are checked (an invalid purity is dropped, never corrected).
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  assert.equal((await call('GET', '/api/ai/status')).b.enabled, true);
+  const doc = await call('POST', '/api/doc-read', { body: { image: PNG } });
+  assert.equal(doc.s, 200); assert.equal(doc.b.reader, 'gemini');
+  assert.equal(doc.b.fields.grossG.value, 20.12);
+  assert.equal(doc.b.fields.fineness, undefined); // 47 is not a standard purity, so it is dropped
+  assert.equal(doc.b.fields.huid.value, 'AB12CD');
+  assert.equal(doc.b.fields.date.value, '2026-11-01');
+  assert.equal(doc.b.details.jeweller, 'Ravi Jewellers');
+  assert.ok(aiKeysSeen.includes('test-key-not-real'));
+  step('bill read by AI: values checked, invalid purity dropped, key sent from the server only');
+
+  // Evidence reconciliation: the explanation may use only recorded numbers and may not accuse.
+  const t8 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const W8 = (type, payload) => call('POST', `/api/tx/${t8.txId}/events`, { token: t8.jToken, body: { type, payload } });
+  await W8('MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'scale', frame: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', byHand: false, confidencePct: 95 });
+  await W8('MeasurementRecorded', { field: 'gross', valueMg: 20450, source: 'document', docHash: 'a'.repeat(64) });
+  await W8('MeasurementRecorded', { field: 'gross', valueMg: 19800, source: 'manual' });
+  reconcileAnswer = { summary: 'The scale reads 20.000 g, the previous bill 20.450 g and the operator entry 19.800 g. The largest difference is 0.650 g.', disagreements: ['The bill and the operator entry differ by 0.650 g.'], missingEvidence: [] };
+  const ok = await call('POST', '/api/ai/reconcile', { body: { txId: t8.txId } });
+  assert.equal(ok.b.aiStatus, 'ok'); assert.equal(ok.b.deterministic.status, 'review');
+  assert.ok(ok.b.explanation.summary.includes('0.650'));
+  reconcileAnswer = { summary: 'This looks like fraud: 20.000 g recorded.', disagreements: [], missingEvidence: [] };
+  const accused = await call('POST', '/api/ai/reconcile', { body: { txId: t8.txId } });
+  assert.equal(accused.b.aiStatus, 'refused'); assert.equal(accused.b.explanation, null);
+  assert.equal(accused.b.deterministic.status, 'review'); // the comparison itself is still shown
+  reconcileAnswer = { summary: 'The operator entry is 21.000 g.', disagreements: [], missingEvidence: [] };
+  assert.equal((await call('POST', '/api/ai/reconcile', { body: { txId: t8.txId } })).b.aiStatus, 'refused'); // a number not in the record
+  cookie = '';
+  assert.equal((await call('GET', '/api/ai/status')).s, 401);
+  cookie = (await (async () => { await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } }); return cookie; })());
+  step('evidence reconciliation: the AI explains the comparison; accusations and invented numbers are refused');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';
@@ -237,5 +291,5 @@ try {
 } catch (e) {
   console.error('FAILED:', e.message); console.error('--- server log ---\n' + log); process.exitCode = 1;
 } finally {
-  srv.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true });
+  srv.kill(); aiStub.close(); fs.rmSync(DATA_DIR, { recursive: true, force: true });
 }
