@@ -149,6 +149,8 @@ try {
   const up = await call('POST', '/api/shop/logo', { body: { image: PNG1 } });
   assert.equal(up.s, 200); const logoHash = up.b.logoHash;
   assert.equal((await call('POST', '/api/shop/logo', { body: { image: 'data:image/png;base64,AAAA' } })).s, 400);
+  // Image readers need a signed-in shop user.
+  { const saved = cookie; cookie = ''; assert.equal((await call('POST', '/api/scale-read', { body: { frame: 'data:image/jpeg;base64,/9j/' } })).s, 401); assert.equal((await call('POST', '/api/doc-read', { body: { image: 'data:image/png;base64,AAAA' } })).s, 401); cookie = saved; }
   assert.equal((await call('POST', '/api/shop/logo', { body: { image: 'data:image/jpeg;base64,iVBORw0KGgo=' } })).s, 400);
   assert.equal((await call('GET', '/api/shop')).b.profile.logoHash, logoHash);
   cookie = '';

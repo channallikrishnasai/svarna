@@ -432,6 +432,15 @@ async function bizRoute(req, res, url, parts, who) {
 }
 const BIZ = new Set(['dashboard', 'transactions', 'drs', 'analytics', 'notifications', 'intelligence', 'reports']);
 
+// Per-user budget for expensive endpoints: at most 30 uses in 10 minutes, kept in memory.
+const budgets = new Map();
+function takeToken(user, kind) {
+  const key = user + ':' + kind, now = Date.now(), win = 10 * 60_000;
+  const hits = (budgets.get(key) || []).filter((t) => now - t < win);
+  if (hits.length >= 30) { budgets.set(key, hits); return false; }
+  hits.push(now); budgets.set(key, hits); return true;
+}
+
 // ---- HTTP ----
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
 const STATIC = [['/vendor/three/', 'node_modules/three/'], ['/vendor/@noble/', 'node_modules/@noble/'], ['/shared/', 'shared/'], ['/', 'public/']];
@@ -539,6 +548,12 @@ async function api(req, res, url) {
     const { events } = await body(req); need(Array.isArray(events) && events.length, 'events required');
     const server = txs.get(events[0].txId) || [];
     return json(res, 200, { ...verifyChain(events, PUB), knownToIssuer: server.length > 0, matchesIssuerCopy: server.length > 0 && server.at(-1).hash === events.at(-1).hash && server.length === events.length });
+  }
+  // Image readers cost CPU (and, when configured, a call to the AI service): shop sign-in and a per-user limit.
+  if (req.method === 'POST' && (parts[1] === 'doc-read' || parts[1] === 'scale-read')) {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    if (!takeToken(who, 'reader')) return json(res, 429, { error: 'Too many image reads. Wait a few minutes.' });
   }
   if (req.method === 'POST' && parts[1] === 'doc-read') { // Document agent: old bills and test reports. Proposals only.
     const { image } = await body(req); const m = /^data:image\/(jpeg|png);base64,(.+)$/.exec(image || ''); need(m, 'image required');
