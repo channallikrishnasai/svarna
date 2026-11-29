@@ -149,6 +149,11 @@ function jewellerEvent(txId, type, p) {
       return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'reference', asOf: new Date().toISOString() });
     case 'DeductionEntered': {
       need(typeof p.name === 'string' && /^[a-z]{2,20}$/.test(p.name), 'bad name'); need(isInt(p.amountPaise, 0, 100_000_000), 'bad amount');
+      // Deductions together can never exceed the gold value (checked here when the value is known, and again at valuation).
+      if (s.goldPaise !== null) {
+        const others = Object.entries(s.ded).filter(([k]) => k !== p.name).reduce((a, [, d]) => a + d.amountPaise, 0);
+        need(others + p.amountPaise <= s.goldPaise, 'deductions would exceed the gold value (the offer would be negative)');
+      }
       const ev = append(txId, type, 'jeweller', { name: p.name, amountPaise: p.amountPaise, source: 'manual' });
       const flag = checkDeduction(s.posted, p.name, p.amountPaise);
       if (flag) append(txId, 'DeductionFlagged', 'rules', { name: p.name, rule: flag.rule, postedPaise: flag.posted, enteredPaise: flag.entered, eventSeq: ev.seq });
@@ -156,6 +161,7 @@ function jewellerEvent(txId, type, p) {
     }
     case 'ValuationGenerated':
       need(s.offerPaise !== null, 'inputs incomplete');
+      need(s.offerPaise >= 0, 'deductions exceed the gold value: no offer can be made. Check the charges and the rate.');
       return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
         lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });
   }

@@ -152,6 +152,17 @@ try {
   assert.equal((await W2('MeasurementRecorded', { field: 'stones', valueMg: 10000, source: 'manual' })).s, 400); // gross first: stones too big
   step('weights: stones and gross checked in both orders and on the bill path');
 
+  // Deductions: cannot push the offer below zero, and no offer is made in that case.
+  const t5 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const W5 = (type, payload) => call('POST', `/api/tx/${t5.txId}/events`, { token: t5.jToken, body: { type, payload } });
+  await W5('MeasurementRecorded', { field: 'gross', valueMg: 1000, source: 'manual' });
+  await W5('MeasurementRecorded', { field: 'stones', valueMg: 0, source: 'manual' });
+  await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await W5('RateRecorded', { ratePaise: 100000 }); // gold value ₹915.60 is below the posted charges of ₹1,500
+  assert.equal((await W5('ValuationGenerated', {})).s, 400);
+  assert.equal((await W5('DeductionEntered', { name: 'refining', amountPaise: 200000 })).s, 400);
+  step('deductions cannot exceed the gold value; no negative offer is issued');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';
