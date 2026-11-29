@@ -499,6 +499,20 @@ function runAgentTool(name, args, who) {
       const it = stockView(txs.get('register') || []).find((s) => s.huid === String(args.huid || '').toUpperCase());
       return it ? { item: it } : { error: 'no item with this HUID' };
     }
+    case 'get_health':
+      return { ok: true, uptimeSeconds: Math.round(process.uptime()), exchanges: rows.length };
+    case 'list_backups': {
+      if (!owner) return { error: 'Only an owner can see the backups.' };
+      const dir = path.join(DATA, 'backups');
+      const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.db')).sort() : [];
+      return { backups: files.map((f) => ({ name: f, bytes: fs.statSync(path.join(dir, f)).size, takenAt: fs.statSync(path.join(dir, f)).mtime.toISOString() })) };
+    }
+    case 'list_witness_days': {
+      if (!owner) return { error: 'Only an owner can see the witness files.' };
+      const dir = path.join(DATA, 'witness');
+      const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort() : [];
+      return { days: files.map((f) => { const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); return { date: j.date, exchanges: j.exchanges, digest: j.digest }; }) };
+    }
     case 'get_karigar_balances':
       return owner ? { karigars: karigarView(txs.get('register') || []) } : { error: 'Only an owner can see karigar balances.' };
     default:

@@ -125,6 +125,9 @@ export const AGENT_TOOLS = [{ functionDeclarations: [
   { name: 'list_drs_cases', description: 'Gold DRS cases. Optional status: awaiting_jeweller, awaiting_customer, escalated, resolved.', parameters: { type: 'OBJECT', properties: { status: { type: 'STRING' } } } },
   { name: 'get_analytics', description: 'All-time totals: exchanges, gross and net weight, offers still valid, accepted and declined, average deduction, DRS review rate.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'get_stock_item', description: 'One register item by HUID, with its latest HUID check. Owners only.', parameters: { type: 'OBJECT', properties: { huid: { type: 'STRING' } }, required: ['huid'] } },
+  { name: 'get_health', description: 'Whether the server is running, how long it has been up, and how many exchanges it holds.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'list_backups', description: 'The database backups kept on this counter: names, sizes and times. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'list_witness_days', description: 'The daily witness files: the date, the number of exchanges and the digest for each. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
   { name: 'get_karigar_balances', description: 'Gold issued, returned, scrap, loss and balance per karigar. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
 ] }];
 

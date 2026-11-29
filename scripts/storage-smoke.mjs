@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { openStore, acquireLock, StorageError } from '../storage.mjs';
+import { openStore, acquireLock, StorageError, pruneBackups } from '../storage.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-storage-'));
@@ -58,6 +58,14 @@ try {
   release();
   assert.ok(!fs.existsSync(path.join(DIR, 'swarna.lock')));
   console.log('  ✓ a live server blocks a second one; a stale lock is taken over and released');
+
+  // 6. Old backups are pruned, keeping the newest.
+  const bdir = path.join(DIR, 'prune');
+  fs.mkdirSync(bdir, { recursive: true });
+  for (const n of ['2026-01-01', '2026-01-02', '2026-01-03']) fs.writeFileSync(path.join(bdir, `swarna-${n}.db`), 'x');
+  assert.deepEqual(pruneBackups(bdir, 2), ['swarna-2026-01-01.db']);
+  assert.deepEqual(fs.readdirSync(bdir).sort(), ['swarna-2026-01-02.db', 'swarna-2026-01-03.db']);
+  console.log('  ✓ old backups are pruned, keeping the newest');
 
   console.log('\nstorage: all passed');
 } catch (e) {

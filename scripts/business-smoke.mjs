@@ -34,6 +34,7 @@ const aiStub = http.createServer((req, res) => {
       }
       if (raw.includes('WRITE_TEST')) return reply([{ functionCall: { name: 'record_drs_resolution', args: { txId: 'x' } } }]);
       if (raw.includes('OWNER_TEST')) return reply([{ functionCall: { name: 'get_karigar_balances', args: {} } }]);
+      if (raw.includes('BACKUP_TEST')) return reply([{ functionCall: { name: 'list_backups', args: {} } }]);
       return reply([{ functionCall: { name: 'get_dashboard_summary', args: {} } }]);
     }
     const sent = raw.includes('TASK:DOCUMENT') ? 'doc' : raw.includes('TASK:RECONCILE') ? 'rec' : 'other';
@@ -418,6 +419,8 @@ try {
   const a3 = (await ask('OWNER_TEST what do karigars owe?')).b;
   assert.equal(a3.calls[0].name, 'get_karigar_balances'); assert.equal(a3.calls[0].ok, true); // owner signed in
   assert.equal((await call('POST', '/api/ai/ask', { body: { question: 'hi' } })).s, 400); // too short
+  const a4 = (await ask('BACKUP_TEST which backups exist?')).b;
+  assert.equal(a4.calls[0].name, 'list_backups'); assert.equal(a4.calls[0].ok, true); // the owner may see backups
   step('agent: read-only tools, a refused write tool, and a clear answer from tool results');
 
   // Backup: an owner takes a consistent copy while the server runs; staff cannot.

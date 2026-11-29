@@ -14,7 +14,8 @@
     "recovery": "node scripts/recovery-smoke.mjs",
     "storage": "node scripts/storage-smoke.mjs",
     "drill": "node scripts/tamper-drill.mjs",
-    "witness": "node scripts/witness.mjs"
+    "witness": "node scripts/witness.mjs",
+    "daily": "node scripts/daily.mjs"
   },
   "keywords": [],
   "type": "module",

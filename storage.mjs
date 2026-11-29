@@ -71,3 +71,12 @@ export function openStore(dir) {
     close() { db.close(); },
   };
 }
+
+// Keep the newest `keep` backups in a folder and delete the rest. Backup names sort by time.
+export function pruneBackups(dir, keep) {
+  if (!fs.existsSync(dir)) return [];
+  const files = fs.readdirSync(dir).filter((f) => /^swarna-.*\.db$/.test(f)).sort();
+  const removed = files.slice(0, Math.max(0, files.length - keep));
+  for (const f of removed) fs.unlinkSync(path.join(dir, f));
+  return removed;
+}
