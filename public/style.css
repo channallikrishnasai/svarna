@@ -292,3 +292,25 @@ textarea { width: 100%; padding: 0.6rem 0.7rem; border-radius: 10px; border: 1px
 .logo-box { width: 140px; height: 90px; border: 1px dashed var(--line); border-radius: 12px; display: grid; place-items: center; overflow: hidden; background: rgba(255, 240, 210, 0.03); }
 .logo-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .receipt-logo { display: block; max-height: 64px; max-width: 220px; object-fit: contain; margin: 0 0 0.6rem; }
+
+/* Printed receipt: A5, black on white, logo and shop details at the top, verification summary at the bottom */
+.print-foot { display: none; }
+@media print {
+  @page { size: A5 portrait; margin: 12mm 11mm; }
+  html, body { background: #fff !important; color: #000 !important; font-size: 10.5pt; }
+  header.top, canvas, #load, #sh, #vf .proves, #vf p:has(button), #vf > .small, #vf > .mute { display: none !important; }
+  .phone { max-width: none; padding: 0; gap: 0; }
+  #rc, #vf { border: 0 !important; box-shadow: none !important; background: #fff !important; padding: 0 !important; margin: 0 0 6mm !important; color: #000 !important; }
+  #rc h2, #vf h2 { color: #000 !important; font-size: 15pt; margin: 2mm 0; }
+  #rc p, #rc td, #vf td, #vf th { color: #000 !important; }
+  .receipt-logo { max-height: 16mm !important; max-width: 50mm !important; margin: 0 0 3mm !important; }
+  table.kv td { border-bottom: 0.3pt solid #777 !important; padding: 1.2mm 0.4mm !important; color: #000 !important; }
+  table.kv td:first-child { width: 48% !important; }
+  .small, .mute { color: #333 !important; font-size: 9pt !important; }
+  .verdict { border: 0.6pt solid #000 !important; background: #fff !important; color: #000 !important; border-radius: 0; }
+  .verdict.ok b::before { content: "✓ "; }
+  .verdict.bad b::before { content: "✕ "; }
+  tr, .verdict, .proves { break-inside: avoid; }
+  .demo-badge { color: #000 !important; border-color: #000 !important; }
+  .print-foot { display: block !important; margin-top: 5mm; font-size: 8.5pt; color: #333; border-top: 0.4pt solid #777; padding-top: 2mm; }
+}
