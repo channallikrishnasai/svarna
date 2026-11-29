@@ -25,7 +25,16 @@ const file = store.backupTo(path.join(backups, `swarna-${stamp}.db`));
 const events = store.count();
 store.close();
 const removed = pruneBackups(backups, keep);
+// The rest of what a restore needs, copied beside the event backup: the signing key, shop logins and profile,
+// and the photos and logos. Each copy is a folder named like its event backup, with .files in place of .db.
+const companion = path.join(backups, `swarna-${stamp}.files`);
+fs.mkdirSync(companion, { recursive: true });
+for (const f of ['issuer.key', 'users.json', 'shop.json']) if (fs.existsSync(path.join(data, f))) fs.copyFileSync(path.join(data, f), path.join(companion, f));
+for (const d of ['frames', 'logos']) if (fs.existsSync(path.join(data, d))) fs.cpSync(path.join(data, d), path.join(companion, d), { recursive: true });
+const oldCompanions = fs.readdirSync(backups).filter((f) => /^swarna-.*\.files$/.test(f)).sort().slice(0, -keep);
+for (const f of oldCompanions) fs.rmSync(path.join(backups, f), { recursive: true, force: true });
 console.log(`backup: ${file} (${events} events)`);
+console.log(`companion files: ${companion}`);
 console.log(`pruned: ${removed.length} older backup(s), keeping the newest ${keep}`);
 // The witness file for today, from the same data. The shop's calendar day (local time), matching witness.mjs.
 const now = new Date();

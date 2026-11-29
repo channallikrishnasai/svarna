@@ -62,11 +62,12 @@ Each witness file is a digest of the last event hash of every exchange on that d
 
 ## Restore from a backup
 
-A backup (`data/backups/swarna-<time>.db`) holds the signed event records only. It does not hold the other files the server needs. To restore, you need all of these:
+The daily job writes two things for each backup, with the same time stamp:
 
-- the event backup (`data/backups/swarna-<time>.db`), which is copied back as `data/events.db`
-- `data/issuer.key`: the signing key. Without it, the restored events cannot be verified, and the server refuses to start. Keep a separate copy of this file somewhere safe.
-- `data/users.json` (shop logins), `data/shop.json` (shop profile), and the `data/frames/` and `data/logos/` folders (photos and logos). These are not in the backup, so copy them from the last full copy of the data folder.
+- `data/backups/swarna-<time>.db`: the signed event records.
+- `data/backups/swarna-<time>.files/`: the signing key `issuer.key`, the shop logins `users.json`, the shop profile `shop.json`, and the `frames/` and `logos/` folders.
+
+The key is needed: without `issuer.key`, the restored events cannot be verified and the server refuses to start. The manual "Take a backup" button in the Administration page writes only the event file, so use the daily job for a complete backup.
 
 Restore steps, on the counter computer, with the server stopped:
 
@@ -74,6 +75,7 @@ Restore steps, on the counter computer, with the server stopped:
 Copy-Item data\events.db data\events-before-restore.db -Force
 Remove-Item data\events.db-wal, data\events.db-shm -ErrorAction SilentlyContinue
 Copy-Item data\backups\swarna-<time>.db data\events.db -Force
+Copy-Item data\backups\swarna-<time>.files\* data\ -Recurse -Force
 npm start
 ```
 
@@ -81,7 +83,7 @@ At startup the server checks every stored event's chain and signature. If the ch
 
 Restoring removes the events recorded after that backup from the live database. Keep `events-before-restore.db` until the restored data has been checked.
 
-Backups are not yet copied off the computer automatically. Copy `data/backups` and `data/issuer.key` to another drive or a secure store after each daily run.
+Backups are not copied off the computer automatically. Copy the `data/backups` folder, which includes the key, to another drive or a secure store after each daily run. Anyone with the key and the event backup can read and re-sign the records, so treat that store as sensitive.
 
 ## What's where
 
