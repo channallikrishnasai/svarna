@@ -938,4 +938,7 @@ new WebSocketServer({ server, path: '/ws' }).on('connection', (ws, req) => {
   ws.on('close', () => subs.get(txId).delete(ws));
 });
 
+// Keep idle connections open longer than clients expect, so a client never reuses a connection the server has just closed.
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
 server.listen(PORT, () => console.log(`SWARNA running\n  Console:  http://localhost:${PORT}/console.html\n  Phones:   ${lanUrl()} (same Wi-Fi or hotspot)`));
