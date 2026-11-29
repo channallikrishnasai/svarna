@@ -330,3 +330,6 @@ textarea { width: 100%; padding: 0.6rem 0.7rem; border-radius: 10px; border: 1px
 button.row-btn { background: none; border: 0; box-shadow: none; transform: none; padding: 0; color: var(--gold2); font: inherit; font-weight: 600; text-align: left; text-decoration: underline; cursor: pointer; }
 button.row-btn:hover { transform: none; }
 .explain-text { background: rgba(255, 240, 210, 0.05); border-left: 3px solid var(--gold); padding: 0.6rem 0.8rem; border-radius: 6px; }
+@media (max-width: 1000px) { .side .newx { display: none; } }
+/* The hidden attribute must always hide, even where a component sets display (sidebar links, panels). */
+[hidden] { display: none !important; }

@@ -18,6 +18,7 @@ async function load() {
   $('#add').hidden = !owner;
   $('#navAdd').hidden = !owner;
   $('#navActivity').hidden = !owner;
+  $('#accessLink').hidden = !owner;
   $('#activity').hidden = !owner;
   const owners = data.staff.filter((x) => x.role === 'owner').length;
   $('#kAll').textContent = data.staff.length;
