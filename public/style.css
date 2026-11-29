@@ -318,3 +318,6 @@ textarea { width: 100%; padding: 0.6rem 0.7rem; border-radius: 10px; border: 1px
   #vt, table.kv { table-layout: fixed !important; width: 100% !important; }
   #vt td, table.kv td { overflow-wrap: anywhere !important; word-break: break-word; }
 }
+@media print {
+  #vf { break-before: page; }
+}
