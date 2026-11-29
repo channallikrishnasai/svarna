@@ -256,6 +256,7 @@ try {
   const led2 = (await call('GET', '/api/register/session')).b.token;
   const ledger = (await call('GET', '/api/register/ledger', { token: led2 })).b;
   assert.equal(ledger.stock.find((s) => s.huid === 'EF34GH').lastCheck.result, 'matches');
+  assert.equal(ledger.stock.find((s) => s.huid === 'EF34GH').lastCheck.by, 'owner1'); // who checked is kept
   assert.equal((await call('POST', '/api/huid/check', { body: { huid: 'EF34GH' } })).b.status, 'not connected');
   step('HUID: checks are recorded; nothing is verified until a check exists');
 
@@ -281,6 +282,19 @@ try {
   assert.equal(t9ev.at(-1).payload.operatorJudgement, true);
   assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'bogus' })).s, 400);
   step('purity: meter readings keep their photo; touchstone is labelled as judgement');
+
+  // A touchstone alone cannot set the offer until a second shop user confirms it.
+  const t10 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const W10 = (token, type, payload) => call('POST', `/api/tx/${t10.txId}/events`, { token, body: { type, payload } });
+  await W10(t10.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
+  await W10(t10.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
+  await W10(t10.jToken, 'MeasurementRecorded', { field: 'fineness', value: 750, source: 'touchstone' });
+  await W10(t10.jToken, 'RateRecorded', { ratePaise: 1300000 });
+  assert.equal((await W10(t10.jToken, 'ValuationGenerated', {})).s, 400);
+  { const saved = cookie; cookie = ''; assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 401); cookie = saved; }
+  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 200);
+  assert.equal((await W10(t10.jToken, 'ValuationGenerated', {})).s, 200);
+  step('touchstone alone: no offer until a shop user confirms it');
 
   // AI: a bill is read by the AI service; its values are checked (an invalid purity is dropped, never corrected).
   const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';

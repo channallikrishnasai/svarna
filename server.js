@@ -172,11 +172,17 @@ function jewellerEvent(txId, type, p) {
       if (flag) append(txId, 'DeductionFlagged', 'rules', { name: p.name, rule: flag.rule, postedPaise: flag.posted, enteredPaise: flag.entered, eventSeq: ev.seq });
       return ev;
     }
-    case 'ValuationGenerated':
+    case 'ValuationGenerated': {
       need(s.offerPaise !== null, 'inputs incomplete');
       need(s.offerPaise >= 0, 'deductions exceed the gold value: no offer can be made. Check the charges and the rate.');
+      // A touchstone is a human judgement. It can set the offer only with a hallmark or meter value, or once a second shop user confirms it.
+      const evs = txs.get(txId) || [];
+      const touchOnly = s.m.fineness?.source === 'touchstone' && !evs.some((e) => e.type === 'MeasurementRecorded' && e.payload.field === 'fineness' && ['hallmark', 'meter'].includes(e.payload.source));
+      const confirmed = touchOnly && evs.some((e) => e.type === 'TouchstoneConfirmed' && e.seq > s.m.fineness.ev.seq);
+      need(!touchOnly || confirmed, 'purity is a touchstone judgement only: add a hallmark or meter reading, or have a second shop user confirm it first');
       return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
         lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });
+    }
   }
   need(false, 'type not allowed');
 }
@@ -203,7 +209,7 @@ function registerEvent(type, p, rev) {
       need(st.some((s) => s.huid === huid), 'no item in the register with this HUID');
       need(['matches', 'mismatch', 'not found'].includes(p.result), 'result: matches, mismatch or not found');
       need(['portal', 'service'].includes(p.method), 'method: portal (checked by hand) or service');
-      return { type, payload: { huid, result: p.result, method: p.method } };
+      return { type, payload: { huid, result: p.result, method: p.method, by: String(p.by || '').slice(0, 30) } };
     }
     case 'KarigarIssued':
       need(typeof p.karigar === 'string' && p.karigar.trim().length > 0 && p.karigar.length <= 40, 'karigar name required');
@@ -591,6 +597,7 @@ async function api(req, res, url) {
   if (parts[1] === 'huid' && req.method === 'POST' && parts[2] === 'check') {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });
+    if (!takeToken(who, 'huid')) return json(res, 429, { error: 'Too many HUID checks. Wait a few minutes.' });
     const { huid } = await body(req);
     const h = String(huid || '').toUpperCase();
     need(/^[A-Z0-9]{6}$/.test(h), 'HUID is 6 letters or digits');
@@ -788,7 +795,7 @@ async function api(req, res, url) {
     if (req.method === 'POST' && parts[2] === 'events') {
       const { type, payload = {}, cid } = await body(req);
       if (typeof cid === 'string' && cid.length <= 64 && rev.some((e) => e.cid === cid)) return json(res, 200, { ok: true, duplicate: true });
-      const v = registerEvent(type, payload, rev);
+      const v = registerEvent(type, { ...payload, by: String(who).slice(0, 30) }, rev);
       pendingCid = typeof cid === 'string' && cid.length <= 64 ? cid : null;
       try { append('register', v.type, 'jeweller', v.payload); } finally { pendingCid = null; }
       return json(res, 200, { ok: true });
@@ -820,6 +827,16 @@ async function api(req, res, url) {
     append(txId, 'TransactionCreated', 'jeweller', { shop: String(profileName || p.shop || 'Demo Jewellers').slice(0, 60), demo: true });
     append(txId, 'ChargesFrozen', 'jeweller', { refiningPaise: p.refiningPaise, testingPaise: p.testingPaise });
     return json(res, 200, { txId, jToken: sessions[txId].j, cToken: sessions[txId].c });
+  }
+  // A shop user confirms a touchstone judgement before it can set the offer. The record names who confirmed it.
+  if (req.method === 'POST' && parts[1] === 'tx' && parts[3] === 'touchstone-confirm') {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    const evs0 = txs.get(parts[2]); need(evs0, 'not found');
+    const st0 = valuate(evs0);
+    need(st0.m.fineness?.source === 'touchstone', 'there is no touchstone judgement to confirm');
+    const ev = append(parts[2], 'TouchstoneConfirmed', 'jeweller', { by: who, judgementSeq: st0.m.fineness.ev.seq });
+    return json(res, 200, { ok: true, seq: ev.seq });
   }
   const txId = parts[2], evs = txs.get(txId);
   need(evs, 'not found');

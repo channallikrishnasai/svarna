@@ -306,6 +306,15 @@ function stepAnalysis(b) {
     catch { toast('That file is not an image the browser can read.', 'err'); }
   };
   $('#recTouch').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#tsVal').value, source: 'touchstone' });
+  // A touchstone alone cannot set the offer: a second shop user confirms it here, or a hallmark or meter reading is added.
+  b.insertAdjacentHTML('beforeend', `<div id="tsConfirm" class="small"></div>`);
+  if (st && st.m.fineness && st.m.fineness.source === 'touchstone' && sess) {
+    $('#tsConfirm').innerHTML = `<p class="warn">The purity is a touchstone judgement. It cannot set the offer until another shop user confirms it, or a hallmark or meter reading is added.</p><p><button class="ghost" id="tsOk">Confirm touchstone (second person)</button></p>`;
+    $('#tsOk').onclick = async () => {
+      try { await api(`tx/${sess.txId}/touchstone-confirm`, { body: {} }); toast('Touchstone confirmed by a second shop user.'); }
+      catch (e) { toast(e.message, 'err'); }
+    };
+  }
   updatePanels();
 }
 

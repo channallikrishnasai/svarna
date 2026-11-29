@@ -136,7 +136,8 @@ export async function answerWithTools(question, runTool) {
   for (let step = 0; step < 5; step++) {
     const j = await callModel({ contents, tools: AGENT_TOOLS, generationConfig: { temperature: 0 } });
     const parts = j?.candidates?.[0]?.content?.parts || [];
-    const fc = parts.find((p) => p.functionCall)?.functionCall;
+    const fcPart = parts.find((p) => p.functionCall);
+    const fc = fcPart?.functionCall;
     if (!fc) {
       const answer = parts.map((p) => p.text || '').join('').trim();
       if (!answer) throw new AiError('The assistant returned no answer.', 502);
@@ -145,7 +146,8 @@ export async function answerWithTools(question, runTool) {
     }
     const result = runTool(fc.name, fc.args || {});
     calls.push({ name: fc.name, args: fc.args || {}, ok: !result.error });
-    contents.push({ role: 'model', parts: [{ functionCall: fc }] });
+    // Keep the model's turn exactly as sent, including any signature it attaches to the call.
+    contents.push({ role: 'model', parts });
     contents.push({ role: 'user', parts: [{ functionResponse: { name: fc.name, response: { result } } }] });
   }
   throw new AiError('The assistant needed too many steps. Ask a narrower question.', 502);
