@@ -311,14 +311,10 @@ function stepAnalysis(b) {
     try { await api(`tx/${sess.txId}/touchstone`, { body: { value: +$('#tsVal').value } }); toast('Touchstone judgement recorded.'); }
     catch (e) { toast(e.message, 'err'); }
   };
-  // A touchstone alone cannot set the offer: a second shop user confirms it here, or a hallmark or meter reading is added.
+  // A touchstone is a judgement, not an instrument reading: it cannot price the offer. Say so where the operator records it.
   b.insertAdjacentHTML('beforeend', `<div id="tsConfirm" class="small"></div>`);
-  if (st && st.m.fineness && st.m.fineness.source === 'touchstone' && sess) {
-    $('#tsConfirm').innerHTML = `<p class="warn">The purity is a touchstone judgement. It cannot set the offer until another shop user confirms it, or a hallmark or meter reading is added.</p><p><button class="ghost" id="tsOk">Confirm touchstone (second person)</button></p>`;
-    $('#tsOk').onclick = async () => {
-      try { await api(`tx/${sess.txId}/touchstone-confirm`, { body: {} }); toast('Touchstone confirmed by a second shop user.'); }
-      catch (e) { toast(e.message, 'err'); }
-    };
+  if (st && st.m.fineness && st.m.fineness.source === 'touchstone') {
+    $('#tsConfirm').innerHTML = `<p class="warn">A touchstone judgement cannot set the offer. Add a hallmark record or a karat meter reading for the purity.</p>`;
   }
   updatePanels();
 }

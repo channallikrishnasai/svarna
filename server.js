@@ -176,11 +176,9 @@ function jewellerEvent(txId, type, p) {
     case 'ValuationGenerated': {
       need(s.offerPaise !== null, 'inputs incomplete');
       need(s.offerPaise >= 0, 'deductions exceed the gold value: no offer can be made. Check the charges and the rate.');
-      // A touchstone is a human judgement. It can set the offer only with a hallmark or meter value, or once a second shop user confirms it.
+      // The boundary: purity claims rest on instrument readings or hallmark records. Only those can price an offer.
+      need(['hallmark', 'meter'].includes(s.m.fineness?.source), 'an offer needs a hallmark record or a karat meter reading for purity. Manual, bill and touchstone purity can be recorded but cannot price an offer.');
       const evs = txs.get(txId) || [];
-      const touchOnly = s.m.fineness?.source === 'touchstone' && !evs.some((e) => e.type === 'MeasurementRecorded' && e.payload.field === 'fineness' && ['hallmark', 'meter'].includes(e.payload.source));
-      const confirmed = touchOnly && evs.some((e) => e.type === 'TouchstoneConfirmed' && e.seq > s.m.fineness.ev.seq);
-      need(!touchOnly || confirmed, 'purity is a touchstone judgement only: add a hallmark or meter reading, or have a second shop user confirm it first');
       return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
         lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });
     }
@@ -859,18 +857,6 @@ async function api(req, res, url) {
     const instrument = evs0.some((e) => e.type === 'MeasurementRecorded' && e.payload.field === 'fineness' && ['hallmark', 'meter'].includes(e.payload.source));
     need(!instrument, 'a hallmark or meter purity is already on record. A touchstone cannot replace it.');
     const ev = append(parts[2], 'MeasurementRecorded', 'jeweller', { field: 'fineness', value, source: 'touchstone', by: who });
-    return json(res, 200, { ok: true, seq: ev.seq });
-  }
-  // A shop user confirms a touchstone judgement before it can set the offer. The record names who confirmed it.
-  if (req.method === 'POST' && parts[1] === 'tx' && parts[3] === 'touchstone-confirm') {
-    const who = authUser(req);
-    if (!who) return json(res, 401, { error: 'sign in first' });
-    const evs0 = txs.get(parts[2]); need(evs0, 'not found');
-    const st0 = valuate(evs0);
-    need(!st0.receipt, 'transaction closed');
-    need(st0.m.fineness?.source === 'touchstone', 'there is no touchstone judgement to confirm');
-    need(st0.m.fineness.by && st0.m.fineness.by !== who, 'a second shop user must confirm: the person who entered the judgement cannot confirm it');
-    const ev = append(parts[2], 'TouchstoneConfirmed', 'jeweller', { by: who, judgementSeq: st0.m.fineness.ev.seq });
     return json(res, 200, { ok: true, seq: ev.seq });
   }
   const txId = parts[2], evs = txs.get(txId);

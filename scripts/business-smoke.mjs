@@ -293,21 +293,23 @@ try {
   assert.equal((await W9('MeasurementRecorded', { field: 'fineness', value: 916, source: 'bogus' })).s, 400);
   step('purity: meter keeps its photo; a touchstone cannot replace an instrument reading or come from a counter token');
 
-  // A touchstone alone cannot set the offer until a different shop user confirms it; never after the receipt.
-  const t10 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
-  const W10 = (token, type, payload) => call('POST', `/api/tx/${t10.txId}/events`, { token, body: { type, payload } });
-  await W10(t10.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
-  await W10(t10.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
-  await W10(t10.jToken, 'RateRecorded', { ratePaise: 1300000 });
-  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone`, { body: { value: 750 } })).s, 200); // owner records it
-  assert.equal((await W10(t10.jToken, 'ValuationGenerated', {})).s, 400);
-  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 400); // same person cannot confirm
-  { const saved = cookie; cookie = ''; assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 401); cookie = saved; }
-  assert.equal((await call('POST', '/api/login', { body: { username: 'clerk1', password: 'clerk-pass-123' } })).s, 200);
-  assert.equal((await call('POST', `/api/tx/${t10.txId}/touchstone-confirm`)).s, 200); // a different shop user confirms
-  assert.equal((await W10(t10.jToken, 'ValuationGenerated', {})).s, 200);
-  assert.equal((await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } })).s, 200);
-  step('touchstone alone: no offer until a shop user confirms it');
+  // Only a hallmark record or a karat meter reading can price an offer. Manual, bill and touchstone purity are recorded but never price.
+  const priced = async (source, extra = {}) => {
+    const t = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+    const W = (type, payload) => call('POST', `/api/tx/${t.txId}/events`, { token: t.jToken, body: { type, payload } });
+    await W('MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
+    await W('MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
+    await W('RateRecorded', { ratePaise: 1300000 });
+    if (source === 'touchstone') assert.equal((await call('POST', `/api/tx/${t.txId}/touchstone`, { body: { value: 750 } })).s, 200);
+    else await W('MeasurementRecorded', { field: 'fineness', value: 916, source, ...extra });
+    return (await W('ValuationGenerated', {})).s;
+  };
+  assert.equal(await priced('manual'), 400);
+  assert.equal(await priced('touchstone'), 400);
+  assert.equal(await priced('document', { docHash: 'c'.repeat(64) }), 400);
+  assert.equal(await priced('hallmark'), 200);
+  assert.equal(await priced('meter', { frame: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' }), 200);
+  step('pricing: only hallmark or meter purity sets the offer; manual, bill and touchstone do not');
 
   // AI: a bill is read by the AI service; its values are checked (an invalid purity is dropped, never corrected).
   const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
