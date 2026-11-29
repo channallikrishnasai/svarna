@@ -168,7 +168,13 @@ try {
   const consentHash = (await call('GET', '/api/info')).b.consentHash;
   const consentVersion = (await call('GET', '/api/info')).b.consent.version;
   assert.equal((await E2(t2.cToken, 'ConsentGiven', { version: consentVersion, textHash: consentHash })).s, 200);
-  assert.equal(consentVersion, 'consent-v2'); // the AI disclosure is in the text the customer agrees to
+  assert.equal(consentVersion, 'consent-v3'); // the AI disclosure is in the text the customer agrees to
+  // Every version ever shown stays retrievable. consent-v1's hash is the one recorded on the first receipts.
+  const v1 = (await call('GET', '/api/consent/consent-v1')).b;
+  assert.equal(v1.hash, '29066e5fe39d004c82e32ce6ce123911cef6940f7e5d9891e1492fc60e00f61b');
+  assert.equal(v1.current, false);
+  assert.equal((await call('GET', '/api/consent/consent-v2')).b.hash.length, 64);
+  assert.equal((await call('GET', '/api/consent/consent-v9')).s, 404);
   const evs = (await call('GET', `/api/tx/${t2.txId}`, { token: t2.cToken })).b.events;
   const receipt = evs.find((e) => e.type === 'ReceiptIssued').payload;
   assert.equal(evs[0].payload.shop, 'Test Jewellers');

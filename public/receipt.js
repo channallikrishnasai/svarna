@@ -1,6 +1,6 @@
 import { mountScene } from '/scene.js';
 import { $, api, toast, esc } from '/ui.js';
-import { valuate, verifyChain, fmt, sha } from '/shared/core.js';
+import { valuate, verifyChain, fmt, sha, canon } from '/shared/core.js';
 
 const scene = mountScene($('#bg'), { mini: true });
 const h = new URLSearchParams(location.hash.slice(1));
@@ -39,6 +39,7 @@ function show() {
   if (bundle.expires) $('#rc').insertAdjacentHTML('beforeend', `<p class="small mute">Shared link valid until ${new Date(bundle.expires).toLocaleString()}.</p>`);
   verify();
   checkLogo(r);
+  checkConsent();
 }
 
 // The logo is checked against the hash inside the signed receipt, so a swapped image shows up here.
@@ -51,6 +52,27 @@ async function checkLogo(r) {
     const hash = sha(new Uint8Array(await res.arrayBuffer()));
     logoState = hash === r.shopLogoHash ? 'Matches the receipt' : 'Does not match the receipt';
   } catch { logoState = 'Not available to check offline'; }
+  verify();
+}
+
+// The wording the customer agreed to: looked up by the version on this receipt, and checked against the hash she signed.
+let consentState = 'Checking…';
+async function checkConsent() {
+  const ev = [...bundle.events].reverse().find((e) => e.type === 'ConsentGiven');
+  if (!ev) { consentState = 'No consent recorded.'; return verify(); }
+  try {
+    const r = await fetch(`/api/consent/${encodeURIComponent(ev.payload.version)}`);
+    if (!r.ok) { consentState = 'The wording for this version is not available from the server.'; return verify(); }
+    const j = await r.json();
+    if (sha(canon(j.text)) !== ev.payload.textHash) { consentState = 'The wording does not match the hash the customer agreed to.'; return verify(); }
+    const t = j.text;
+    consentState = `The wording for ${esc(ev.payload.version)} matches the hash the customer agreed to.
+      <details><summary>Show the wording she agreed to</summary>
+      <p>${esc(t.purpose)}</p><p class="small">Stored in the receipt: ${t.fields.map(esc).join('; ')}.</p>
+      <p class="small">Not collected: ${t.notShared.map(esc).join('; ')}.</p>
+      ${t.aiNotice ? `<p class="small"><b>AI:</b> ${esc(t.aiNotice)}</p>` : ''}
+      <p class="small">If she declined: ${esc(t.ifDecline)}</p></details>`;
+  } catch { consentState = 'Not available to check offline.'; }
   verify();
 }
 
@@ -76,7 +98,7 @@ function verify() {
     ['Chain integrity (hashes link)', yes(v.chainOk, `Valid · ${bundle.events.length} events`, `Broken at event ${v.brokenAt}`), ''],
     ['Issuer signature (against the key in this receipt)', yes(v.sigOk, 'Valid (Ed25519)', `Invalid at event ${v.badSigAt}`), ''],
     ['Issuer key fingerprint', `<code>${esc(fingerprint(bundle.pub))}</code><br><span class="small mute">Should match the fingerprint on the shop's Administration page.</span>`, ''],
-    ['Customer consent', v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded'), ''],
+    ['Customer consent', (v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded')) + `<br><span class="small">${consentState}</span>`, ''],
     ['Transaction timestamp', v.ts ? new Date(v.ts).toLocaleString() : '—', ''],
     ['Measurement source', v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—', ''],
     ['Shop logo', `<span class="${logoState === 'Matches the receipt' || logoState === 'None on this receipt' ? 'ok' : logoState.startsWith('Does') ? 'bad' : 'mute'}">${esc(logoState)}</span>`, ''],

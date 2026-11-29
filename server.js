@@ -23,7 +23,7 @@ function authUser(req) {
   return s.user;
 }
 const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html', '/access.html']);
-import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
+import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data'); // DATA_DIR lets tests run on a throwaway folder
@@ -639,6 +639,12 @@ async function api(req, res, url) {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });
     return await bizRoute(req, res, url, parts, who);
+  }
+  // The wording behind any consent version ever shown. Public: it is the text a customer agreed to, not a secret.
+  if (req.method === 'GET' && parts[1] === 'consent' && parts[2]) {
+    const text = consentTextFor(parts[2]);
+    if (!text) return json(res, 404, { error: 'no such consent version' });
+    return json(res, 200, { version: parts[2], text, hash: consentHashFor(parts[2]), current: parts[2] === CONSENT.version });
   }
   if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, scaleReader: !!process.env.SCALE_READER_URL });
   if (req.method === 'GET' && parts[1] === 'qr') {
