@@ -39,6 +39,26 @@ npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with 
 
 `eval:ocr` reports per-field precision and recall, the share of readings sent to the operator, and any confident wrong reading (exit code 2), which is the failure that matters most.
 
+
+## Requirements
+
+- Node.js 24 or newer (`engines` in `package.json`; CI runs Node 24). The database uses the built-in `node:sqlite` module.
+- Windows is the tested platform. The scheduled job below uses Windows Task Scheduler.
+
+## Daily job
+
+`node scripts/daily.mjs` makes a consistent backup of the event database in `data/backups` (the newest 30 are kept), writes today's witness file to `data/witness/`, and, if asked, publishes that file to a witness repository.
+
+To publish, give both the clone folder and the exact origin URL it must push to. The job refuses to publish if the clone's origin differs, or if the clone has changes outside `witness/`:
+
+```
+node scripts/daily.mjs --publish C:\Users\chann\svarna-witness --publish-remote https://github.com/channallikrishnasai/svarna-witness.git
+```
+
+The job is scheduled in Windows Task Scheduler as "SWARNA daily witness", at 23:55 every day. It runs only when the computer is on; a missed run starts at the next opportunity.
+
+Each witness file is a digest of the last event hash of every exchange on that day. It proves nothing until someone outside the shop holds a copy; see Known gaps.
+
 ## What's where
 
 - `shared/core.js`: valuation engine (integer paise and milligrams, no AI), fairness rules, canonical JSON, SHA-256 + Ed25519 signed chain, verification. Runs in Node and in the browser.

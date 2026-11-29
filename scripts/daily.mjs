@@ -1,8 +1,9 @@
 // Daily job: a consistent backup of the event database, pruning old copies, today's witness file,
 // and, when --publish is given, that witness file committed and pushed to the public witness repository.
-//   node scripts/daily.mjs [--data <folder>] [--keep 30] [--publish <witness repository clone>]
-// Schedule it with Windows Task Scheduler, once a day, for example:
-//   node C:\path\to\svarna\scripts\daily.mjs --data C:\path\to\svarna\data --publish C:\Users\chann\svarna-witness
+//   node scripts/daily.mjs [--data <folder>] [--keep 30] [--publish <witness repository clone> --publish-remote <its origin URL>]
+// The publish step refuses to run unless the clone's origin is exactly --publish-remote, and the clone has no
+// changes outside witness/. Schedule it with Windows Task Scheduler, once a day, for example:
+//   node C:\path\to\svarna\scripts\daily.mjs --publish C:\Users\chann\svarna-witness --publish-remote https://github.com/channallikrishnasai/svarna-witness.git
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,9 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const data = path.resolve(arg('--data', path.join(ROOT, 'data')));
 const keep = Number(arg('--keep', '30'));
 const publish = arg('--publish', null);
+const publishRemote = arg('--publish-remote', null);
+// Refuse before doing anything if publishing is asked for without the remote it must go to.
+if (publish && !publishRemote) { console.error('refusing: --publish needs --publish-remote with the expected origin URL'); process.exit(1); }
 const backups = path.join(data, 'backups');
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const store = openStore(data);
@@ -34,6 +38,12 @@ execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'witness.mjs'), '--da
 if (publish) {
   const repo = path.resolve(publish);
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { stdio: 'inherit' });
+  const gitOut = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+  // The clone must push to the expected place, and nothing outside witness/ may be pending in it.
+  const origin = gitOut('remote', 'get-url', 'origin').replace(/\.git$/, '');
+  if (origin !== publishRemote.replace(/\.git$/, '')) { console.error(`refusing to publish: the clone's origin is ${origin}, not ${publishRemote}`); process.exit(1); }
+  const stray = gitOut('status', '--porcelain').split('\n').filter((l) => l && !/ witness\//.test(l));
+  if (stray.length) { console.error(`refusing to publish: the clone has changes outside witness/: ${stray.join('; ')}`); process.exit(1); }
   git('pull', '--rebase', '--quiet');
   const target = path.join(repo, 'witness', `${witnessDay}.json`);
   // witness.mjs stamps generatedAt on every run, so compare the digest, not the bytes.
