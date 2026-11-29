@@ -290,7 +290,7 @@ function stepAnalysis(b) {
   b.innerHTML = `<h2>04 · Gold Analysis</h2>
     <div class="row"><div><label for="stones">Stones / non-gold (g)</label><input id="stones" type="number" step="0.001" min="0" value="2"></div><div><button id="recStones">Record</button></div></div>
     <div class="row"><div><label for="fine">Fineness</label><select id="fine"><option>916</option><option>750</option><option>585</option><option>999</option><option>875</option></select></div>
-      <div><label for="huid">HUID (as entered)</label><input id="huid" maxlength="6" placeholder="optional" value="${esc(billHuid || '')}"></div><div><button id="recFine">Record from hallmark</button></div></div>
+      <div><label for="huid">HUID (as entered, required)</label><input id="huid" maxlength="6" placeholder="6 characters" required value="${esc(billHuid || '')}"></div><div><button id="recFine">Record from hallmark</button></div></div>
     <p class="rec" id="rec"></p>`;
   $('#recStones').onclick = () => num('#stones', 'Stones weight') !== null && send('MeasurementRecorded', { field: 'stones', valueMg: grams('#stones'), source: 'manual' });
   $('#recFine').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#fine').value, source: 'hallmark', huid: $('#huid').value || undefined });

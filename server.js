@@ -147,7 +147,9 @@ function jewellerEvent(txId, type, p) {
         // A touchstone is a judgement by a named shop user: it comes only through /api/tx/:id/touchstone, never from a counter token.
         need(['hallmark', 'manual', 'meter', 'document'].includes(p.source), 'bad source');
         // A purity printed on a bill is recorded as a document reading, never as a hallmark observation.
-        const out = { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined };
+        // A hallmark purity is only as good as the HUID it names: it must carry a 6-character HUID, stored upper-case.
+        if (p.source === 'hallmark') need(typeof p.huid === 'string' && /^[A-Z0-9]{6}$/.test(p.huid.trim().toUpperCase()), 'a hallmark purity needs its HUID (6 letters or digits)');
+        const out = { field: 'fineness', value: p.value, source: p.source, huid: p.source === 'hallmark' ? p.huid.trim().toUpperCase() : typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined };
         // A karat meter reading must come with its photo; a touchstone is the operator's judgement and is labelled as such.
         if (p.source === 'meter') { out.frameHash = saveFrame(p.frame); out.meter = String(p.meter || 'karat meter').slice(0, 40); }
         return append(txId, type, 'jeweller', out);
@@ -185,6 +187,8 @@ function jewellerEvent(txId, type, p) {
       need(s.offerPaise >= 0, 'deductions exceed the gold value: no offer can be made. Check the charges and the rate.');
       // The boundary: purity claims rest on instrument readings or hallmark records. Only those can price an offer.
       need(['hallmark', 'meter'].includes(s.m.fineness?.source), 'an offer needs a hallmark record or a karat meter reading for purity. Manual, bill and touchstone purity can be recorded but cannot price an offer.');
+      // Evidence, not just a label: a hallmark purity prices an offer only with its HUID on record.
+      need(s.m.fineness.source !== 'hallmark' || /^[A-Z0-9]{6}$/.test(s.m.fineness.huid || ''), 'the hallmark purity has no HUID on record. Record the purity again with its HUID.');
       const evs = txs.get(txId) || [];
       return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
         lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });

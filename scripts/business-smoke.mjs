@@ -70,7 +70,7 @@ try {
   const C = (type, payload) => call('POST', `/api/tx/${txId}/events`, { token: cToken, body: { type, payload } });
   assert.equal((await J('MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' })).s, 200);
   assert.equal((await J('MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' })).s, 200);
-  assert.equal((await J('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' })).s, 200);
+  assert.equal((await J('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' })).s, 200);
   assert.equal((await J('RateRecorded', { ratePaise: 1300000 })).s, 200);
   assert.equal((await J('DeductionEntered', { name: 'refining', amountPaise: 150000 })).s, 200); // above posted → flag
   assert.equal((await J('DeductionEntered', { name: 'testing', amountPaise: 40000 })).s, 200);
@@ -106,7 +106,7 @@ try {
   const W7 = (token, type, payload) => call('POST', `/api/tx/${t7.txId}/events`, { token, body: { type, payload } });
   await W7(t7.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
   await W7(t7.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
-  await W7(t7.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await W7(t7.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   await W7(t7.jToken, 'RateRecorded', { ratePaise: 1300000 });
   await W7(t7.jToken, 'DeductionEntered', { name: 'refining', amountPaise: 150000 });
   assert.equal((await W7(t7.cToken, 'DRSRequested', { name: 'refining' })).s, 200);
@@ -161,7 +161,7 @@ try {
   const E2 = (token, type, payload) => call('POST', `/api/tx/${t2.txId}/events`, { token, body: { type, payload } });
   await E2(t2.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 10000, source: 'manual' });
   await E2(t2.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 0, source: 'manual' });
-  await E2(t2.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await E2(t2.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   await E2(t2.jToken, 'RateRecorded', { ratePaise: 1300000 });
   await E2(t2.jToken, 'ValuationGenerated', {});
   const offerHash = (await call('GET', `/api/tx/${t2.txId}`, { token: t2.jToken })).b.events.filter((e) => e.type === 'ValuationGenerated').at(-1).hash;
@@ -225,7 +225,7 @@ try {
   const W5 = (type, payload) => call('POST', `/api/tx/${t5.txId}/events`, { token: t5.jToken, body: { type, payload } });
   await W5('MeasurementRecorded', { field: 'gross', valueMg: 1000, source: 'manual' });
   await W5('MeasurementRecorded', { field: 'stones', valueMg: 0, source: 'manual' });
-  await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   await W5('RateRecorded', { ratePaise: 100000 }); // gold value ₹915.60 is below the posted charges of ₹1,500
   assert.equal((await W5('ValuationGenerated', {})).s, 400);
   assert.equal((await W5('DeductionEntered', { name: 'refining', amountPaise: 200000 })).s, 400);
@@ -237,7 +237,7 @@ try {
   const W6 = (type, payload) => call('POST', `/api/tx/${t6.txId}/events`, { token: t6.jToken, body: { type, payload } });
   await W6('MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
   await W6('MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
-  await W6('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await W6('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   await W6('RateRecorded', { ratePaise: 1300000 });
   assert.equal((await W6('ValuationGenerated', {})).s, 200);
   const before = (await call('GET', '/api/dashboard/summary')).b.offersPaise;
@@ -248,7 +248,10 @@ try {
   step('stale offer: marked for recalculation and excluded from offer totals');
 
   // Fineness: only standard purities are accepted, from any source.
-  for (const bad of [1, 47, 123, 1000]) assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: bad, source: 'hallmark' })).s, 400);
+  for (const bad of [1, 47, 123, 1000]) assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: bad, source: 'hallmark', huid: 'HM1234' })).s, 400);
+  // A hallmark purity needs a well-formed HUID; without one it is refused, so it cannot price an offer.
+  assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' })).s, 400);
+  assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'XY' })).s, 400);
   assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'document', docHash: 'b'.repeat(64) })).s, 200); // a bill's purity is a document reading
   assert.equal((await call('GET', `/api/tx/${t5.txId}`, { token: t5.jToken })).b.events.filter((e) => e.type === 'MeasurementRecorded' && e.payload.field === 'fineness').at(-1).payload.source, 'document');
   assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 750, source: 'manual' })).s, 200);
@@ -312,7 +315,7 @@ try {
   assert.equal(await priced('manual'), 400);
   assert.equal(await priced('touchstone'), 400);
   assert.equal(await priced('document', { docHash: 'c'.repeat(64) }), 400);
-  assert.equal(await priced('hallmark'), 200);
+  assert.equal(await priced('hallmark', { huid: 'HM1234' }), 200);
   assert.equal(await priced('meter', { frame: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' }), 200);
   step('pricing: only hallmark or meter purity sets the offer; manual, bill and touchstone do not');
 
@@ -360,7 +363,7 @@ try {
   const WS = (token, type, payload) => call('POST', `/api/tx/${tS.txId}/events`, { token, body: { type, payload } });
   await WS(tS.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
   await WS(tS.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
-  await WS(tS.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await WS(tS.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   await WS(tS.jToken, 'RateRecorded', { ratePaise: 1300000 });
   await WS(tS.jToken, 'ValuationGenerated', {});
   const offer1 = (await call('GET', `/api/tx/${tS.txId}`, { token: tS.jToken })).b.events.filter((e) => e.type === 'ValuationGenerated').at(-1).hash;
@@ -384,7 +387,7 @@ try {
   const WD = (token, type, payload) => call('POST', `/api/tx/${tD.txId}/events`, { token, body: { type, payload } });
   await WD(tD.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
   await WD(tD.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
-  await WD(tD.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await WD(tD.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   await WD(tD.jToken, 'RateRecorded', { ratePaise: 1300000 });
   await WD(tD.jToken, 'DeductionEntered', { name: 'refining', amountPaise: 150000 });
   await WD(tD.cToken, 'DRSRequested', { name: 'refining' });

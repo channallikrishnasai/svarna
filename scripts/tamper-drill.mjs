@@ -33,7 +33,7 @@ try {
   const J = (payload) => call('POST', `/api/tx/${t.txId}/events`, { token: t.jToken, body: { type: 'MeasurementRecorded', payload } });
   await J({ field: 'gross', valueMg: 20000, source: 'manual' });
   await J({ field: 'stones', valueMg: 2000, source: 'manual' });
-  await J({ field: 'fineness', value: 916, source: 'hallmark' });
+  await J({ field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   await call('POST', `/api/tx/${t.txId}/events`, { token: t.jToken, body: { type: 'RateRecorded', payload: { ratePaise: 1300000 } } });
   await call('POST', `/api/tx/${t.txId}/events`, { token: t.jToken, body: { type: 'ValuationGenerated', payload: {} } });
   const offer = (await call('GET', `/api/tx/${t.txId}`, { token: t.jToken })).b.events.filter((e) => e.type === 'ValuationGenerated').at(-1).hash;

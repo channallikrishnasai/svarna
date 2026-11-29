@@ -260,7 +260,7 @@ export async function viewRegister() {
           <div><label for="fn">Fineness</label><select id="fn"><option>916</option><option>750</option><option>585</option><option>999</option><option>875</option></select></div></div>
           <p><button id="addItem">Add to inventory</button></p></div>
         <div><h3>Record a HUID check</h3>
-          <p class="small mute">Check the hallmarking portal by hand, then record what you found. A HUID is only verified once a check is recorded.</p>
+          <p class="small mute">Check the hallmarking portal by hand, then record what you found. A HUID is only verified once a check is recorded. A hallmark purity cannot be recorded without its HUID.</p>
           ${stock.length ? `<label for="hcHuid">HUID</label><select id="hcHuid">${stock.map((s) => `<option value="${esc(s.huid)}">${esc(s.huid)} · ${esc(s.item)}</option>`).join('')}</select>
           <label for="hcRes">Portal result</label><select id="hcRes"><option value="matches">Matches the item</option><option value="mismatch">Does not match</option><option value="not found">Not found on the portal</option></select>
           <p><button class="ghost" id="recHuid">Record check</button></p>` : '<p class="mute">No items yet.</p>'}</div>

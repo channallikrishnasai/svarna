@@ -46,7 +46,7 @@ try {
   step('a zero gross weight is refused');
   await ev(J, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
   await ev(J, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
-  await ev(J, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await ev(J, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234' });
   assert.equal((await ev(J, 'RateRecorded', { ratePaise: 1300000 }, 'cid-rate')).b.ok, true);
   assert.equal((await ev(J, 'RateRecorded', { ratePaise: 1300000 }, 'cid-rate')).b.duplicate, true);
   step('a retried offline draft is not written twice');
