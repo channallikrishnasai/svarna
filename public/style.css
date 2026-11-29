@@ -321,3 +321,9 @@ textarea { width: 100%; padding: 0.6rem 0.7rem; border-radius: 10px; border: 1px
 @media print {
   #vf { break-before: page; }
 }
+@media print {
+  #rc p { margin: 1.4mm 0 !important; }
+  #rc table.kv td { padding: 0.7mm 0.4mm !important; }
+  #rc .receipt-logo { max-height: 12mm !important; }
+  #rc h2 { margin: 1.5mm 0 !important; }
+}
