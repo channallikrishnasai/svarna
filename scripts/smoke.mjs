@@ -106,5 +106,5 @@ try {
   process.exitCode = 1;
 } finally {
   srv.kill();
-  fs.rmSync(DATA_DIR, { recursive: true, force: true });
+  fs.rmSync(DATA_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); // Windows keeps the database file locked for a moment
 }

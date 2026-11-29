@@ -11,7 +11,8 @@
     "eval:ocr": "node scripts/eval-ocr.mjs",
     "smoke": "node scripts/smoke.mjs",
     "business": "node scripts/business-smoke.mjs",
-    "recovery": "node scripts/recovery-smoke.mjs"
+    "recovery": "node scripts/recovery-smoke.mjs",
+    "storage": "node scripts/storage-smoke.mjs"
   },
   "keywords": [],
   "type": "module",

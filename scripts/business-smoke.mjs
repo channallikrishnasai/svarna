@@ -420,6 +420,13 @@ try {
   assert.equal((await call('POST', '/api/ai/ask', { body: { question: 'hi' } })).s, 400); // too short
   step('agent: read-only tools, a refused write tool, and a clear answer from tool results');
 
+  // Backup: an owner takes a consistent copy while the server runs; staff cannot.
+  const bk = await call('POST', '/api/admin/backup', {});
+  assert.equal(bk.s, 200); assert.ok(bk.b.events >= 1);
+  assert.ok(fs.existsSync(path.join(DATA_DIR, 'backups', bk.b.file)));
+  { const saved = cookie; cookie = ''; assert.equal((await call('POST', '/api/admin/backup', {})).s, 401); cookie = saved; }
+  step('backup: owner takes a consistent copy while running; signed-out requests are refused');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';
@@ -430,5 +437,5 @@ try {
 } catch (e) {
   console.error('FAILED:', e.message); console.error('--- server log ---\n' + log); process.exitCode = 1;
 } finally {
-  srv.kill(); aiStub.close(); fs.rmSync(DATA_DIR, { recursive: true, force: true });
+  srv.kill(); aiStub.close(); fs.rmSync(DATA_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); // Windows keeps the database file locked for a moment
 }

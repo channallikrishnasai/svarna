@@ -11,7 +11,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-recovery-'));
 const PORT = 4200 + Math.floor(Math.random() * 90);
 // A complete-looking line followed by a torn one, as a crash in the middle of a write would leave it.
-fs.writeFileSync(path.join(DATA_DIR, 'events.jsonl'), '{"txId":"abc","seq":0,"type":"TransactionCreated"}\n{"txId":"ab');
+fs.writeFileSync(path.join(DATA_DIR, 'events.jsonl'), '{"txId":"abc","seq":0,"ts":"2026-01-01T00:00:00.000Z","type":"TransactionCreated","actor":"jeweller","payload":{"shop":"Test"},"prevHash":"GENESIS","hash":"h0","sig":"s0"}\n{"txId":"ab');
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR, LENDER_KEY: 'x' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
 try {
@@ -27,5 +27,5 @@ try {
 } catch (e) {
   console.error('FAILED:', e.message); process.exitCode = 1;
 } finally {
-  srv.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true });
+  srv.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); // Windows keeps the database file locked for a moment
 }

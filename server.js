@@ -10,6 +10,7 @@ import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
 import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
+import { openStore, acquireLock } from './storage.mjs';
 import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
 
 // Shop sign-in: an HttpOnly cookie holding a random session id, kept 12 hours. Restarting the server signs everyone out.
@@ -40,15 +41,15 @@ const PUB = publicOf(SECRET);
 const LOG = path.join(DATA, 'events.jsonl');
 const SESS = path.join(DATA, 'sessions.json');
 const txs = new Map(); // txId -> events[]
-let unreadable = 0;
-if (fs.existsSync(LOG)) for (const line of fs.readFileSync(LOG, 'utf8').split('\n')) {
-  if (!line) continue;
-  let ev;
-  try { ev = JSON.parse(line); } catch { unreadable++; continue; } // a torn line from a crash must not stop the server starting
+acquireLock(DATA); // one server per data folder
+const store = openStore(DATA);
+const migration = store.migrateFrom(LOG); // imports the old text log once; a torn line there is skipped, not fatal
+if (migration.imported) console.log(`imported ${migration.imported} events from the old log into events.db`);
+if (migration.skipped) console.warn(`warning: ${migration.skipped} unreadable line(s) in the old events.jsonl were skipped. The original is kept as events.jsonl.migrated.`);
+for (const ev of store.loadAll()) {
   if (!txs.has(ev.txId)) txs.set(ev.txId, []);
   txs.get(ev.txId).push(ev);
 }
-if (unreadable) console.warn(`warning: ${unreadable} unreadable line(s) in events.jsonl were skipped. Keep a copy of the data folder and check the file.`);
 let sessions = {}; // txId -> {j, c, shares:{token:exp}}
 try { sessions = fs.existsSync(SESS) ? JSON.parse(fs.readFileSync(SESS, 'utf8')) : {}; } catch { console.warn('warning: sessions.json is unreadable; customers may need to reopen their links.'); }
 const saveSessions = () => writeAtomic(SESS, JSON.stringify(sessions));
@@ -84,7 +85,7 @@ function append(txId, type, actor, payload) {
   const core = { txId, seq: evs.length, ts: new Date().toISOString(), type, actor, payload, prevHash: prev ? prev.hash : 'GENESIS' };
   if (pendingCid) { core.cid = pendingCid; pendingCid = null; }
   const ev = signEvent(core, SECRET);
-  fs.appendFileSync(LOG, JSON.stringify(ev) + '\n');
+  store.insert(ev); // one atomic write; a duplicate (txId, seq) is refused by the database
   evs.push(ev); txs.set(txId, evs);
   for (const ws of subs.get(txId) || []) ws.send(JSON.stringify({ event: ev }));
   return ev;
@@ -601,6 +602,16 @@ async function api(req, res, url) {
       return json(res, 200, { ok: true, profile: clean });
     }
     return json(res, 404, { error: 'unknown' });
+  }
+  // Backup: owners only. A consistent copy of the event database, taken while the server runs. Kept in DATA/backups.
+  if (req.method === 'POST' && parts[1] === 'admin' && parts[2] === 'backup') {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    if (roleOf(loadUsers(USERS_FILE), who) !== 'owner') return json(res, 403, { error: 'Only an owner can take a backup.' });
+    const name = `swarna-${new Date().toISOString().replace(/[:.]/g, '-')}.db`;
+    const file = store.backupTo(path.join(DATA, 'backups', name));
+    accessLog({ route: 'backup', by: who, action: 'backup taken', file: name });
+    return json(res, 200, { ok: true, file: name, events: store.count() });
   }
   // AI: off unless GEMINI_API_KEY is set on the server. Only signed-in shop users can ask, and each answer is checked.
   // HUID check service: optional. Without HUID_VERIFY_URL nothing is claimed as verified. The reply is a suggestion for the operator to record.
