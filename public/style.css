@@ -138,7 +138,8 @@ header.top > * { white-space: nowrap; }
 #film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .film-shade { position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(120% 90% at 65% 40%, transparent 40%, rgba(6, 5, 4, 0.85) 100%),
-              linear-gradient(90deg, rgba(6, 5, 4, 0.92) 0%, rgba(6, 5, 4, 0.35) 45%, transparent 70%); }
+              linear-gradient(90deg, rgba(6, 5, 4, 0.92) 0%, rgba(6, 5, 4, 0.35) 45%, transparent 70%),
+              linear-gradient(0deg, rgba(6, 5, 4, 0.9) 0%, rgba(6, 5, 4, 0.5) 35%, transparent 60%); }
 .film-copy { position: absolute; left: clamp(1.25rem, 6vw, 6rem); bottom: clamp(3rem, 12vh, 8rem); max-width: min(40rem, 88vw); }
 .film-copy h1, .film-copy h2 { font-size: clamp(2.6rem, 6vw, 5.6rem); line-height: 1.02; margin: 0; }
 .stage { position: absolute; left: 0; bottom: 0; width: 100%; opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .9s cubic-bezier(0.2, 0.9, 0.25, 1); pointer-events: none; }
@@ -170,3 +171,14 @@ header.top > * { white-space: nowrap; }
   main.phone { max-width: none; }
 }
 .who { font-size: .8rem; color: var(--mute); }
+
+/* Homepage: demo counter figures and clickable panels */
+.counter { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); padding: 0 clamp(1rem, 6vw, 6rem) 1rem; }
+.stat { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 1rem; display: grid; gap: 0.25rem; }
+.stat-k { font-size: 0.8rem; color: var(--mute); letter-spacing: 0.04em; }
+.stat-v { font-family: var(--serif); font-size: 1.5rem; color: var(--gold2); }
+.note { padding: 0 clamp(1rem, 6vw, 6rem); font-size: 0.8rem; color: var(--mute); margin: 0 0 1.5rem; }
+.features a.link { color: inherit; text-decoration: none; display: block; }
+.features a.link:hover, .features a.link:focus-visible { border-color: var(--gold); }
+.go { display: inline-block; margin-top: 0.6rem; color: var(--gold2); font-weight: 600; }
+.quick { display: flex; gap: 0.8rem; flex-wrap: wrap; padding: 0 clamp(1rem, 6vw, 6rem) 3rem; }
