@@ -1,4 +1,4 @@
-// Swarna Passport: the receipts this phone holds. Everything shown is checked here, on this phone.
+// Swarna Passport: a book of the receipts this phone holds. Everything shown is checked here, on this phone.
 import { mountScene } from '/scene.js';
 import { valuate, verifyChain, fmt, sha, canon } from '/shared/core.js';
 import { esc } from '/ui.js';
@@ -16,32 +16,40 @@ const LABEL = {
 const fingerprint = (pub) => sha(pub).slice(0, 16).match(/.{4}/g).join('-');
 const pp = () => JSON.parse(localStorage.getItem(KEY) || '{}');
 const save = (p) => localStorage.setItem(KEY, JSON.stringify(p));
-const card = (id, bundle, wording) => {
+const day = (ts) => new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// One page of the book: the receipt, its seal, its facts, and what the customer can do with it.
+const page = (id, bundle, wording, n, total) => {
   const s = valuate(bundle.events), r = s.receipt, v = bundle.pub ? verifyChain(bundle.events, bundle.pub) : null;
   const consent = [...bundle.events].reverse().find((e) => e.type === 'ConsentGiven');
-  const ok = v && v.chainOk && v.sigOk;
+  const ok = !!(v && v.chainOk && v.sigOk);
   const accepted = r?.outcome === 'accepted';
+  const issued = bundle.events.find((e) => e.type === 'ReceiptIssued');
   const wordingLine = !consent ? 'No consent recorded' : wording === 'match' ? `Wording ${esc(consent.payload.version)} matches what you agreed to`
     : wording === 'mismatch' ? 'The stored wording does not match the hash you agreed to' : 'Wording not checked (offline)';
-  return `<article class="pp-card${ok ? '' : ' pp-bad'}">
-    <header class="pp-head">
-      <div><span class="pp-no">${esc(r?.receiptNo || id.slice(0, 8))}</span><span class="pp-shop">${esc(s.shop || '')}</span></div>
-      <span class="pp-pill ${ok ? 'ok' : 'bad'}">${ok ? '✓ Verified on this phone' : '✗ Check failed'}</span>
-    </header>
+  return `<article class="pp-page" id="r-${esc(id)}">
+    <header class="pp-pagehead"><span>Receipt</span><span>Page ${n} of ${total}</span></header>
+    <span class="pp-no">${esc(r?.receiptNo || id.slice(0, 8))}</span>
+    <span class="pp-shop">${esc(s.shop || '')}</span>
+    <div class="pp-seal ${ok ? 'ok' : 'bad'}" aria-hidden="true">${ok ? 'Verified' : 'Not verified'}<small>${ok ? 'on this phone' : 'check failed'}</small></div>
+    <div class="pp-rule"></div>
     <div class="pp-amt">${accepted ? esc(fmt(r.offerPaise, 'paise')) : '<span class="mute">Declined</span>'}</div>
-    <p class="small mute">Saved ${esc(new Date(bundle.savedAt).toLocaleString())}</p>
-    <dl class="pp-facts">
-      <div><dt>Issuer key</dt><dd><code>${bundle.pub ? esc(fingerprint(bundle.pub)) : '—'}</code><small>Compare with the shop's Administration page.</small></dd></div>
-      <div><dt>Consent</dt><dd>${esc(wordingLine)}</dd></div>
-    </dl>
+    <p class="small">${issued ? `Signed ${esc(day(issued.ts))}` : 'Not yet signed'} · Kept on this phone since ${esc(day(bundle.savedAt))}</p>
+    <div class="pp-lines">
+      <div class="pp-line"><span>Issuer key</span><span><code>${bundle.pub ? esc(fingerprint(bundle.pub)) : '—'}</code><small>Compare with the shop's Administration page.</small></span></div>
+      <div class="pp-line"><span>Consent</span><span>${esc(wordingLine)}</span></div>
+    </div>
     <details class="pp-tl">
-      <summary>Timeline · ${bundle.events.length} signed events</summary>
-      <ol class="chain">${bundle.events.map((e) => `<li><span class="seq">#${e.seq}</span><div>${esc(LABEL[e.type] || e.type)} <span class="mute">${esc(new Date(e.ts).toLocaleString())}</span></div></li>`).join('')}</ol>
+      <summary>Entries in this receipt · ${bundle.events.length}</summary>
+      <ol class="chain">${bundle.events.map((e) => `<li><span class="seq">#${e.seq}</span><div>${esc(LABEL[e.type] || e.type)} <span class="mute">${esc(new Date(e.ts).toLocaleString('en-IN'))}</span></div></li>`).join('')}</ol>
     </details>
-    <footer class="pp-acts">
-      <a class="btn" href="/receipt.html#tx=${esc(id)}">Open and verify</a>
-      <button class="ghost" data-export="${esc(id)}">Export file</button>
-      <button class="ghost pp-danger" data-del="${esc(id)}">Remove</button>
+    <footer class="pp-foot">
+      <span>Signed by the shop. Checked by this phone.</span>
+      <span class="pp-acts">
+        <a class="pp-ink" href="/receipt.html#tx=${esc(id)}">Open and verify</a>
+        <button class="pp-ink" data-export="${esc(id)}">Export</button>
+        <button class="pp-ink pp-danger" data-del="${esc(id)}">Remove</button>
+      </span>
     </footer>
   </article>`;
 };
@@ -61,18 +69,24 @@ async function wordingCheck(bundle) {
 async function draw() {
   const p = pp();
   const ids = Object.keys(p).sort((a, b) => p[b].savedAt.localeCompare(p[a].savedAt));
-  const accepted = ids.map((id) => valuate(p[id].events).receipt).filter((r) => r && r.outcome === 'accepted');
+  const receipts = ids.map((id) => ({ id, r: valuate(p[id].events).receipt })).filter((x) => x.r);
+  const accepted = receipts.filter((x) => x.r.outcome === 'accepted');
+  const issued = ids.flatMap((id) => p[id].events.filter((e) => e.type === 'ReceiptIssued').map((e) => e.ts)).sort();
   document.getElementById('summary').innerHTML = ids.length
     ? `<div class="pp-stats">
         <div><b>${ids.length}</b><span>Receipt${ids.length === 1 ? '' : 's'}</span></div>
         <div><b>${accepted.length}</b><span>Accepted</span></div>
-        <div><b>${esc(fmt(accepted.reduce((a, r) => a + r.offerPaise, 0), 'paise'))}</b><span>Total accepted</span></div>
-      </div>`
+        <div><b>${esc(fmt(accepted.reduce((a, x) => a + x.r.offerPaise, 0), 'paise'))}</b><span>Total accepted</span></div>
+      </div>
+      ${issued.length ? `<p class="pp-since">First receipt signed ${esc(day(issued[0]))}</p>` : ''}`
+    : '';
+  document.getElementById('toc').innerHTML = receipts.length
+    ? `<div class="pp-toc"><h3>Contents</h3><ol>${receipts.map(({ id, r }) => `<li><a href="#r-${esc(id)}"><span>${esc(r.receiptNo || id.slice(0, 8))}</span><i></i><b>${r.outcome === 'accepted' ? esc(fmt(r.offerPaise, 'paise')) : 'declined'}</b></a></li>`).join('')}</ol></div>`
     : '';
   const wordings = await Promise.all(ids.map((id) => wordingCheck(p[id])));
   document.getElementById('list').innerHTML = ids.length
-    ? ids.map((id, i) => card(id, p[id], wordings[i])).join('')
-    : '<p class="pp-empty">No receipts yet. They appear here after you agree to keep one at a Glass Counter.</p>';
+    ? ids.map((id, i) => page(id, p[id], wordings[i], i + 1, ids.length)).join('')
+    : '<p class="pp-empty">The first page is empty. It fills when you agree to keep a receipt at a Glass Counter.</p>';
 }
 
 document.getElementById('list').onclick = (e) => {
@@ -84,5 +98,15 @@ document.getElementById('list').onclick = (e) => {
     a.download = `swarna-receipt-${exp.slice(0, 8)}.json`; a.click();
   }
   if (del && confirm('Remove this receipt from this phone? The shop keeps its own signed record.')) { delete p[del]; save(p); draw(); }
+};
+
+// The whole passport as one file, so the record outlives this phone.
+document.getElementById('backupAll').onclick = () => {
+  const p = pp(), n = Object.keys(p).length;
+  if (!n) { document.getElementById('backupMsg').textContent = 'Nothing to back up yet.'; return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'swarna-passport', version: 1, exportedAt: new Date().toISOString(), receipts: p }, null, 1)], { type: 'application/json' }));
+  a.download = `swarna-passport-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+  document.getElementById('backupMsg').textContent = `Saved ${n} receipt${n === 1 ? '' : 's'} to a file.`;
 };
 draw();

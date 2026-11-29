@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<meta name="description" content="Your family's signed gold receipts.">
+<meta name="description" content="Your family's signed gold receipts, kept on this phone.">
 <meta name="theme-color" content="#0b0906">
 <title>SWARNA · Passport</title>
 <link rel="stylesheet" href="/style.css">
@@ -12,13 +12,16 @@
 <body>
 <canvas class="bg" id="bg" aria-hidden="true" style="opacity:.2"></canvas>
 <header class="top"><a class="brand" href="/">SWARNA</a><b>Swarna Passport</b></header>
-<main class="phone">
-  <section class="panel">
-    <h2>Your family's receipts</h2>
-    <p class="small mute">Stored only on this phone. Every receipt is checked here, and you decide what to keep.</p>
+<main class="phone pp-book">
+  <section class="pp-cover" aria-labelledby="ppTitle">
+    <p class="pp-kicker">Swarna Passport</p>
+    <h2 id="ppTitle">Your family's gold, on record</h2>
+    <p class="pp-note">Kept on this phone. Every page is checked here. Nothing leaves this phone unless you choose to share it.</p>
     <div id="summary"></div>
-    <div id="list"></div>
+    <div class="pp-cover-acts"><button class="ghost" id="backupAll">Back up whole passport</button><span class="small mute" id="backupMsg"></span></div>
   </section>
+  <nav id="toc" aria-label="Contents"></nav>
+  <div id="list"></div>
 </main>
 <script type="module" src="/passport.js"></script>
 </body>
