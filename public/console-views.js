@@ -270,6 +270,16 @@ export async function viewReports() {
       <p><a class="btn" href="/api/reports/export?type=transactions" download>Transactions (CSV)</a>
       ${isOwner() ? ' <a class="btn ghost" href="/api/reports/export?type=stock" download>Inventory (CSV)</a> <a class="btn ghost" href="/api/reports/export?type=karigar" download>Karigar ledger (CSV)</a>' : ''}</p>
       ${isOwner() ? '' : '<p class="small mute">Inventory and karigar reports are for owners.</p>'}</section>
+    <section class="panel"><h2>Totals and how they are calculated</h2>
+      <table class="kv">
+        <tr><td>Exchanges<br><span class="small mute">Every exchange opened on this counter.</span></td><td>${an.totals.exchanges}</td></tr>
+        <tr><td>Gross weight<br><span class="small mute">Scale or hand-entered weight before stones are removed.</span></td><td>${esc(g(an.totals.grossMg))}</td></tr>
+        <tr><td>Net gold-bearing weight<br><span class="small mute">Gross minus stones and non-gold parts.</span></td><td>${esc(g(an.totals.netMg))}</td></tr>
+        <tr><td>Offers still valid<br><span class="small mute">Latest offer per exchange, excluding offers that need recalculation.</span></td><td>${esc(rs(an.totals.offersPaise))}</td></tr>
+        <tr><td>Accepted and declined<br><span class="small mute">Completed receipts (accepted) and declined offers.</span></td><td>${an.totals.accepted} accepted · ${an.totals.declined} declined</td></tr>
+        <tr><td>Average deduction<br><span class="small mute">Deductions divided by gold value, averaged over exchanges that have an offer.</span></td><td>${pct(an.totals.avgDeductionPct)}</td></tr>
+        <tr><td>Gold DRS review rate<br><span class="small mute">Exchanges with at least one customer review request, out of all exchanges.</span></td><td>${pct(an.totals.drsReviewRatePct)}</td></tr>
+      </table></section>
     <section class="panel"><h2>Last 30 days</h2>
       <p>Average deduction <b>${pct(an.avgDeductionPct)}</b> of gold value. ${Object.entries(an.byStatus).map(([k, v]) => `${esc(k)}: ${v}`).join(' · ') || 'No exchanges yet.'}</p>
       <div class="table-wrap"><table class="grid-t"><thead><tr><th>Date</th><th>Exchanges</th><th>Gold weight</th><th>Offers</th></tr></thead><tbody>

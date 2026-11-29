@@ -289,7 +289,8 @@ function summaryOf({ txId, evs, s }) {
   return { txId, shop: s.shop, demo: s.demo, startedAt: evs[0].ts, grams: s.m.gross ? s.m.gross.valueMg : null,
     goldPaise: s.goldPaise, offerPaise: s.offer ? s.offer.offerPaise : null, offerStale: !!(s.offer && s.stale),
     deductionPct: ded !== null && s.goldPaise ? Math.round((ded * 10000) / s.goldPaise) / 100 : null,
-    status, pendingCases, flags: s.flags.length, receiptNo: s.receipt?.receiptNo ?? null };
+    status, pendingCases, flags: s.flags.length, receiptNo: s.receipt?.receiptNo ?? null,
+    netMg: s.m.gross && s.m.stones ? s.m.gross.valueMg - s.m.stones.valueMg : null, drsCases: cases.length };
 }
 
 // Reconcile the same field across sources. A difference is a review prompt, never a fraud finding.
@@ -363,10 +364,16 @@ async function bizRoute(req, res, url, parts, who) {
     const days = Math.min(365, Math.max(1, +url.searchParams.get('days') || 30)), all = rows(), buckets = [];
     for (let i = days - 1; i >= 0; i--) {
       const k = dayKey(new Date(Date.now() - i * 86400000).toISOString()), inDay = all.filter((r) => dayKey(r.startedAt) === k);
-      buckets.push({ date: k, count: inDay.length, grams: sum(inDay, 'grams'), offersPaise: sum(liveOffers(inDay), 'offerPaise') });
+      buckets.push({ date: k, count: inDay.length, grams: sum(inDay, 'grams'), netGrams: sum(inDay, 'netMg'), offersPaise: sum(liveOffers(inDay), 'offerPaise') });
     }
     const pcts = all.map((r) => r.deductionPct).filter((x) => x !== null);
-    return json(res, 200, { days, buckets, avgDeductionPct: pcts.length ? Math.round((pcts.reduce((a, b) => a + b, 0) / pcts.length) * 100) / 100 : null, byStatus: countBy(all, 'status') });
+    const avg = pcts.length ? Math.round((pcts.reduce((a, b) => a + b, 0) / pcts.length) * 100) / 100 : null;
+    const byStatus = countBy(all, 'status'), withDrs = all.filter((r) => r.drsCases > 0).length;
+    // Each total has one definition: see the labels shown on the Reports page.
+    const totals = { exchanges: all.length, grossMg: sum(all, 'grams'), netMg: sum(all, 'netMg'), offersPaise: sum(liveOffers(all), 'offerPaise'),
+      accepted: byStatus.Completed || 0, declined: byStatus.Declined || 0, avgDeductionPct: avg,
+      drsReviewRatePct: all.length ? Math.round((withDrs * 10000) / all.length) / 100 : null };
+    return json(res, 200, { days, buckets, avgDeductionPct: avg, byStatus, totals });
   }
   if (m === 'GET' && sub === 'notifications') {
     const out = [];

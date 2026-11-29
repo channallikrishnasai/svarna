@@ -95,6 +95,9 @@ try {
   // Two exchanges in this run have flagged deductions (the disputed one is still under Review, flagged).
   assert.equal(an.buckets.length, 7); assert.equal(an.buckets.at(-1).count, 2); assert.equal(an.byStatus.Review, 2);
   assert.ok(an.avgDeductionPct > 0);
+  assert.ok(an.totals.netMg > 0 && an.totals.netMg <= an.totals.grossMg); // net is gross minus stones, never more than gross
+  assert.equal(an.totals.exchanges, Object.values(an.byStatus).reduce((a, b) => a + b, 0));
+  assert.ok(an.totals.drsReviewRatePct > 0 && an.totals.drsReviewRatePct <= 100);
   const notes = (await call('GET', '/api/notifications')).b.rows;
   assert.ok(notes.some((n) => n.type === 'DRSResolved'));
   const intel = (await call('GET', '/api/intelligence')).b;
