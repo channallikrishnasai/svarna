@@ -316,6 +316,16 @@ try {
   cookie = (await (async () => { await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } }); return cookie; })());
   step('evidence reconciliation: the AI explains the comparison; accusations and invented numbers are refused');
 
+  // Scale photos: shop sign-in, or the exchange's own token only. Nobody else can fetch them by hash.
+  const frameHash = (await call('GET', `/api/tx/${t8.txId}`, { token: t8.jToken })).b.events.find((e) => e.payload && e.payload.frameHash).payload.frameHash;
+  const savedCookie = cookie; cookie = '';
+  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}`)).status, 401);
+  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}?tx=${t8.txId}&t=${'0'.repeat(32)}`)).status, 401);
+  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}?tx=${t8.txId}&t=${t8.cToken}`)).status, 200);
+  cookie = savedCookie;
+  assert.equal((await fetch(`${BASE}/api/frame/${frameHash}`, { headers: { cookie } })).status, 200);
+  step('scale photos: shop sign-in or the exchange token only');
+
   // Agent: reads tool results and answers; it cannot call a write tool; owner-only tools are refused for staff.
   const ask = (question) => call('POST', '/api/ai/ask', { body: { question } });
   const a1 = (await ask('How many exchanges today?')).b;

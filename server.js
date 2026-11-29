@@ -10,7 +10,7 @@ import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
 import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
-import { loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
+import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
 
 // Shop sign-in: an HttpOnly cookie holding a random session id, kept 12 hours. Restarting the server signs everyone out.
 const USERS_FILE = path.join(process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'users.json');
@@ -40,14 +40,18 @@ const PUB = publicOf(SECRET);
 const LOG = path.join(DATA, 'events.jsonl');
 const SESS = path.join(DATA, 'sessions.json');
 const txs = new Map(); // txId -> events[]
+let unreadable = 0;
 if (fs.existsSync(LOG)) for (const line of fs.readFileSync(LOG, 'utf8').split('\n')) {
   if (!line) continue;
-  const ev = JSON.parse(line);
+  let ev;
+  try { ev = JSON.parse(line); } catch { unreadable++; continue; } // a torn line from a crash must not stop the server starting
   if (!txs.has(ev.txId)) txs.set(ev.txId, []);
   txs.get(ev.txId).push(ev);
 }
-const sessions = fs.existsSync(SESS) ? JSON.parse(fs.readFileSync(SESS, 'utf8')) : {}; // txId -> {j, c, shares:{token:exp}}
-const saveSessions = () => fs.writeFileSync(SESS, JSON.stringify(sessions));
+if (unreadable) console.warn(`warning: ${unreadable} unreadable line(s) in events.jsonl were skipped. Keep a copy of the data folder and check the file.`);
+let sessions = {}; // txId -> {j, c, shares:{token:exp}}
+try { sessions = fs.existsSync(SESS) ? JSON.parse(fs.readFileSync(SESS, 'utf8')) : {}; } catch { console.warn('warning: sessions.json is unreadable; customers may need to reopen their links.'); }
+const saveSessions = () => writeAtomic(SESS, JSON.stringify(sessions));
 const subs = new Map(); // txId -> Set<ws>
 
 // Client event id (cid): a retried offline draft is recognised and never written twice.
@@ -56,7 +60,7 @@ const ACCESS = path.join(DATA, 'access.jsonl');
 // Shop profile: a small file the owner edits. Values are checked on save, never trusted as typed.
 const SHOP_FILE = path.join(DATA, 'shop.json');
 const loadShop = () => (fs.existsSync(SHOP_FILE) ? JSON.parse(fs.readFileSync(SHOP_FILE, 'utf8')) : { name: '', address: '', city: '', phone: '', gstin: '', receiptNote: '' });
-const saveShop = (p) => fs.writeFileSync(SHOP_FILE, JSON.stringify(p, null, 2));
+const saveShop = (p) => writeAtomic(SHOP_FILE, JSON.stringify(p, null, 2));
 const LOGO_DIR = path.join(DATA, 'logos'), LOGO_MAX = 300_000;
 const LOGO_TYPE = { '.png': 'image/png', '.jpg': 'image/jpeg' };
 // Shop details written into the signed receipt at issue time; changing the profile later never alters it.
@@ -637,6 +641,10 @@ async function api(req, res, url) {
   }
   if (req.method === 'GET' && parts[1] === 'frame') {
     need(/^[0-9a-f]{64}$/.test(parts[2] || ''), 'bad hash');
+    // A frame is shared only with the shop's signed-in users, or with someone holding a token for the exchange it belongs to.
+    const tx = url.searchParams.get('tx'), tk = url.searchParams.get('t');
+    const belongs = !!tx && !!tk && !!role(tx, tk) && (txs.get(tx) || []).some((e) => e.payload && e.payload.frameHash === parts[2]);
+    if (!authUser(req) && !belongs) return json(res, 401, { error: 'sign in, or open the link from your counter' });
     return fs.readFile(path.join(DATA, 'frames', parts[2] + '.jpg'), (e, b) => { if (e) return json(res, 404, { error: 'no frame' }); res.writeHead(200, { 'content-type': 'image/jpeg' }); res.end(b); });
   }
   if (req.method === 'POST' && parts[1] === 'verify') {

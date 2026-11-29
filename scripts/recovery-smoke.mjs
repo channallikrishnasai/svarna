@@ -1,0 +1,29 @@
+// Crash recovery: a torn last line in the event log must not stop the server starting, and the damage is reported.
+//   node scripts/recovery-smoke.mjs
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-recovery-'));
+const PORT = 4200 + Math.floor(Math.random() * 90);
+// A complete-looking line followed by a torn one, as a crash in the middle of a write would leave it.
+fs.writeFileSync(path.join(DATA_DIR, 'events.jsonl'), '{"txId":"abc","seq":0,"type":"TransactionCreated"}\n{"txId":"ab');
+const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR, LENDER_KEY: 'x' }, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
+try {
+  for (let i = 0; i < 60 && !log.includes('SWARNA running'); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(log.includes('SWARNA running'), 'server did not start after a torn line:\n' + log);
+  assert.ok(log.includes('unreadable line'), 'the skipped line was not reported:\n' + log);
+  const h = await fetch(`http://127.0.0.1:${PORT}/api/health`);
+  assert.equal(h.status, 200);
+  console.log('  ✓ torn log line skipped with a warning; server starts and answers');
+  console.log('\nrecovery: all passed');
+} catch (e) {
+  console.error('FAILED:', e.message); process.exitCode = 1;
+} finally {
+  srv.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true });
+}

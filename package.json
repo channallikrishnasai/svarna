@@ -10,7 +10,8 @@
     "reset-demo": "node scripts/reset-demo.mjs",
     "eval:ocr": "node scripts/eval-ocr.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "business": "node scripts/business-smoke.mjs"
+    "business": "node scripts/business-smoke.mjs",
+    "recovery": "node scripts/recovery-smoke.mjs"
   },
   "keywords": [],
   "type": "module",

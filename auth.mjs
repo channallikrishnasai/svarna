@@ -21,9 +21,16 @@ export function loadUsers(file) {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 }
 
-export function saveUsers(file, users) {
+// Written to a temporary file and renamed, so a crash never leaves a half-written file behind.
+export function writeAtomic(file, text, mode) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(users, null, 2), { mode: 0o600 });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, text, mode ? { mode } : undefined);
+  fs.renameSync(tmp, file);
+}
+
+export function saveUsers(file, users) {
+  writeAtomic(file, JSON.stringify(users, null, 2), 0o600);
 }
 
 // Five wrong passwords lock that username for a minute. The lock is per username, not per address.

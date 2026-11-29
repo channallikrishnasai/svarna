@@ -91,7 +91,7 @@ export function lineHTML(l, { why = true } = {}) {
   return `<li class="line ${l.flag ? 'flagged' : ''} ${l.key === 'offer' ? 'offer' : ''}" data-key="${esc(l.key)}">
     <div class="l-main"><span class="l-label">${esc(l.label)}</span><span class="l-val">${esc(fmt(l.value, l.unit))}</span></div>
     <div class="l-meta"><span class="src src-${tag}">${esc(l.source)}</span>${l.ev ? `<span class="ts">${new Date(l.ev.ts).toLocaleTimeString()}</span>` : ''}
-    ${l.frameHash ? `<img class="thumb" src="/api/frame/${l.frameHash}" alt="Scale frame for this reading">` : ''}
+    ${l.frameHash ? `<img class="thumb" src="/api/frame/${l.frameHash}${window.frameQuery || ''}" alt="Scale frame for this reading">` : ''}
     ${why ? `<button class="why" data-key="${esc(l.key)}">Why?</button>` : ''}</div>
     ${l.flag ? `<div class="flagnote">Posted ${esc(fmt(l.posted ?? 0, 'paise'))} · entered ${esc(fmt(-l.value, 'paise'))}</div>` : ''}
   </li>`;
