@@ -188,8 +188,9 @@ function renderCase(c) {
       <p><button id="saveExplain">Save explanation</button></p>` : ''}
     <h3>Final resolution</h3>
     ${done ? `<p><b>${esc(outcomeText(c.outcome))}</b>${c.note ? ` — ${esc(c.note)}` : ''}</p><p class="mute small">Recorded ${esc(when(c.resolvedAt))}</p>` : ''}
-    ${c.status === 'awaiting_customer' ? `<p class="small mute">To correct the amount, enter the corrected deduction in the transaction workspace first, then record the outcome here.</p>
-      <label for="outcome">Outcome</label><select id="outcome"><option value="corrected">Corrected</option><option value="explained">Explained, no change</option><option value="escalated">Escalate</option></select>
+    ${c.status === 'awaiting_customer' ? '<p class="small mute">Waiting for the customer to accept or dispute this explanation on her phone. Nothing else is needed from you yet.</p>' : ''}
+    ${c.status === 'escalated' ? `<p class="warn">The customer disputed the explanation. Enter a corrected deduction in the transaction workspace if the amount must change, then record the outcome here.</p>
+      <label for="outcome">Outcome</label><select id="outcome"><option value="corrected">Corrected</option><option value="explained">Explained, no change</option></select>
       <label for="note">Note (optional)</label><textarea id="note" rows="2" maxlength="500"></textarea>
       <p><button id="saveResolve">Record resolution</button></p>` : ''}
     ${c.status === 'awaiting_jeweller' ? '<p class="small mute">The outcome can be recorded once the explanation is saved.</p>' : ''}
@@ -203,7 +204,7 @@ function renderCase(c) {
   const ex = $('#saveExplain'); if (ex) ex.onclick = () => post('respond', { text: $('#explain').value });
   const rv = $('#saveResolve'); if (rv) rv.onclick = () => post('resolve', { outcome: $('#outcome').value, note: $('#note').value });
 }
-const outcomeText = (o) => ({ corrected: 'Corrected', explained: 'Explained, no change', escalated: 'Escalated for a person to decide' }[o] || o);
+const outcomeText = (o) => ({ corrected: 'Corrected', explained: 'Explained, no change', accepted: 'Accepted by the customer' }[o] || o);
 
 // ---------- Gold Register (owner only) ----------
 let regToken = null;
