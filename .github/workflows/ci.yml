@@ -22,3 +22,5 @@ jobs:
         run: npm run business
       - name: Crash recovery
         run: npm run recovery
+      - name: Tamper drill (a changed record is caught)
+        run: npm run drill

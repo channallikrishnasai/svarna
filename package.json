@@ -12,7 +12,9 @@
     "smoke": "node scripts/smoke.mjs",
     "business": "node scripts/business-smoke.mjs",
     "recovery": "node scripts/recovery-smoke.mjs",
-    "storage": "node scripts/storage-smoke.mjs"
+    "storage": "node scripts/storage-smoke.mjs",
+    "drill": "node scripts/tamper-drill.mjs",
+    "witness": "node scripts/witness.mjs"
   },
   "keywords": [],
   "type": "module",

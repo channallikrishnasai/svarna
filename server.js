@@ -24,7 +24,7 @@ function authUser(req) {
   return s.user;
 }
 const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html', '/access.html']);
-import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, DEDUCTIONS } from './shared/core.js';
+import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, canon, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data'); // DATA_DIR lets tests run on a throwaway folder
@@ -685,7 +685,7 @@ async function api(req, res, url) {
   if (req.method === 'POST' && parts[1] === 'verify') {
     const { events } = await body(req); need(Array.isArray(events) && events.length, 'events required');
     const server = txs.get(events[0].txId) || [];
-    return json(res, 200, { ...verifyChain(events, PUB), knownToIssuer: server.length > 0, matchesIssuerCopy: server.length > 0 && server.at(-1).hash === events.at(-1).hash && server.length === events.length });
+    return json(res, 200, { ...verifyChain(events, PUB), knownToIssuer: server.length > 0, matchesIssuerCopy: server.length > 0 && server.length === events.length && server.every((e, i) => e.hash === events[i].hash && canon(e) === canon(events[i])) });
   }
   // Image readers cost CPU (and, when configured, a call to the AI service): shop sign-in and a per-user limit.
   if (req.method === 'POST' && (parts[1] === 'doc-read' || parts[1] === 'scale-read')) {
