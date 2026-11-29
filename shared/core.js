@@ -55,10 +55,12 @@ export function verifyChain(events, pubHex) {
 
 // ---- Shop & consent texts (versioned: the version she saw is stored with her consent) ----
 export const CONSENT = {
-  version: 'consent-v1',
+  version: 'consent-v2',
   purpose: 'To keep your receipt in your Swarna Passport.',
   fields: ['Shop name', 'Weights and purity as recorded', 'Rate, charges and final offer', 'Timestamps and evidence hashes', 'Your accept/decline decision'],
   notShared: ['Your name, phone number or address (never collected)'],
+  // AI disclosure: stated whether or not the shop has AI turned on, so the text never changes with the setting.
+  aiNotice: 'Some shops use an AI service (Google Gemini) to read old-gold bills and to answer questions about the shop\'s records. When the shop has it turned on, a photo of your bill is sent to that service. A bill can show your name. Nothing else about you is sent by SWARNA. The AI only reads; the weight, purity and value are calculated by SWARNA, and a person decides anything uncertain.',
   ifDecline: 'No receipt is stored. Everything you already saw on this screen stays visible until you close it.',
 };
 export const consentHash = () => sha(canon(CONSENT));

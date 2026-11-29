@@ -166,7 +166,9 @@ try {
   const offerHash = (await call('GET', `/api/tx/${t2.txId}`, { token: t2.jToken })).b.events.filter((e) => e.type === 'ValuationGenerated').at(-1).hash;
   assert.equal((await E2(t2.cToken, 'OfferAccepted', { valuationHash: offerHash })).s, 200);
   const consentHash = (await call('GET', '/api/info')).b.consentHash;
-  assert.equal((await E2(t2.cToken, 'ConsentGiven', { version: 'consent-v1', textHash: consentHash })).s, 200);
+  const consentVersion = (await call('GET', '/api/info')).b.consent.version;
+  assert.equal((await E2(t2.cToken, 'ConsentGiven', { version: consentVersion, textHash: consentHash })).s, 200);
+  assert.equal(consentVersion, 'consent-v2'); // the AI disclosure is in the text the customer agrees to
   const evs = (await call('GET', `/api/tx/${t2.txId}`, { token: t2.cToken })).b.events;
   const receipt = evs.find((e) => e.type === 'ReceiptIssued').payload;
   assert.equal(evs[0].payload.shop, 'Test Jewellers');

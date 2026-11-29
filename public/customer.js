@@ -137,6 +137,7 @@ function renderConsent() {
   el.innerHTML = `<h2>Keep the proof?</h2><p>${esc(CONSENT.purpose)}</p>
     <p class="small mute">Fields stored in the receipt:</p><ul class="small">${CONSENT.fields.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>
     <p class="small mute">Not collected: ${esc(CONSENT.notShared.join('; '))}</p>
+    <p class="small"><b>AI:</b> ${esc(CONSENT.aiNotice)}</p>
     <p class="small"><b>If you decline:</b> ${esc(CONSENT.ifDecline)}</p>
     <p class="small mute">Consent text version ${esc(CONSENT.version)} · ${consentHash().slice(0, 16)}…</p>
     <div class="row"><button id="cYes">I consent: create my receipt</button><button class="ghost" id="cNo">No thanks</button></div>`;
