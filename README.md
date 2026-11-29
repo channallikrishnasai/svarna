@@ -33,6 +33,7 @@ If the hall Wi-Fi drops, the console keeps entries on the laptop ("N waiting to 
 ```
 npm test                       # valuation, fairness rule, chain, signatures, register, passwords, roles
 npm run smoke                  # whole flow over HTTP on a throwaway data folder, incl. lender access
+npm run business               # Partner Console: weights, deductions, HUID and karigar rules, Gold DRS lifecycle, analytics, receipts, logo, AI (against a local stand-in)
 npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with labels.json for real photos
 ```
 
@@ -56,6 +57,7 @@ npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with 
 ## Integrations
 
 - **Vision agent for Scale Witness** (e.g. Lyzr): set `SCALE_READER_URL` to an endpoint taking `{imageBase64}` and returning `{valueG, confidence}`. Without it, local OCR reads the display.
+- **Gemini (AI)**: set `GEMINI_API_KEY` in the server's environment (never in the browser or in the repository). With it, bills are read by Gemini and each reading is checked; the Evidence Reconciliation tab can explain a comparison. Optional: `GEMINI_MODEL` (default `gemini-2.5-flash`). Without the key, AI is off and local OCR is used. Bill images are sent to Google when AI is on; only the signed-in shop's own uploads are sent. The model never calculates values, decides review, or accuses anyone.
 - **Lender access**: set `LENDER_KEY`. `GET /api/lender/receipt/:txId?s=<share>` with header `x-lender-key` needs the customer's live share link; every read is logged.
 - `DATA_DIR` moves all data to another folder; `GET /api/health` reports status.
 
