@@ -77,6 +77,7 @@ npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with 
 
 - Kannada voice templates need review by a native speaker before use.
 - Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
+- The homepage film loads all 240 frames (about 3.7 MB) on desktop, after the demo video. Phones and screens 900px wide or narrower load every other frame (120 frames, about 1.9 MB).
 - The karigar loss band (2%) is an assumption until trade interviews set it.
 - The session cookie isn't marked Secure, because the counter runs over plain HTTP.
 - OCR is English only; real-photo accuracy hasn't been measured yet.
