@@ -129,5 +129,10 @@ $('#shSave').onclick = async () => {
 };
 loadShop().catch((e) => { $('#shMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`; });
 
+// The same fingerprint a receipt shows: a manual comparison until SWARNA publishes a trust anchor.
+import('/shared/core.js').then(({ sha }) => fetch('/api/info').then((r) => r.json()).then((info) => {
+  $('#fp').textContent = sha(info.pub).slice(0, 16).match(/.{4}/g).join('-');
+})).catch(() => { $('#fp').textContent = 'unavailable'; });
+
 wireLogout($('#logout'));
 load().catch((e) => { say(esc(e.message), false); if (/sign in/.test(e.message)) location.href = '/login.html'; });

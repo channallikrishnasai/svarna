@@ -61,17 +61,21 @@ function shopLines(r) {
   return parts.length ? `<p class="small mute">${parts.map(esc).join(' · ')}</p>` : '';
 }
 
+// Short, comparable form of the issuer key: the shop can read it out and compare it with the receipt.
+const fingerprint = (pub) => sha(pub).slice(0, 16).match(/.{4}/g).join('-');
+
 const yes = (ok, a, b) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? a : b}</span>`;
 function verify() {
   const v = verifyChain(bundle.events, bundle.pub);
   const good = v.found && v.chainOk && v.sigOk;
   $('#verdict').innerHTML = good
-    ? '<div class="verdict ok"><b>Verified on this device.</b> The events link together and the issuer\'s signature matches. Nothing has changed since it was issued.</div>'
+    ? '<div class="verdict ok"><b>Verified on this device.</b> The record has not changed since it was signed, and the signature matches the key inside this receipt. <span class="small">This does not by itself prove that the key belongs to SWARNA. Compare the fingerprint below with the one on the shop\'s Administration page, or use the online check.</span></div>'
     : `<div class="verdict bad"><b>Not verified.</b> ${v.chainOk ? '' : `The record changed at event ${v.brokenAt}. `}${v.sigOk ? '' : `The signature fails at event ${v.badSigAt}.`}</div>`;
   const rows = [
     ['Transaction ID', v.found ? `<code>${esc(v.txId)}</code>` : yes(false, '', 'Not found'), ''],
     ['Chain integrity (hashes link)', yes(v.chainOk, `Valid · ${bundle.events.length} events`, `Broken at event ${v.brokenAt}`), ''],
-    ['Issuer signature', yes(v.sigOk, 'Valid (Ed25519)', `Invalid at event ${v.badSigAt}`) + `<br><span class="small mute">key ${esc(bundle.pub.slice(0, 16))}…</span>`, ''],
+    ['Issuer signature (against the key in this receipt)', yes(v.sigOk, 'Valid (Ed25519)', `Invalid at event ${v.badSigAt}`), ''],
+    ['Issuer key fingerprint', `<code>${esc(fingerprint(bundle.pub))}</code><br><span class="small mute">Should match the fingerprint on the shop's Administration page.</span>`, ''],
     ['Customer consent', v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded'), ''],
     ['Transaction timestamp', v.ts ? new Date(v.ts).toLocaleString() : '—', ''],
     ['Measurement source', v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—', ''],
