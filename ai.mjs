@@ -142,11 +142,52 @@ export async function callModel(body) {
   return r.json().catch(() => ({}));
 }
 
+// Each tool's arguments are checked before the tool runs. A call that fails the check gets an error back instead.
+const TX_STATUSES = ['Completed', 'Declined', 'Review', 'Awaiting decision', 'In progress', 'Recalculation required'];
+const DRS_STATUSES = ['awaiting_jeweller', 'awaiting_customer', 'escalated', 'resolved'];
+const ARG_RULES = {
+  list_transactions: { status: { enum: TX_STATUSES } },
+  get_transaction: { txId: { required: true, pattern: /^[0-9a-f-]{8,64}$/i } },
+  list_drs_cases: { status: { enum: DRS_STATUSES } },
+  get_stock_item: { huid: { required: true, pattern: /^[A-Z0-9]{6}$/i } },
+};
+export function validateToolArgs(name, args) {
+  const rules = ARG_RULES[name] || {};
+  for (const [key, rule] of Object.entries(rules)) {
+    const v = args?.[key];
+    if (v === undefined || v === null || v === '') {
+      if (rule.required) return { ok: false, error: `${key} is required` };
+      continue;
+    }
+    if (typeof v !== 'string') return { ok: false, error: `${key} must be text` };
+    if (rule.enum && !rule.enum.includes(v)) return { ok: false, error: `${key} must be one of: ${rule.enum.join(', ')}` };
+    if (rule.pattern && !rule.pattern.test(v)) return { ok: false, error: `${key} has an invalid format` };
+  }
+  return { ok: true };
+}
+
+// Figures in a sentence, with thousands separators removed.
+const figuresIn = (text) => [...String(text).matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ''))).filter((n) => Number.isFinite(n));
+// Every figure of 10 or more in the answer should appear in a tool result from the same question. Those that do not are
+// listed so the person reading can check them; the answer is still shown. Smaller numbers (counts, steps) are not checked.
+export function checkGrounding(answer, results) {
+  const known = new Set();
+  const walk = (v) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+    else if (typeof v === 'number') known.add(Math.round(v * 100) / 100);
+    else if (typeof v === 'string') figuresIn(v).forEach((n) => known.add(Math.round(n * 100) / 100));
+  };
+  results.forEach(walk);
+  const unmatched = [...new Set(figuresIn(answer).map((n) => Math.round(n * 100) / 100))].filter((n) => n >= 10 && !known.has(n));
+  return { status: unmatched.length ? 'check' : 'verified', unmatched: unmatched.map(String) };
+}
+
 // Runs the model in a loop: it may ask for a tool, gets the result back, and then answers.
 // runTool(name, args) returns a plain object; errors are given back to the model, not hidden.
 export async function answerWithTools(question, runTool) {
   const contents = [{ role: 'user', parts: [{ text: `TASK:AGENT. You answer questions about this shop's records using the tools only. Never invent figures: say when a tool did not return the answer. You cannot change any record. Keep answers short.\nQuestion: ${question}` }] }];
-  const calls = [];
+  const calls = [], results = [];
   for (let step = 0; step < 5; step++) {
     const j = await callModel({ contents, tools: AGENT_TOOLS, generationConfig: { temperature: 0 } });
     const parts = j?.candidates?.[0]?.content?.parts || [];
@@ -156,9 +197,11 @@ export async function answerWithTools(question, runTool) {
       const answer = parts.map((p) => p.text || '').join('').trim();
       if (!answer) throw new AiError('The assistant returned no answer.', 502);
       if (BANNED.test(answer)) throw new AiError('The answer used accusing words, so it was not shown.', 502);
-      return { answer: answer.slice(0, 2000), calls };
+      return { answer: answer.slice(0, 2000), calls, check: checkGrounding(answer, results) };
     }
-    const result = runTool(fc.name, fc.args || {});
+    const checked = validateToolArgs(fc.name, fc.args || {});
+    const result = checked.ok ? runTool(fc.name, fc.args || {}) : { error: checked.error };
+    results.push(result);
     calls.push({ name: fc.name, args: fc.args || {}, ok: !result.error });
     // Keep the model's turn exactly as sent, including any signature it attaches to the call.
     contents.push({ role: 'model', parts });

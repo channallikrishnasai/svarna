@@ -43,7 +43,7 @@ export async function viewOverview() {
       const r = await api('ai/ask', { body: { question: q } });
       const note = { off: 'AI is not set up on this counter. The owner can add the Gemini key in the settings file.', refused: `The answer was not shown. ${r.error || ''}` }[r.status];
       $('#askOut').innerHTML = r.answer
-        ? `<div class="explain"><p>${esc(r.answer)}</p><p class="small mute">Tools used: ${r.calls.length ? r.calls.map((c) => `${esc(c.name)}${c.ok ? '' : ' (refused)'}`).join(', ') : 'none'}</p></div>`
+        ? `<div class="explain"><p>${esc(r.answer)}</p>${r.check && r.check.status === 'check' ? `<p class="warn small">Check these figures: they were not found in the records the assistant read: ${esc(r.check.unmatched.join(', '))}.</p>` : ''}<p class="small mute">Tools used: ${r.calls.length ? r.calls.map((c) => `${esc(c.name)}${c.ok ? '' : ' (refused)'}`).join(', ') : 'none'}</p></div>`
         : `<p class="small mute">${esc(note || 'No answer.')}</p>`;
     } catch (e) { $('#askOut').innerHTML = `<p class="bad small">${esc(e.message)}</p>`; }
   };

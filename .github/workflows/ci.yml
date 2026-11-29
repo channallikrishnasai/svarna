@@ -28,3 +28,5 @@ jobs:
         run: npm run storage
       - name: Witness file (lists each exchange on the day, digest stable)
         run: npm run witness-check
+      - name: Agent checks (tool arguments and answer figures)
+        run: npm run agent-check
