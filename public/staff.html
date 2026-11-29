@@ -68,6 +68,16 @@
         <div>
           <label for="shGst">GST number (optional)</label><input id="shGst" maxlength="15" placeholder="15 characters">
           <label for="shNote">Receipt footer note (optional)</label><textarea id="shNote" rows="3" maxlength="200" placeholder="For example: Thank you for visiting."></textarea>
+          <h3>Logo</h3>
+          <p class="small mute">PNG or JPEG, 300 KB at most. Shown at the top of new receipts.</p>
+          <div class="logo-row">
+            <div class="logo-box" id="logoBox"><span class="small mute">No logo</span></div>
+            <div>
+              <label class="btn ghost" id="logoPick" style="margin:0">Choose logo<input id="shLogo" type="file" accept="image/png,image/jpeg" hidden></label>
+              <button class="ghost small-btn" id="logoRemove" hidden>Remove logo</button>
+              <div id="logoMsg" class="small" role="status"></div>
+            </div>
+          </div>
           <p><button id="shSave">Save shop profile</button></p>
           <div id="shMsg" class="small" role="status"></div>
         </div>

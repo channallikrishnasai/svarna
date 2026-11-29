@@ -84,10 +84,39 @@ async function loadShop() {
   for (const [id, k] of Object.entries(SHOP_FIELDS)) $('#' + id).value = j.profile[k] || '';
   for (const id of Object.keys(SHOP_FIELDS)) $('#' + id).disabled = !j.canEdit;
   $('#shSave').hidden = !j.canEdit;
+  $('#logoPick').hidden = !j.canEdit;
+  showLogo(j.profile.logoHash, j.canEdit);
   $('#shopNote').textContent = j.canEdit
     ? 'Shown on new exchanges and receipts. Receipts already issued keep the name they were written with.'
     : 'Only an owner can change the shop profile.';
 }
+function showLogo(hash, canEdit) {
+  $('#logoBox').innerHTML = hash ? `<img src="/api/shop/logo/${esc(hash)}" alt="Current shop logo">` : '<span class="small mute">No logo</span>';
+  $('#logoRemove').hidden = !hash || !canEdit;
+}
+$('#shLogo').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (f.size > 300_000) { $('#logoMsg').innerHTML = '<span class="bad">The logo is more than 300 KB. Choose a smaller file.</span>'; return; }
+  const image = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+  try {
+    const r = await fetch('/api/shop/logo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ image }) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    $('#logoMsg').innerHTML = '<span class="ok">Logo saved. New receipts will show it.</span>';
+    showLogo(j.logoHash, true);
+  } catch (err) { $('#logoMsg').innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
+};
+$('#logoRemove').onclick = async () => {
+  if (!confirm('Remove the logo from new receipts? Receipts already issued keep it.')) return;
+  try {
+    const r = await fetch('/api/shop/logo', { method: 'DELETE' });
+    if (!r.ok) throw new Error((await r.json()).error);
+    $('#logoMsg').innerHTML = '<span class="ok">Logo removed.</span>';
+    showLogo('', true);
+  } catch (err) { $('#logoMsg').innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
+};
+
 $('#shSave').onclick = async () => {
   const body = {};
   for (const [id, k] of Object.entries(SHOP_FIELDS)) body[k] = $('#' + id).value;
