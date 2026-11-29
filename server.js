@@ -24,7 +24,7 @@ function authUser(req) {
   return s.user;
 }
 const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html', '/access.html']);
-import { signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, canon, DEDUCTIONS } from './shared/core.js';
+import { DEDUCTION_RULES, signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, canon, DEDUCTIONS } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data'); // DATA_DIR lets tests run on a throwaway folder
@@ -689,7 +689,7 @@ async function api(req, res, url) {
     if (!text) return json(res, 404, { error: 'no such consent version' });
     return json(res, 200, { version: parts[2], text, hash: consentHashFor(parts[2]), current: parts[2] === CONSENT.version });
   }
-  if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, scaleReader: !!process.env.SCALE_READER_URL });
+  if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, deductionRules: DEDUCTION_RULES, scaleReader: !!process.env.SCALE_READER_URL });
   if (req.method === 'GET' && parts[1] === 'qr') {
     const d = url.searchParams.get('d') || ''; need(d.length < 600, 'too long');
     res.writeHead(200, { 'content-type': 'image/svg+xml' });

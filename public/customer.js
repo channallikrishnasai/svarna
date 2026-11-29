@@ -1,6 +1,6 @@
 import { mountScene } from '/scene.js';
 import { $, api, live, toast, renderLines, explain, flagText, speak, esc, loadFrames } from '/ui.js';
-import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS } from '/shared/core.js';
+import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS, DEDUCTION_RULES } from '/shared/core.js';
 
 const h = new URLSearchParams(location.hash.slice(1));
 // A new QR scanned into an open tab only changes the hash; start over on the new session.
@@ -116,6 +116,12 @@ function renderOffer() {
   if (state.stale) { el.innerHTML = '<p class="mute">The jeweller changed an input after presenting. Waiting for an updated offer.</p>'; return; }
   el.innerHTML = `<p style="font-size:1.8rem;margin:.2rem 0" class="l-val">${fmt(state.offer.offerPaise, 'paise')}</p>
     ${state.offer.openFlags ? `<p class="bad">${state.offer.openFlags} deduction(s) are above the posted charges.</p>` : '<p class="ok">All deductions are within posted charges.</p>'}
+    <details class="small"><summary>How each deduction works</summary>
+      <p><b>${esc(DEDUCTION_RULES.refining.label)}:</b> ${esc(DEDUCTION_RULES.refining.text)}</p>
+      <p><b>${esc(DEDUCTION_RULES.testing.label)}:</b> ${esc(DEDUCTION_RULES.testing.text)}</p>
+      <p>${esc(DEDUCTION_RULES.howValueIsCalculated)}</p>
+      <p class="mute">Rules ${esc(DEDUCTION_RULES.version)}</p>
+    </details>
     <p class="small mute">Check every line above before deciding. Declining keeps the evidence you've already seen.</p>
     <div class="row"><button id="acc">Accept offer</button><button class="ghost" id="dec">Decline</button></div>`;
   $('#acc').onclick = () => post('OfferAccepted', { valuationHash: state.offer.ev.hash });

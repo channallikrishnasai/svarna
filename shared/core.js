@@ -81,6 +81,19 @@ export const consentHashFor = (version) => (consentTextFor(version) ? sha(canon(
 export const consentHash = () => consentHashFor(CONSENT.version);
 
 export const DEDUCTIONS = { refining: 'Refining charge', testing: 'Testing charge' };
+// How each deduction works, in plain words. These describe what the system does with the amounts; the shop confirms the wording.
+export const DEDUCTION_RULES = {
+  version: 'deductions-v1',
+  refining: {
+    label: 'Refining charge',
+    text: 'A fixed rupee amount the shop posts before testing starts. It is shown to you with the time it was posted. It is taken off the gold value. If the shop enters a larger amount, the system marks it and you can ask for a review.',
+  },
+  testing: {
+    label: 'Testing charge',
+    text: 'A fixed rupee amount the shop posts before testing starts, for testing the gold. It is taken off the gold value in the same way. If the shop enters a larger amount, the system marks it and you can ask for a review.',
+  },
+  howValueIsCalculated: 'Gold value = net gold-bearing weight x purity x the 24K rate per gram. The offer is the gold value minus the deductions. Stones and non-gold parts are weighed separately and are not paid for.',
+};
 export const FIELDS = { gross: 'Gross weight', stones: 'Separately measured non-gold components', fineness: 'Recorded fineness' };
 
 export function sourceLabel(p) {
