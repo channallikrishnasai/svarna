@@ -148,10 +148,15 @@ function jewellerEvent(txId, type, p) {
         need(['hallmark', 'manual', 'meter', 'document'].includes(p.source), 'bad source');
         // A purity printed on a bill is recorded as a document reading, never as a hallmark observation.
         // A hallmark purity is only as good as the HUID it names: it must carry a 6-character HUID, stored upper-case.
-        if (p.source === 'hallmark') need(typeof p.huid === 'string' && /^[A-Z0-9]{6}$/.test(p.huid.trim().toUpperCase()), 'a hallmark purity needs its HUID (6 letters or digits)');
+        if (p.source === 'hallmark') {
+          need(typeof p.huid === 'string' && /^[A-Z0-9]{6}$/.test(p.huid.trim().toUpperCase()), 'a hallmark purity needs its HUID (6 letters or digits)');
+          // The HUID is typed, so the purity also needs a photo of the hallmark or certificate it came from.
+          need(p.frame, 'a hallmark purity needs a photo of its hallmark or certificate');
+        }
         const out = { field: 'fineness', value: p.value, source: p.source, huid: p.source === 'hallmark' ? p.huid.trim().toUpperCase() : typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined };
         // A karat meter reading must come with its photo; a touchstone is the operator's judgement and is labelled as such.
         if (p.source === 'meter') { out.frameHash = saveFrame(p.frame); out.meter = String(p.meter || 'karat meter').slice(0, 40); }
+        if (p.source === 'hallmark') out.frameHash = saveFrame(p.frame);
         return append(txId, type, 'jeweller', out);
       }
       need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); if (p.field === 'gross') need(p.valueMg >= 1, 'gross weight must be more than 0 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
@@ -189,6 +194,7 @@ function jewellerEvent(txId, type, p) {
       need(['hallmark', 'meter'].includes(s.m.fineness?.source), 'an offer needs a hallmark record or a karat meter reading for purity. Manual, bill and touchstone purity can be recorded but cannot price an offer.');
       // Evidence, not just a label: a hallmark purity prices an offer only with its HUID on record.
       need(s.m.fineness.source !== 'hallmark' || /^[A-Z0-9]{6}$/.test(s.m.fineness.huid || ''), 'the hallmark purity has no HUID on record. Record the purity again with its HUID.');
+      need(s.m.fineness.source !== 'hallmark' || !!s.m.fineness.frameHash, 'the hallmark purity has no photo on record. Record the purity again with its photo.');
       const evs = txs.get(txId) || [];
       return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
         lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });
