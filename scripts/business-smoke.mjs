@@ -18,6 +18,7 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const AI_PORT = 5000 + Math.floor(Math.random() * 90);
 const aiKeysSeen = [];
 let reconcileAnswer = null;
+let drsStub = 'good'; // 'digit' makes the stand-in write a figure of its own, to test the refusal
 const aiStub = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (d) => (raw += d));
@@ -37,6 +38,7 @@ const aiStub = http.createServer((req, res) => {
       if (raw.includes('BACKUP_TEST')) return reply([{ functionCall: { name: 'list_backups', args: {} } }]);
       return reply([{ functionCall: { name: 'get_dashboard_summary', args: {} } }]);
     }
+    if (raw.includes('TASK:DRS_DRAFT')) return reply([{ text: JSON.stringify({ explanation: drsStub === 'digit' ? 'The charge was 500 rupees more than posted.' : 'The {{item}} charge was {{entered}} against {{posted}} posted, {{excess}} more. {{reason}}' }) }]);
     const sent = raw.includes('TASK:DOCUMENT') ? 'doc' : raw.includes('TASK:RECONCILE') ? 'rec' : 'other';
     const answer = sent === 'doc'
       ? { grossGrams: 20.12, grossQuote: 'NET WT 20.120 g', fineness: 47, finenessQuote: '47', huid: 'ab12cd', huidQuote: 'HUID AB12CD', date: '2026-11-01', jeweller: 'Ravi Jewellers', item: 'Necklace', confidence: 0.82 }
@@ -88,6 +90,18 @@ try {
 
   // Lifecycle: explanation first; the customer then accepts or disputes; only a disputed case is closed by the jeweller.
   assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'explained' } })).s, 400);
+  // AI draft: every amount comes from the case, the reason is left as a gap, and the gap blocks saving.
+  const draft = await call('POST', `/api/drs/${txId}/draft`, { body: { name: 'refining' } });
+  assert.equal(draft.b.aiStatus, 'ok');
+  assert.ok(draft.b.draft.includes('₹1,500') && draft.b.draft.includes('₹1,000') && draft.b.draft.includes('₹500'), 'the draft carries the amounts from the case');
+  assert.equal(draft.b.needsReason, true);
+  assert.ok(draft.b.draft.includes('[state the reason]'));
+  assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: draft.b.draft } })).s, 400, 'a draft with the reason gap cannot be saved');
+  drsStub = 'digit';
+  const refused = await call('POST', `/api/drs/${txId}/draft`, { body: { name: 'refining' } });
+  assert.equal(refused.b.aiStatus, 'refused', 'a draft with a figure of its own is refused');
+  drsStub = 'good';
+  step('AI draft: amounts come from the case, the reason gap blocks saving, a draft with its own figure is refused');
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'x' } })).s, 400);
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'Refining rate per the bill, customer agreed.' } })).s, 200);
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'Again' } })).s, 400);

@@ -209,3 +209,26 @@ export async function answerWithTools(question, runTool) {
   }
   throw new AiError('The assistant needed too many steps. Ask a narrower question.', 502);
 }
+
+// ---- Gold DRS explanation draft: the assistant drafts the jeweller's explanation; the person edits it and records it. ----
+// Every amount comes from the case record as a placeholder, so the draft cannot carry a figure of its own.
+// The reason is never written by the model: {{reason}} becomes a visible gap the person must fill in.
+const DRS_DRAFT_SCHEMA = { type: 'OBJECT', properties: { explanation: { type: 'STRING' } }, required: ['explanation'] };
+const DRS_SLOTS = new Set(['item', 'posted', 'entered', 'excess', 'reason']);
+export const REASON_GAP = '[state the reason]';
+const rupeesText = (paise) => (typeof paise === 'number' ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'not recorded');
+export async function draftDrsExplanation(c) {
+  const slots = { item: c.name, posted: rupeesText(c.posted), entered: rupeesText(c.entered), excess: rupeesText(c.differencePaise) };
+  const prompt = `TASK:DRS_DRAFT. Draft a plain explanation, at most three sentences, that a gold shop sends a customer about a deduction that was above the posted charge.
+Write every name and amount ONLY as one of these placeholders: {{item}} (the deduction), {{posted}} (the posted charge), {{entered}} (the charge applied), {{excess}} (the difference).
+Write {{reason}} exactly where the shop must state the real reason. Never invent a reason. Do not write any digit yourself.
+Do not say or imply fraud, theft or cheating.`;
+  const raw = await generate([{ text: prompt }], DRS_DRAFT_SCHEMA);
+  const t = String(raw.explanation || '').slice(0, 800);
+  const names = [...t.matchAll(/\{\{([a-z0-9_]+)\}\}/g)].map((m) => m[1]);
+  if (names.some((n) => !DRS_SLOTS.has(n))) throw new AiError('The draft used a value that is not in the record, so it was not shown.', 502);
+  if (/\d/.test(t.replace(/\{\{[a-z0-9_]+\}\}/g, ''))) throw new AiError('The draft wrote a number itself, so it was not shown.', 502);
+  if (BANNED.test(t)) throw new AiError('The draft used accusing words, so it was not shown.', 502);
+  const text = t.replace(/\{\{([a-z0-9_]+)\}\}/g, (_, n) => (n === 'reason' ? REASON_GAP : slots[n]));
+  return { draft: text.trim(), needsReason: text.includes(REASON_GAP), model: aiModel() };
+}

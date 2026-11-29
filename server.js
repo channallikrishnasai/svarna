@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
-import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, AiError } from './ai.mjs';
+import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, REASON_GAP, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
 import { openStore, acquireLock } from './storage.mjs';
 import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
@@ -404,6 +404,17 @@ async function bizRoute(req, res, url, parts, who) {
     const f = url.searchParams.get('status');
     return json(res, 200, { cases: f ? cases.filter((c) => c.status === f) : cases });
   }
+  if (m === 'POST' && sub === 'drs' && parts.length === 4 && parts[3] === 'draft') {
+    if (!takeToken(who, 'ai')) return json(res, 429, { error: 'Too many AI requests. Wait a few minutes.' });
+    const t = shopTx(parts[2]); need(t, 'not found');
+    const p = await body(req);
+    const c = [...drsCases(t.evs, t.s)].reverse().find((x) => x.name === String(p.name || ''));
+    need(c, 'no Gold DRS request for this deduction');
+    need(c.status === 'awaiting_jeweller', 'an explanation is already recorded for this case');
+    if (!aiEnabled()) return json(res, 200, { draft: null, aiStatus: 'off' });
+    try { return json(res, 200, { ...(await draftDrsExplanation(c)), aiStatus: 'ok' }); }
+    catch (e) { if (e instanceof AiError) return json(res, 200, { draft: null, aiStatus: 'refused', error: e.message }); throw e; }
+  }
   if (m === 'POST' && sub === 'drs' && parts.length === 4) {
     const t = shopTx(parts[2]); need(t, 'not found');
     const p = await body(req);
@@ -412,7 +423,7 @@ async function bizRoute(req, res, url, parts, who) {
     need(c.status !== 'resolved', 'this case is already closed'); // escalated cases stay open until the jeweller closes them
     if (parts[3] === 'respond') {
       need(c.status === 'awaiting_jeweller', 'explanation already recorded');
-      const text = String(p.text || '').trim(); need(text.length >= 3 && text.length <= 500, 'explanation: 3–500 characters');
+      const text = String(p.text || '').trim(); need(text.length >= 3 && text.length <= 500, 'explanation: 3–500 characters'); need(!text.includes(REASON_GAP), 'replace the reason placeholder with the real reason before saving');
       return json(res, 200, { ok: true, seq: append(t.txId, 'DRSResponded', 'jeweller', { name: c.name, text, by: who }).seq });
     }
     if (parts[3] === 'resolve') {

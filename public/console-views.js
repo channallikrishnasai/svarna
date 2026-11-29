@@ -217,7 +217,8 @@ function renderCase(c) {
     ${c.explanation ? `<p class="explain">${esc(c.explanation)}</p><p class="mute small">Recorded ${esc(when(c.respondedAt))}</p>` : ''}
     ${c.status === 'awaiting_jeweller' ? `<label for="explain">Explain this deduction (the customer will see it in the review)</label>
       <textarea id="explain" rows="3" maxlength="500" placeholder="For example: the posted refining charge was applied to the gross weight as agreed."></textarea>
-      <p><button id="saveExplain">Save explanation</button></p>` : ''}
+      <p><button id="saveExplain">Save explanation</button> <button class="ghost" id="draftExplain">Draft with AI</button></p>
+      <p id="draftNote" class="small mute">The AI draft uses only the amounts on this case. It cannot give the reason: you must write it, then save.</p>` : ''}
     <h3>Final resolution</h3>
     ${done ? `<p><b>${esc(outcomeText(c.outcome))}</b>${c.note ? ` — ${esc(c.note)}` : ''}</p><p class="mute small">Recorded ${esc(when(c.resolvedAt))}</p>` : ''}
     ${c.status === 'awaiting_customer' ? '<p class="small mute">Waiting for the customer to accept or dispute this explanation on her phone. Nothing else is needed from you yet.</p>' : ''}
@@ -234,6 +235,16 @@ function renderCase(c) {
     catch (e) { toast(e.message, 'err'); }
   };
   const ex = $('#saveExplain'); if (ex) ex.onclick = () => post('respond', { text: $('#explain').value });
+  const dr = $('#draftExplain');
+  if (dr) dr.onclick = async () => {
+    dr.disabled = true;
+    try {
+      const r = await api(`drs/${c.txId}/draft`, { body: { name: c.name } });
+      if (r.aiStatus === 'ok') { $('#explain').value = r.draft; $('#draftNote').textContent = 'AI draft: every amount comes from this case. Replace the bracketed reason with the real reason, check the wording, then save.'; }
+      else $('#draftNote').textContent = r.error || 'The AI draft is not available on this counter. Write the explanation by hand.';
+    } catch (e) { toast(e.message, 'err'); }
+    finally { dr.disabled = false; }
+  };
   const rv = $('#saveResolve'); if (rv) rv.onclick = () => post('resolve', { outcome: $('#outcome').value, note: $('#note').value });
 }
 const outcomeText = (o) => ({ corrected: 'Corrected', explained: 'Explained, no change', accepted: 'Accepted by the customer' }[o] || o);
