@@ -390,7 +390,7 @@ export function valuationHTML() {
       ${row('Net weight', v('net', (l) => g(l.value)))}
       ${row('Fineness', v('fineness', (l) => l.value + '/1000'))}
       ${row('Fine gold', v('fine', (l) => fmt(l.value, 'ug')))}
-      ${row('Reference rate', v('rate', (l) => rs(l.value) + ' per g (24K)'))}
+      ${row('Reference rate', v('rate', (l) => rs(l.value) + ' per g' + (/IBJA/.test(l.source || '') ? ', IBJA fine gold 999' : ', shop rate')))}
       ${row('Gold value', v('value', (l) => rs(l.value)))}
       ${dedRows}
     </table>

@@ -92,7 +92,7 @@ export const DEDUCTION_RULES = {
     label: 'Testing charge',
     text: 'A fixed rupee amount the shop posts before testing starts, for testing the gold. It is taken off the gold value in the same way. If the shop enters a larger amount, the system marks it and you can ask for a review.',
   },
-  howValueIsCalculated: 'Gold value = net gold-bearing weight x purity x the 24K rate per gram. The offer is the gold value minus the deductions. Stones and non-gold parts are weighed separately and are not paid for.',
+  howValueIsCalculated: 'Gold value = net gold-bearing weight x purity x the reference rate per gram (the IBJA fine gold 999 rate when recorded from IBJA, otherwise the rate the shop recorded). The offer is the gold value minus the deductions. Stones and non-gold parts are weighed separately and are not paid for.',
 };
 export const FIELDS = { gross: 'Gross weight', stones: 'Separately measured non-gold components', fineness: 'Recorded fineness' };
 
@@ -153,7 +153,7 @@ export function valuate(events) {
       const fineUg = BigInt(netMg) * BigInt(f.value); // mg × parts-per-thousand = micrograms
       L('fine', 'Fine gold equivalent', Number(fineUg), 'ug', 'calculated: net × fineness ÷ 1000');
       if (s.rate) {
-        L('rate', 'Reference rate (24K, per gram)', s.rate.ratePaise, 'paise', sourceLabel(s.rate), s.rate.ev);
+        L('rate', 'Reference rate (per gram)', s.rate.ratePaise, 'paise', sourceLabel(s.rate), s.rate.ev);
         s.goldPaise = Number(roundDiv(fineUg * BigInt(s.rate.ratePaise), 1000000n));
         L('value', 'Gold value', s.goldPaise, 'paise', 'calculated: fine gold × rate');
         let total = 0;
