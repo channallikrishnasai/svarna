@@ -91,7 +91,7 @@ export function sourceLabel(p) {
     case 'meter': return 'read from karat meter, photo stored (not independently tested)';
     case 'touchstone': return 'touchstone judgement by the operator (not an instrument reading)';
     case 'posted': return 'posted shop charge';
-    case 'reference': return 'reference rate (DEMO)';
+    case 'reference': return 'rate entered by the shop. Not from a published or bullion source; check it against one before relying on it';
     default: return 'entered by hand';
   }
 }

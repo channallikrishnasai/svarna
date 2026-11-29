@@ -325,7 +325,7 @@ function stepAnalysis(b) {
 // Step 05: reference rate and deductions. The valuation panel recalculates as each one is recorded.
 function stepValuation(b) {
   b.innerHTML = `<h2>05 · Valuation</h2>
-    <div class="row"><div><label for="rate">Reference rate, 24K ₹/g (DEMO)</label><input id="rate" type="number" min="1" value="13000"></div><div><button id="recRate">Record rate</button></div></div>
+    <div class="row"><div><label for="rate">Rate you enter, 24K ₹/g (not from a published source)</label><input id="rate" type="number" min="1" value="13000"></div><div><button id="recRate">Record rate</button></div></div>
     <h3>Deductions</h3>
     <div class="row"><div><label for="dRef">Refining (₹)</label><input id="dRef" type="number" min="0"></div><div><button id="recRef">Enter</button></div></div>
     <div class="row"><div><label for="dTest">Testing (₹)</label><input id="dTest" type="number" min="0"></div><div><button id="recTest">Enter</button></div></div>

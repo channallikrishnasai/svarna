@@ -1,0 +1,28 @@
+# SWARNA: questions to expect
+
+**1. Who checks that the shop's numbers are right?**
+Nobody outside the counter, yet. The signed record proves that nothing changed after issue, and which key signed it. It does not prove that the weight or purity was right. Every input says where it came from: scale photo, old bill (read and confirmed by the operator), hand entry, karat meter photo, touchstone judgement, or hallmark. Hallmark and meter values are recorded as read; SWARNA has not tested them independently.
+
+**2. Where does the gold rate come from?**
+The shop enters it by hand, and the record labels it that way. There is no bullion feed yet. A customer can check the rate against a published source, and the receipt shows the rate the shop entered. An independent rate source is the next thing to build.
+
+**3. How does the shop check HUIDs without a hallmarking service?**
+The shop checks the hallmarking portal by hand and records the result in the Gold Register, with the time and the signed-in person who recorded it. Until a result is recorded, the item shows "Not checked. Recorded as entered." If `HUID_VERIFY_URL` is set, the console can ask a connected service, but the result is still recorded by hand.
+
+**4. How accurate are the readers?**
+Not yet measured on real photos. The synthetic evaluation runs with `npm run eval:ocr -- --synthetic`. The real measurement is: [to fill: number of photos, date, per-field accuracy].
+
+**5. Why would a chain customer choose SWARNA?**
+[to fill: one sentence from the team]. SWARNA lets an honest independent shop show its numbers and lets the customer check them. It does not make a chain's numbers more accurate.
+
+**6. What field evidence do you have?**
+[to fill: number of jewellers and customers interviewed, dates, and the answers to the six questions in the problem statement]. None of this is recorded in the repository yet.
+
+**7. Does AI set purity or value?**
+No. When AI is on, Gemini reads a bill and proposes values that the operator checks. It answers staff questions with read-only tools. SWARNA calculates weight, purity and value. A touchstone judgement cannot set the offer alone.
+
+**8. What leaves the counter?**
+Bill photos go to Google when AI reading is on. The assistant receives shop records (weights, values, case status), never customer names or contact details. The consent text the customer signs says this (consent-v3).
+
+**9. What happens after a crash mid-write?**
+The server starts and skips the torn line with a warning. That event is lost and the chain for that exchange fails verification from that point. The fix is a restore from backup. See the README's known gaps.
