@@ -627,6 +627,14 @@ async function api(req, res, url) {
     accessLog({ route: 'backup', by: who, action: 'backup taken', file: name });
     return json(res, 200, { ok: true, file: name, events: store.count() });
   }
+  if (req.method === 'GET' && parts[1] === 'admin' && parts[2] === 'backups') {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    if (roleOf(loadUsers(USERS_FILE), who) !== 'owner') return json(res, 403, { error: 'Only an owner can see the backups.' });
+    const dir = path.join(DATA, 'backups');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^swarna-.*\.db$/.test(f)).sort().reverse() : [];
+    return json(res, 200, { backups: files.map((f) => ({ name: f, bytes: fs.statSync(path.join(dir, f)).size, takenAt: fs.statSync(path.join(dir, f)).mtime.toISOString() })) });
+  }
   // AI: off unless GEMINI_API_KEY is set on the server. Only signed-in shop users can ask, and each answer is checked.
   // HUID check service: optional. Without HUID_VERIFY_URL nothing is claimed as verified. The reply is a suggestion for the operator to record.
   if (parts[1] === 'huid' && req.method === 'POST' && parts[2] === 'check') {

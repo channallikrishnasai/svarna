@@ -45,13 +45,15 @@ async function loadActivity() {
   } catch (e) { $('#actBox').innerHTML = `<p class="mute">${esc(e.message)}</p>`; }
 }
 
-$('#save').onclick = async () => {
+// The add-login fields sit in a form, so Enter and password managers work; the form never reloads the page.
+$('#addForm').onsubmit = (ev) => { ev.preventDefault(); addLogin(); };
+async function addLogin() {
   try {
     const r = await call('POST', '', { username: $('#sn').value, password: $('#sp').value, role: $('#sr').value });
     say(r.reset ? `Password reset for ${esc(r.username)}. They are signed out everywhere.` : `Added ${esc(r.username)} as ${esc($('#sr').value)}.`, true);
     $('#sn').value = ''; $('#sp').value = ''; await load();
   } catch (e) { say(esc(e.message), false); }
-};
+}
 
 $('#list').onclick = async (e) => {
   const roleBtn = e.target.closest('button[data-role]'), delBtn = e.target.closest('button[data-del]');
@@ -74,6 +76,28 @@ document.querySelectorAll('.side a[data-sec]').forEach((a) => a.onclick = (ev) =
   const target = document.getElementById(a.dataset.sec);
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
+
+// Backups: owners see the list and can take one now. The server keeps the newest copies.
+async function loadBackups() {
+  const r = await fetch('/api/admin/backups');
+  if (!r.ok) return;
+  const { backups } = await r.json();
+  $('#backups').hidden = false;
+  $('#bkList').innerHTML = backups.length
+    ? `<table class="kv">${backups.map((b) => `<tr><td>${esc(b.name)}</td><td>${(b.bytes / 1024).toFixed(0)} KB · ${esc(new Date(b.takenAt).toLocaleString('en-IN'))}</td></tr>`).join('')}</table>`
+    : '<p class="mute">No backups yet.</p>';
+}
+$('#bkNow').onclick = async () => {
+  $('#bkMsg').textContent = 'Taking a backup…';
+  try {
+    const r = await fetch('/api/admin/backup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    $('#bkMsg').innerHTML = `<span class="ok">Saved ${esc(j.file)} (${j.events} events).</span>`;
+    await loadBackups();
+  } catch (e) { $('#bkMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+};
+loadBackups().catch(() => {});
 
 // Shop profile: every signed-in user reads it; only owners get the fields enabled.
 const SHOP_FIELDS = { shName: 'name', shAddr: 'address', shCity: 'city', shPhone: 'phone', shGst: 'gstin', shNote: 'receiptNote' };

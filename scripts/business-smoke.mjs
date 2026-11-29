@@ -427,6 +427,8 @@ try {
   const bk = await call('POST', '/api/admin/backup', {});
   assert.equal(bk.s, 200); assert.ok(bk.b.events >= 1);
   assert.ok(fs.existsSync(path.join(DATA_DIR, 'backups', bk.b.file)));
+  const bl = await call('GET', '/api/admin/backups');
+  assert.equal(bl.s, 200); assert.ok(bl.b.backups.some((b) => b.name === bk.b.file));
   { const saved = cookie; cookie = ''; assert.equal((await call('POST', '/api/admin/backup', {})).s, 401); cookie = saved; }
   step('backup: owner takes a consistent copy while running; signed-out requests are refused');
 

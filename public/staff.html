@@ -43,12 +43,12 @@
     <section class="panel" id="add" hidden>
       <h2>Add or reset a login</h2>
       <p class="small mute">Use a name that is already listed to reset its password; that signs the person out everywhere. Share the password in person, not in a message.</p>
-      <div class="row">
+      <form id="addForm" class="row" autocomplete="off">
         <div><label for="sn">Username</label><input id="sn" maxlength="30" autocomplete="off" placeholder="ravi_mysuru"></div>
         <div><label for="sp">Password (8+ characters)</label><input id="sp" type="password" minlength="8" autocomplete="new-password"></div>
         <div><label for="sr">Role</label><select id="sr"><option value="staff">Staff</option><option value="owner">Owner</option></select></div>
-        <div><button id="save">Save login</button></div>
-      </div>
+        <div><button id="save" type="submit">Save login</button></div>
+      </form>
     </section>
     <section class="panel" id="activity" hidden>
       <h2>Staff activity</h2>
@@ -82,6 +82,12 @@
           <div id="shMsg" class="small" role="status"></div>
         </div>
       </div>
+    </section>
+    <section class="panel" id="backups" hidden>
+      <h2>Backups</h2>
+      <p class="small mute">A consistent copy of every exchange, taken while the shop keeps working. Keep copies somewhere other than this computer.</p>
+      <p><button id="bkNow">Take a backup now</button> <span id="bkMsg" class="small" role="status"></span></p>
+      <div id="bkList" class="small"></div>
     </section>
     <section class="panel" id="issuer">
       <h2>Issuer key</h2>

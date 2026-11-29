@@ -71,7 +71,8 @@ async function freezeCharges() {
   try {
     const r = await api('tx', { body: { shop: $('#shop').value, refiningPaise: rupees('#pRef'), testingPaise: rupees('#pTest') } });
     sess = r; localStorage.setItem(KEY, JSON.stringify(r));
-    stepIdx = 1; st = null; events = [];
+    // Stay on step 01: that is where the customer's QR code is, and the customer needs it now.
+    stepIdx = 0; st = null; events = [];
     startLive();
     viewWorkspace();
   } catch (e) { toast(e.message, 'err'); }
