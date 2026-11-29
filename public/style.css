@@ -103,8 +103,9 @@ video, .preview { width: 100%; border-radius: 12px; border: 1px solid var(--line
 .features .num { font-family: var(--serif); color: var(--gold); font-size: 2rem; }
 .boundaries { padding: 0 clamp(1rem, 6vw, 6rem) 4rem; max-width: 900px; }
 .boundaries li { margin: 0.3rem 0; color: var(--mute); }
-.reveal { opacity: 0; transform: translateY(30px) rotateX(-12deg); transition: opacity 0.8s, transform 0.8s cubic-bezier(0.2, 0.9, 0.25, 1); }
-.reveal.in { opacity: 1; transform: none; }
+/* Hidden only when the script is running (html.js), so a blocked or failed script leaves the panels visible. */
+.js .reveal { opacity: 0; transform: translateY(30px) rotateX(-12deg); transition: opacity 0.8s, transform 0.8s cubic-bezier(0.2, 0.9, 0.25, 1); }
+.js .reveal.in { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
 

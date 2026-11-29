@@ -572,9 +572,10 @@ async function api(req, res, url) {
       if (id === 'register' || !evs.some((e) => e.type === 'TransactionCreated')) continue;
       exchanges++;
       if (evs.some((e) => e.type === 'ReceiptIssued')) receipts++;
-      for (const e of evs) if (e.type === 'RateRecorded' && (!rate || e.ts > rate.asOf)) rate = { ratePaise: e.payload.ratePaise, asOf: e.ts };
+      for (const e of evs) if (e.type === 'RateRecorded' && (!rate || e.ts > rate.asOf)) rate = { ratePaise: e.payload.ratePaise, asOf: e.ts, source: e.payload.source, publishedDate: e.payload.publishedDate || null };
     }
-    return json(res, 200, { exchanges, receipts, rate24kPerGramPaise: rate?.ratePaise ?? null, rateAsOf: rate?.asOf ?? null });
+    // The rate says where it came from, so the homepage can name it correctly (IBJA publication date, or the shop's own).
+    return json(res, 200, { exchanges, receipts, rate24kPerGramPaise: rate?.ratePaise ?? null, rateAsOf: rate?.asOf ?? null, rateSource: rate?.source ?? null, rateDate: rate?.publishedDate ?? null });
   }
   // Shop profile: anyone signed in can read it; only an owner can change it. Kept apart from the signed ledger,
   // so receipts already issued keep the shop name they were written with.

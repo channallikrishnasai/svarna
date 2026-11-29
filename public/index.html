@@ -32,14 +32,14 @@
   </section>
 
   <section class="counter reveal" aria-label="Demo counter figures">
-    <div class="stat"><span class="stat-k">Latest 24K reference rate</span><span class="stat-v" id="st-rate">Loading…</span><span class="stat-k" id="st-rate-at"></span></div>
+    <div class="stat"><span class="stat-k" id="st-rate-k">Latest shop rate</span><span class="stat-v" id="st-rate">Loading…</span><span class="stat-k" id="st-rate-at"></span></div>
     <div class="stat"><span class="stat-k">Exchanges worked out</span><span class="stat-v" id="st-ex">—</span></div>
     <div class="stat"><span class="stat-k">Receipts signed</span><span class="stat-v" id="st-rc">—</span></div>
   </section>
   <p class="note reveal">Live from this server. Figures show what has been recorded so far.</p>
 
   <section class="features">
-    <a class="panel reveal link" href="/c.html"><div class="num">1</div><h2>Live Mirror</h2><p class="mute">She scans the counter QR. Every value the jeweller enters lands on her phone with its source tag. Tap <b>Why?</b> to hear it in Kannada.</p><span class="go">Open Live Mirror →</span></a>
+    <a class="panel reveal link" href="/c.html"><div class="num">1</div><h2>Live Mirror</h2><p class="mute">She scans the counter QR. Every value the jeweller enters lands on her phone with its source tag. Tap <b>Why?</b> to hear it in Kannada (wording under review).</p><span class="go">Open Live Mirror →</span></a>
     <a class="panel reveal link" href="/console.html"><div class="num">2</div><h2>Scale Witness</h2><p class="mute">The scale reading is stored with a camera frame, its hash and a timestamp. Low confidence goes to the operator and is marked as confirmed by hand.</p><span class="go">Open Partner Console →</span></a>
     <a class="panel reveal link" href="/console.html"><div class="num">3</div><h2>Gold DRS</h2><p class="mute">Shop charges are frozen before testing starts. A deduction above the posted charge buzzes her phone and opens an evidence replay. A person decides.</p><span class="go">Open Partner Console →</span></a>
     <a class="panel reveal link" href="/passport.html"><div class="num">4</div><h2>Swarna Passport</h2><p class="mute">With her consent, a signed receipt joins her Passport. It checks its own signature offline. Share links expire.</p><span class="go">Open Passport →</span></a>
@@ -56,6 +56,7 @@
       <li>AI reads the evidence. Deterministic code calculates the value. People decide anything uncertain.</li>
       <li>We can't make a false reading impossible. We make it traceable.</li>
       <li>A signature proves who recorded something, not that the measurement was right.</li>
+      <li>Purity prices an offer only from a recorded hallmark or meter reading.</li>
       <li>HUID is "recorded as entered" until an authorised verification integration exists.</li>
       <li>A receipt doesn't prove ownership, identity after melting, or loan eligibility.</li>
     </ul>
@@ -67,12 +68,19 @@
     document.getElementById('st-ex').textContent = s.exchanges.toLocaleString('en-IN');
     document.getElementById('st-rc').textContent = s.receipts.toLocaleString('en-IN');
     if (s.rate24kPerGramPaise) {
+      const ibja = s.rateSource === 'ibja';
+      document.getElementById('st-rate-k').textContent = ibja ? 'IBJA fine gold rate, copied by the shop' : 'Shop rate, not from a published source';
       document.getElementById('st-rate').textContent = '₹ ' + (s.rate24kPerGramPaise / 100).toLocaleString('en-IN') + ' / g';
-      document.getElementById('st-rate-at').textContent = 'Recorded ' + new Date(s.rateAsOf).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+      const recorded = 'Recorded ' + new Date(s.rateAsOf).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+      // The publication date is a calendar date (YYYY-MM-DD), so it is shown as written, with no time-zone shift.
+      const [y, m, d] = (s.rateDate || '').split('-');
+      document.getElementById('st-rate-at').textContent = ibja && s.rateDate ? `IBJA published ${d}/${m}/${y} · ${recorded}` : recorded;
     } else document.getElementById('st-rate').textContent = 'Not recorded yet';
   }).catch(() => { document.getElementById('st-rate').textContent = 'Unavailable'; });
   const io = new IntersectionObserver((es) => es.forEach((e) => e.isIntersecting && e.target.classList.add('in')), { threshold: 0.15 });
   document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  // Hide the panels only now that the observer is running, so a script that fails to load leaves them visible.
+  document.documentElement.classList.add('js');
 </script>
 </body>
 </html>

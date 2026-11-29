@@ -10,14 +10,19 @@
   const frames = [];
   let shown = -1, loaded = 0;
 
-  // Load frames in order so the first ones appear quickly.
-  for (let i = 0; i < N; i++) {
+  // The first frame loads at once; the rest load after the page has painted, so a slow connection shows the copy first.
+  const load = (i) => {
     const im = new Image();
     im.decoding = 'async';
     im.onload = () => { loaded++; if (i === 0 || shown < 0) draw(0); };
-    im.src = `/film/f${String(i).padStart(3, '0')}.jpg`;
-    frames.push(im);
-  }
+    im.src = `/film/f${String(i).padStart(3, '0')}.webp`;
+    frames[i] = im;
+  };
+  frames.length = N;
+  load(0);
+  const rest = () => { for (let i = 1; i < N; i++) load(i); };
+  if (document.readyState === 'complete') setTimeout(rest, 0);
+  else addEventListener('load', () => setTimeout(rest, 0));
 
   function size() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -26,9 +31,15 @@
     shown = -1;
   }
 
+  const ready = (i) => { const im = frames[i]; return !!im && im.complete && im.naturalWidth > 0; };
   function draw(f) {
+    if (!ready(f)) { // not loaded yet: show the nearest frame that is
+      let near = -1;
+      for (let d = 1; d < N && near < 0; d++) { if (ready(f - d)) near = f - d; else if (ready(f + d)) near = f + d; }
+      if (near < 0) return;
+      f = near;
+    }
     const im = frames[f];
-    if (!im || !im.complete || !im.naturalWidth) return;
     if (f === shown) return;
     shown = f;
     const cw = canvas.width, ch = canvas.height;
