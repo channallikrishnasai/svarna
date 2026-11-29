@@ -56,10 +56,12 @@ const ACCESS = path.join(DATA, 'access.jsonl');
 const SHOP_FILE = path.join(DATA, 'shop.json');
 const loadShop = () => (fs.existsSync(SHOP_FILE) ? JSON.parse(fs.readFileSync(SHOP_FILE, 'utf8')) : { name: '', address: '', city: '', phone: '', gstin: '', receiptNote: '' });
 const saveShop = (p) => fs.writeFileSync(SHOP_FILE, JSON.stringify(p, null, 2));
+const LOGO_DIR = path.join(DATA, 'logos'), LOGO_MAX = 300_000;
+const LOGO_TYPE = { '.png': 'image/png', '.jpg': 'image/jpeg' };
 // Shop details written into the signed receipt at issue time; changing the profile later never alters it.
 function shopDetailsForReceipt() {
   const sp = loadShop();
-  return { shopAddress: [sp.address, sp.city].filter(Boolean).join(', '), shopPhone: sp.phone || '', shopGstin: sp.gstin || '', receiptNote: sp.receiptNote || '' };
+  return { shopAddress: [sp.address, sp.city].filter(Boolean).join(', '), shopPhone: sp.phone || '', shopGstin: sp.gstin || '', receiptNote: sp.receiptNote || '', shopLogoHash: sp.logoHash || '' };
 }
 function cleanShop(p) {
   const text = (k, max) => { const v = String(p[k] ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim(); need(v.length <= max, `${k}: ${max} characters at most`); return v; };
@@ -436,14 +438,45 @@ async function api(req, res, url) {
   }
   // Shop profile: anyone signed in can read it; only an owner can change it. Kept apart from the signed ledger,
   // so receipts already issued keep the shop name they were written with.
+  // Logo files are kept by their hash, so an issued receipt keeps the logo it was signed with. Served without sign-in,
+  // because receipts are read on customers' phones from a shared link.
+  if (parts[1] === 'shop' && parts[2] === 'logo' && req.method === 'GET') {
+    need(/^[0-9a-f]{64}$/.test(parts[3] || ''), 'bad logo id');
+    const file = fs.existsSync(LOGO_DIR) ? fs.readdirSync(LOGO_DIR).find((f) => f.startsWith(parts[3] + '.')) : null;
+    if (!file) return json(res, 404, { error: 'no logo' });
+    res.writeHead(200, { 'content-type': LOGO_TYPE[path.extname(file)], 'cache-control': 'public, max-age=31536000, immutable' });
+    return res.end(fs.readFileSync(path.join(LOGO_DIR, file)));
+  }
   if (parts[1] === 'shop') {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });
-    if (req.method === 'GET') return json(res, 200, { profile: loadShop(), canEdit: roleOf(loadUsers(USERS_FILE), who) === 'owner' });
+    const owner = roleOf(loadUsers(USERS_FILE), who) === 'owner';
+    if (req.method === 'GET') return json(res, 200, { profile: loadShop(), canEdit: owner });
+    if (!owner) return json(res, 403, { error: 'Only an owner can change the shop profile.' });
+    if (req.method === 'POST' && parts[2] === 'logo') {
+      const { image } = await body(req);
+      const m = /^data:(image\/png|image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(image || '');
+      need(m, 'logo must be a PNG or JPEG image');
+      const buf = Buffer.from(m[2], 'base64');
+      need(buf.length > 0 && buf.length <= LOGO_MAX, 'logo: 300 KB at most');
+      const isPng = buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+      const isJpg = buf.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+      need((m[1] === 'image/png' && isPng) || (m[1] === 'image/jpeg' && isJpg), 'the file is not a valid PNG or JPEG');
+      const hash = sha(new Uint8Array(buf)), ext = isPng ? '.png' : '.jpg';
+      fs.mkdirSync(LOGO_DIR, { recursive: true });
+      fs.writeFileSync(path.join(LOGO_DIR, hash + ext), buf);
+      saveShop({ ...loadShop(), logoHash: hash });
+      accessLog({ route: 'shop', by: who, action: 'logo uploaded' });
+      return json(res, 200, { ok: true, logoHash: hash });
+    }
+    if (req.method === 'DELETE' && parts[2] === 'logo') {
+      saveShop({ ...loadShop(), logoHash: '' }); // the file stays: issued receipts still show it
+      accessLog({ route: 'shop', by: who, action: 'logo removed' });
+      return json(res, 200, { ok: true });
+    }
     if (req.method === 'POST') {
-      if (roleOf(loadUsers(USERS_FILE), who) !== 'owner') return json(res, 403, { error: 'Only an owner can change the shop profile.' });
       const p = await body(req);
-      const clean = cleanShop(p);
+      const clean = { ...cleanShop(p), logoHash: loadShop().logoHash || '' };
       saveShop(clean);
       accessLog({ route: 'shop', by: who, action: 'shop profile updated' });
       return json(res, 200, { ok: true, profile: clean });

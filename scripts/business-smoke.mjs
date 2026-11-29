@@ -123,6 +123,20 @@ try {
   assert.equal(receipt.receiptNote, 'Thank you');
   step('receipt carries the profile name and details, not the typed name');
 
+  // Logo: a real PNG is stored by hash and served without sign-in; a file with the wrong bytes is refused.
+  const PNG1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+  const up = await call('POST', '/api/shop/logo', { body: { image: PNG1 } });
+  assert.equal(up.s, 200); const logoHash = up.b.logoHash;
+  assert.equal((await call('POST', '/api/shop/logo', { body: { image: 'data:image/png;base64,AAAA' } })).s, 400);
+  assert.equal((await call('POST', '/api/shop/logo', { body: { image: 'data:image/jpeg;base64,iVBORw0KGgo=' } })).s, 400);
+  assert.equal((await call('GET', '/api/shop')).b.profile.logoHash, logoHash);
+  cookie = '';
+  const served = await fetch(BASE + `/api/shop/logo/${logoHash}`);
+  assert.equal(served.status, 200); assert.equal(served.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(BASE + '/api/shop/logo/' + '0'.repeat(64))).status, 404);
+  assert.equal((await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } })).s, 200);
+  step('logo: stored by hash, served publicly, bad bytes refused');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';
