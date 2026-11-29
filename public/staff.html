@@ -25,6 +25,7 @@
     <a href="#team" data-sec="team" class="on">Team and roles</a>
     <a href="#add" data-sec="add" id="navAdd">Add or reset login</a>
     <a href="#activity" data-sec="activity" id="navActivity">Staff activity</a>
+    <a href="#shop" data-sec="shop">Shop profile</a>
     <a href="#rules" data-sec="rules">Rules in force</a>
   </nav>
   <main class="main">
@@ -53,6 +54,24 @@
       <h2>Staff activity</h2>
       <p class="small mute">Logins added, reset, removed or changed. Passwords and session ids are never recorded.</p>
       <div id="actBox"><p class="mute">Loading…</p></div>
+    </section>
+    <section class="panel" id="shop">
+      <h2>Shop profile</h2>
+      <p class="small mute" id="shopNote">Shown on new exchanges and receipts. Receipts already issued keep the name they were written with.</p>
+      <div class="split">
+        <div>
+          <label for="shName">Shop name</label><input id="shName" maxlength="60" autocomplete="organization">
+          <label for="shAddr">Address</label><input id="shAddr" maxlength="120" autocomplete="street-address">
+          <div class="row"><div><label for="shCity">City</label><input id="shCity" maxlength="40"></div>
+            <div><label for="shPhone">Phone</label><input id="shPhone" maxlength="20" inputmode="tel"></div></div>
+        </div>
+        <div>
+          <label for="shGst">GST number (optional)</label><input id="shGst" maxlength="15" placeholder="15 characters">
+          <label for="shNote">Receipt footer note (optional)</label><textarea id="shNote" rows="3" maxlength="200" placeholder="For example: Thank you for visiting."></textarea>
+          <p><button id="shSave">Save shop profile</button></p>
+          <div id="shMsg" class="small" role="status"></div>
+        </div>
+      </div>
     </section>
     <section class="panel" id="rules">
       <h2>Rules in force</h2>

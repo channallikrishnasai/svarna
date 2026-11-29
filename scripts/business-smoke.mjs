@@ -87,6 +87,21 @@ try {
   assert.equal((await call('GET', '/api/reports/export?type=bogus')).s, 400);
   step('analytics, notifications, intelligence and CSV report agree with the ledger');
 
+  // Shop profile: owner saves, bad values refused, staff can read but not change.
+  assert.equal((await call('POST', '/api/staff', { body: { username: 'clerk1', password: 'clerk-pass-123', role: 'staff' } })).s, 200);
+  assert.equal((await call('POST', '/api/shop', { body: { name: 'Test Jewellers', address: 'MG Road', city: 'Mysuru', phone: '+91 98450 12345', gstin: '29abcde1234f1z5', receiptNote: 'Thank you' } })).s, 200);
+  assert.equal((await call('POST', '/api/shop', { body: { name: 'A' } })).s, 400);
+  assert.equal((await call('POST', '/api/shop', { body: { name: 'Test Jewellers', gstin: 'BAD' } })).s, 400);
+  assert.equal((await call('POST', '/api/shop', { body: { name: 'Test Jewellers', phone: 'call me' } })).s, 400);
+  cookie = '';
+  assert.equal((await call('POST', '/api/login', { body: { username: 'clerk1', password: 'clerk-pass-123' } })).s, 200);
+  const clerkRead = await call('GET', '/api/shop');
+  assert.equal(clerkRead.b.profile.name, 'Test Jewellers'); assert.equal(clerkRead.b.canEdit, false);
+  assert.equal((await call('POST', '/api/shop', { body: { name: 'Changed by clerk' } })).s, 403);
+  assert.equal((await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } })).s, 200);
+  assert.equal((await call('GET', '/api/shop')).b.profile.gstin, '29ABCDE1234F1Z5');
+  step('shop profile: owner saves, values checked, staff read-only');
+
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
   cookie = '';

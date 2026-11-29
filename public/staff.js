@@ -75,5 +75,30 @@ document.querySelectorAll('.side a[data-sec]').forEach((a) => a.onclick = (ev) =
   target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
+// Shop profile: every signed-in user reads it; only owners get the fields enabled.
+const SHOP_FIELDS = { shName: 'name', shAddr: 'address', shCity: 'city', shPhone: 'phone', shGst: 'gstin', shNote: 'receiptNote' };
+async function loadShop() {
+  const r = await fetch('/api/shop');
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error);
+  for (const [id, k] of Object.entries(SHOP_FIELDS)) $('#' + id).value = j.profile[k] || '';
+  for (const id of Object.keys(SHOP_FIELDS)) $('#' + id).disabled = !j.canEdit;
+  $('#shSave').hidden = !j.canEdit;
+  $('#shopNote').textContent = j.canEdit
+    ? 'Shown on new exchanges and receipts. Receipts already issued keep the name they were written with.'
+    : 'Only an owner can change the shop profile.';
+}
+$('#shSave').onclick = async () => {
+  const body = {};
+  for (const [id, k] of Object.entries(SHOP_FIELDS)) body[k] = $('#' + id).value;
+  try {
+    const r = await fetch('/api/shop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    $('#shMsg').innerHTML = '<span class="ok">Saved.</span>';
+  } catch (e) { $('#shMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`; }
+};
+loadShop().catch((e) => { $('#shMsg').innerHTML = `<span class="bad">${esc(e.message)}</span>`; });
+
 wireLogout($('#logout'));
 load().catch((e) => { say(esc(e.message), false); if (/sign in/.test(e.message)) location.href = '/login.html'; });

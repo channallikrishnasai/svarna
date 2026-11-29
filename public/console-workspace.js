@@ -67,6 +67,7 @@ export function workspaceOpen() { return !!sess; }
 export function startLiveIfOpen() { startLive(); }
 
 async function freezeCharges() {
+  if (!$('#shop').value.trim()) { toast('Enter the shop name, or set it in Administration, Shop profile.', 'err'); $('#shop').focus(); return; }
   try {
     const r = await api('tx', { body: { shop: $('#shop').value, refiningPaise: rupees('#pRef'), testingPaise: rupees('#pTest') } });
     sess = r; localStorage.setItem(KEY, JSON.stringify(r));
@@ -159,11 +160,12 @@ function stepCustomer(b) {
   if (!sess) {
     b.innerHTML = `<h2>01 · Customer and shop charges</h2>
       <p class="mute small">Shop charges are frozen before the customer joins. She sees the freeze time on her phone.</p>
-      <label for="shop">Shop name</label><input id="shop" value="Demo Jewellers, Mysuru">
+      <label for="shop">Shop name</label><input id="shop" maxlength="60" placeholder="Set in Administration, Shop profile">
       <div class="row"><div><label for="pRef">Refining (₹)</label><input id="pRef" type="number" min="0" value="1000"></div>
         <div><label for="pTest">Testing (₹)</label><input id="pTest" type="number" min="0" value="500"></div></div>
       <p><button id="start">Freeze charges &amp; open exchange</button></p>`;
     $('#start').onclick = freezeCharges;
+    api('shop').then((r) => { const el = $('#shop'); if (el && !el.value) el.value = r.profile.name || ''; }).catch(() => {});
     return;
   }
   b.innerHTML = `<h2>01 · Customer and consent</h2>

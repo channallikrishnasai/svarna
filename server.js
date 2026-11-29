@@ -52,6 +52,18 @@ const subs = new Map(); // txId -> Set<ws>
 // Client event id (cid): a retried offline draft is recognised and never written twice.
 let pendingCid = null;
 const ACCESS = path.join(DATA, 'access.jsonl');
+// Shop profile: a small file the owner edits. Values are checked on save, never trusted as typed.
+const SHOP_FILE = path.join(DATA, 'shop.json');
+const loadShop = () => (fs.existsSync(SHOP_FILE) ? JSON.parse(fs.readFileSync(SHOP_FILE, 'utf8')) : { name: '', address: '', city: '', phone: '', gstin: '', receiptNote: '' });
+const saveShop = (p) => fs.writeFileSync(SHOP_FILE, JSON.stringify(p, null, 2));
+function cleanShop(p) {
+  const text = (k, max) => { const v = String(p[k] ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim(); need(v.length <= max, `${k}: ${max} characters at most`); return v; };
+  const out = { name: text('name', 60), address: text('address', 120), city: text('city', 40), phone: text('phone', 20), gstin: text('gstin', 15).toUpperCase(), receiptNote: text('receiptNote', 200) };
+  need(out.name.length >= 2, 'shop name is required');
+  need(out.phone === '' || /^\+?[0-9 ()-]{7,20}$/.test(out.phone), 'phone: digits, spaces, + or brackets');
+  need(out.gstin === '' || /^[0-9A-Z]{15}$/.test(out.gstin), 'GST number: 15 letters or digits');
+  return out;
+}
 const accessLog = (entry) => fs.appendFileSync(ACCESS, JSON.stringify({ ts: new Date().toISOString(), ...entry }) + '\n');
 
 function append(txId, type, actor, payload) {
@@ -416,6 +428,22 @@ async function api(req, res, url) {
       for (const e of evs) if (e.type === 'RateRecorded' && (!rate || e.ts > rate.asOf)) rate = { ratePaise: e.payload.ratePaise, asOf: e.ts };
     }
     return json(res, 200, { exchanges, receipts, rate24kPerGramPaise: rate?.ratePaise ?? null, rateAsOf: rate?.asOf ?? null });
+  }
+  // Shop profile: anyone signed in can read it; only an owner can change it. Kept apart from the signed ledger,
+  // so receipts already issued keep the shop name they were written with.
+  if (parts[1] === 'shop') {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    if (req.method === 'GET') return json(res, 200, { profile: loadShop(), canEdit: roleOf(loadUsers(USERS_FILE), who) === 'owner' });
+    if (req.method === 'POST') {
+      if (roleOf(loadUsers(USERS_FILE), who) !== 'owner') return json(res, 403, { error: 'Only an owner can change the shop profile.' });
+      const p = await body(req);
+      const clean = cleanShop(p);
+      saveShop(clean);
+      accessLog({ route: 'shop', by: who, action: 'shop profile updated' });
+      return json(res, 200, { ok: true, profile: clean });
+    }
+    return json(res, 404, { error: 'unknown' });
   }
   if (BIZ.has(parts[1])) {
     const who = authUser(req);
