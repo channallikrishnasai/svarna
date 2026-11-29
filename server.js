@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
-import { aiEnabled, aiModel, extractDocument, explainReconciliation, AiError } from './ai.mjs';
+import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
 import { loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
 
@@ -446,6 +446,44 @@ async function bizRoute(req, res, url, parts, who) {
 }
 const BIZ = new Set(['dashboard', 'transactions', 'drs', 'analytics', 'notifications', 'intelligence', 'reports']);
 
+// Agent tools: read-only, run with the asking user's permissions. Anything else is refused.
+function runAgentTool(name, args, who) {
+  const owner = roleOf(loadUsers(USERS_FILE), who) === 'owner';
+  const rows = shopTxs().map(summaryOf).sort(byNewest);
+  const cut = (x) => x.slice(0, 50);
+  switch (name) {
+    case 'get_dashboard_summary': {
+      const today = dayKey(new Date().toISOString()), todays = rows.filter((r) => dayKey(r.startedAt) === today);
+      return { today, todayCount: todays.length, todayGrossMg: sum(todays, 'grams'), totalCount: rows.length, totalGrossMg: sum(rows, 'grams'), offersPaise: sum(liveOffers(rows), 'offerPaise'), pendingReviews: sum(rows, 'pendingCases') };
+    }
+    case 'list_transactions': return { rows: cut(args.status ? rows.filter((r) => r.status === args.status) : rows) };
+    case 'get_transaction': {
+      const t = shopTx(String(args.txId || ''));
+      if (!t) return { error: 'no such exchange' };
+      return { summary: summaryOf(t), lines: t.s.lines.map(({ ev, ...l }) => ({ ...l, ts: ev ? ev.ts : null })), reconciliation: reconcile(t.evs), cases: drsCases(t.evs, t.s).map(({ history, ...c }) => c) };
+    }
+    case 'list_drs_cases': {
+      const cases = [];
+      for (const t of shopTxs()) for (const { history, ...c } of drsCases(t.evs, t.s)) cases.push({ txId: t.txId, shop: t.s.shop, ...c });
+      return { cases: cut(args.status ? cases.filter((c) => c.status === args.status) : cases) };
+    }
+    case 'get_analytics': {
+      const pcts = rows.map((r) => r.deductionPct).filter((x) => x !== null), byStatus = countBy(rows, 'status');
+      return { exchanges: rows.length, grossMg: sum(rows, 'grams'), netMg: sum(rows, 'netMg'), offersPaise: sum(liveOffers(rows), 'offerPaise'), accepted: byStatus.Completed || 0, declined: byStatus.Declined || 0,
+        avgDeductionPct: pcts.length ? Math.round((pcts.reduce((a, b) => a + b, 0) / pcts.length) * 100) / 100 : null, drsReviewRatePct: rows.length ? Math.round((rows.filter((r) => r.drsCases > 0).length * 10000) / rows.length) / 100 : null };
+    }
+    case 'get_stock_item': {
+      if (!owner) return { error: 'Only an owner can see the register.' };
+      const it = stockView(txs.get('register') || []).find((s) => s.huid === String(args.huid || '').toUpperCase());
+      return it ? { item: it } : { error: 'no item with this HUID' };
+    }
+    case 'get_karigar_balances':
+      return owner ? { karigars: karigarView(txs.get('register') || []) } : { error: 'Only an owner can see karigar balances.' };
+    default:
+      return { error: `the tool "${name}" is not available. Records can only be changed in the console, by a person.` };
+  }
+}
+
 // Per-user budget for expensive endpoints: at most 30 uses in 10 minutes, kept in memory.
 const budgets = new Map();
 function takeToken(user, kind) {
@@ -564,6 +602,15 @@ async function api(req, res, url) {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });
     if (req.method === 'GET' && parts[2] === 'status') return json(res, 200, { enabled: aiEnabled(), model: aiEnabled() ? aiModel() : null });
+    if (req.method === 'POST' && parts[2] === 'ask') {
+      if (!takeToken(who, 'ai')) return json(res, 429, { error: 'Too many AI requests. Wait a few minutes.' });
+      const { question } = await body(req);
+      const q = String(question || '').trim().slice(0, 500);
+      need(q.length >= 3, 'ask a question of at least 3 characters');
+      if (!aiEnabled()) return json(res, 200, { answer: null, status: 'off', calls: [] });
+      try { return json(res, 200, { ...(await answerWithTools(q, (n, a) => runAgentTool(n, a, who))), status: 'ok', model: aiModel() }); }
+      catch (e) { if (e instanceof AiError) return json(res, 200, { answer: null, status: 'refused', error: e.message, calls: [] }); throw e; }
+    }
     if (req.method === 'POST' && parts[2] === 'reconcile') {
       if (!takeToken(who, 'ai')) return json(res, 429, { error: 'Too many AI requests. Wait a few minutes.' });
       const { txId } = await body(req);

@@ -101,3 +101,52 @@ Facts: ${facts.join('; ') || 'no sources'}. Largest difference: ${(rec.diffMg / 
     model: aiModel(),
   };
 }
+
+// ---- Agent: Gemini may call read-only tools over this shop's own records. It cannot write anything. ----
+// Tools run on the server with the signed-in user's permissions; anything not on this list is refused.
+export const AGENT_TOOLS = [{ functionDeclarations: [
+  { name: 'get_dashboard_summary', description: "Today's and all-time exchange counts, gross weight, offers still valid, and pending Gold DRS reviews.", parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'list_transactions', description: 'Exchanges, newest first. Optional status: Completed, Declined, Review, Awaiting decision, In progress, Recalculation required.', parameters: { type: 'OBJECT', properties: { status: { type: 'STRING' } } } },
+  { name: 'get_transaction', description: 'One exchange: valuation lines, source reconciliation, and Gold DRS cases.', parameters: { type: 'OBJECT', properties: { txId: { type: 'STRING' } }, required: ['txId'] } },
+  { name: 'list_drs_cases', description: 'Gold DRS cases. Optional status: awaiting_jeweller, awaiting_customer, escalated, resolved.', parameters: { type: 'OBJECT', properties: { status: { type: 'STRING' } } } },
+  { name: 'get_analytics', description: 'All-time totals: exchanges, gross and net weight, offers still valid, accepted and declined, average deduction, DRS review rate.', parameters: { type: 'OBJECT', properties: {} } },
+  { name: 'get_stock_item', description: 'One register item by HUID, with its latest HUID check. Owners only.', parameters: { type: 'OBJECT', properties: { huid: { type: 'STRING' } }, required: ['huid'] } },
+  { name: 'get_karigar_balances', description: 'Gold issued, returned, scrap, loss and balance per karigar. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
+] }];
+
+export async function callModel(body) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new AiError('AI is not set up on this counter.', 503);
+  let r;
+  try {
+    r = await fetch(`${BASE}/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
+    });
+  } catch { throw new AiError('The AI service could not be reached. Try again.', 502); }
+  if (!r.ok) throw new AiError(`The AI service refused the request (${r.status}).`, 502);
+  return r.json().catch(() => ({}));
+}
+
+// Runs the model in a loop: it may ask for a tool, gets the result back, and then answers.
+// runTool(name, args) returns a plain object; errors are given back to the model, not hidden.
+export async function answerWithTools(question, runTool) {
+  const contents = [{ role: 'user', parts: [{ text: `TASK:AGENT. You answer questions about this shop's records using the tools only. Never invent figures: say when a tool did not return the answer. You cannot change any record. Keep answers short.\nQuestion: ${question}` }] }];
+  const calls = [];
+  for (let step = 0; step < 5; step++) {
+    const j = await callModel({ contents, tools: AGENT_TOOLS, generationConfig: { temperature: 0 } });
+    const parts = j?.candidates?.[0]?.content?.parts || [];
+    const fc = parts.find((p) => p.functionCall)?.functionCall;
+    if (!fc) {
+      const answer = parts.map((p) => p.text || '').join('').trim();
+      if (!answer) throw new AiError('The assistant returned no answer.', 502);
+      if (BANNED.test(answer)) throw new AiError('The answer used accusing words, so it was not shown.', 502);
+      return { answer: answer.slice(0, 2000), calls };
+    }
+    const result = runTool(fc.name, fc.args || {});
+    calls.push({ name: fc.name, args: fc.args || {}, ok: !result.error });
+    contents.push({ role: 'model', parts: [{ functionCall: fc }] });
+    contents.push({ role: 'user', parts: [{ functionResponse: { name: fc.name, response: { result } } }] });
+  }
+  throw new AiError('The assistant needed too many steps. Ask a narrower question.', 502);
+}

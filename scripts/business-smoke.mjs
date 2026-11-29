@@ -23,12 +23,24 @@ const aiStub = http.createServer((req, res) => {
   req.on('data', (d) => (raw += d));
   req.on('end', () => {
     aiKeysSeen.push(req.headers['x-goog-api-key']);
+    const reply = (parts) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ candidates: [{ content: { parts } }] })); };
+    if (raw.includes('TASK:AGENT')) {
+      // Agent stand-in: asks for one tool, then answers from the tool result it is given back.
+      if (raw.includes('functionResponse')) {
+        const todayCount = /"todayCount":(\d+)/.exec(raw);
+        const err = /"error":"([^"]+)"/.exec(raw);
+        if (todayCount) return reply([{ text: `There ${todayCount[1] === '1' ? 'is' : 'are'} ${todayCount[1]} exchange${todayCount[1] === '1' ? '' : 's'} today.` }]);
+        return reply([{ text: `I could not do that: ${err ? err[1] : 'no answer'}.` }]);
+      }
+      if (raw.includes('WRITE_TEST')) return reply([{ functionCall: { name: 'record_drs_resolution', args: { txId: 'x' } } }]);
+      if (raw.includes('OWNER_TEST')) return reply([{ functionCall: { name: 'get_karigar_balances', args: {} } }]);
+      return reply([{ functionCall: { name: 'get_dashboard_summary', args: {} } }]);
+    }
     const sent = raw.includes('TASK:DOCUMENT') ? 'doc' : raw.includes('TASK:RECONCILE') ? 'rec' : 'other';
     const answer = sent === 'doc'
       ? { grossGrams: 20.12, grossQuote: 'NET WT 20.120 g', fineness: 47, finenessQuote: '47', huid: 'ab12cd', huidQuote: 'HUID AB12CD', date: '2026-11-01', jeweller: 'Ravi Jewellers', item: 'Necklace', confidence: 0.82 }
       : sent === 'rec' ? reconcileAnswer : {};
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(answer) }] } }] }));
+    reply([{ text: JSON.stringify(answer) }]);
   });
 });
 await new Promise((ok) => aiStub.listen(AI_PORT, '127.0.0.1', ok));
@@ -303,6 +315,19 @@ try {
   assert.equal((await call('GET', '/api/ai/status')).s, 401);
   cookie = (await (async () => { await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } }); return cookie; })());
   step('evidence reconciliation: the AI explains the comparison; accusations and invented numbers are refused');
+
+  // Agent: reads tool results and answers; it cannot call a write tool; owner-only tools are refused for staff.
+  const ask = (question) => call('POST', '/api/ai/ask', { body: { question } });
+  const a1 = (await ask('How many exchanges today?')).b;
+  assert.equal(a1.status, 'ok'); assert.equal(a1.calls[0].name, 'get_dashboard_summary'); assert.equal(a1.calls[0].ok, true);
+  assert.match(a1.answer, /exchanges? today/);
+  const a2 = (await ask('WRITE_TEST resolve the DRS case')).b;
+  assert.equal(a2.calls[0].name, 'record_drs_resolution'); assert.equal(a2.calls[0].ok, false); // not on the tool list
+  assert.match(a2.answer, /could not/);
+  const a3 = (await ask('OWNER_TEST what do karigars owe?')).b;
+  assert.equal(a3.calls[0].name, 'get_karigar_balances'); assert.equal(a3.calls[0].ok, true); // owner signed in
+  assert.equal((await call('POST', '/api/ai/ask', { body: { question: 'hi' } })).s, 400); // too short
+  step('agent: read-only tools, a refused write tool, and a clear answer from tool results');
 
   // Signed out: business routes refuse.
   assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
