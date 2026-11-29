@@ -45,7 +45,36 @@ function render(evs) {
     $('#flagModal').hidden = false;
     say(flagText(lang));
   }
-  renderOffer(); renderConsent();
+  renderDrs(); renderOffer(); renderConsent();
+}
+
+// Gold DRS on the customer's phone: the customer sees the jeweller's explanation and decides on it.
+function renderDrs() {
+  const el = $('#drsPanel');
+  const last = state.drs.at(-1);
+  if (!last) { el.hidden = true; return; }
+  const name = last.payload.name, label = DEDUCTIONS[name] || name;
+  const after = events.filter((e) => e.seq > last.seq);
+  const resp = after.find((e) => e.type === 'DRSResponded' && e.payload.name === name);
+  const dec = after.find((e) => e.type === 'DRSCustomerDecision' && e.payload.name === name);
+  const res = after.find((e) => e.type === 'DRSResolved' && e.payload.name === name);
+  el.hidden = false;
+  if (res) {
+    el.innerHTML = `<h2>Review closed</h2><p>The jeweller resolved the review of the ${esc(label)}: <b>${esc(res.payload.outcome === 'corrected' ? 'corrected' : 'explained')}</b>.</p>${res.payload.note ? `<p class="small">${esc(res.payload.note)}</p>` : ''}`;
+  } else if (dec?.payload.decision === 'accepted') {
+    el.innerHTML = `<h2>Review closed</h2><p class="ok">You accepted the jeweller's explanation of the ${esc(label)}.</p>`;
+  } else if (dec?.payload.decision === 'disputed') {
+    el.innerHTML = `<h2>Disputed</h2><p>You disputed the explanation of the ${esc(label)}. The jeweller will review it with you.</p>`;
+  } else if (resp) {
+    el.innerHTML = `<h2>The jeweller explains the ${esc(label)}</h2>
+      <p class="explain-text">${esc(resp.payload.text)}</p>
+      <p class="small mute">Does this explanation settle your concern?</p>
+      <div class="row"><button id="drsAccept">I accept this explanation</button><button class="ghost" id="drsDispute">I dispute it</button></div>`;
+    $('#drsAccept').onclick = () => post('DRSCustomerDecision', { name, decision: 'accepted' });
+    $('#drsDispute').onclick = () => post('DRSCustomerDecision', { name, decision: 'disputed' });
+  } else {
+    el.innerHTML = `<h2>Review requested</h2><p>Your request about the ${esc(label)} was sent. The jeweller will explain it here.</p>`;
+  }
 }
 $('#fNo').onclick = () => { $('#flagModal').hidden = true; };
 
