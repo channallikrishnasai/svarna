@@ -26,7 +26,7 @@ function authUser(req) {
   return s.user;
 }
 const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html', '/access.html']);
-import { DEDUCTION_RULES, signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, canon, DEDUCTIONS } from './shared/core.js';
+import { DEDUCTION_RULES, signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, canon, DEDUCTIONS, sourceLabel } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data'); // DATA_DIR lets tests run on a throwaway folder
@@ -537,6 +537,11 @@ function runAgentTool(name, args, who) {
       if (!owner) return { error: 'Only an owner can see the register.' };
       const it = stockView(txs.get('register') || []).find((s) => s.huid === String(args.huid || '').toUpperCase());
       return it ? { item: it } : { error: 'no item with this HUID' };
+    }
+    case 'get_rates': {
+      // The gold rate recorded on each exchange, with where it came from. Rates are per gram; the rupee figure is given.
+      const rates = shopTxs().map((t) => ({ txId: t.txId, shop: t.s.shop, startedAt: t.evs[0].ts, ratePerGramRupees: t.s.rate ? t.s.rate.ratePaise / 100 : null, source: t.s.rate ? sourceLabel(t.s.rate) : null })).sort(byNewest);
+      return { exchangesWithRate: rates.filter((r) => r.ratePerGramRupees !== null).length, rates: rates.slice(0, 50) };
     }
     case 'get_health':
       return { ok: true, uptimeSeconds: Math.round(process.uptime()), exchanges: rows.length };
