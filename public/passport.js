@@ -20,24 +20,30 @@ const card = (id, bundle, wording) => {
   const s = valuate(bundle.events), r = s.receipt, v = bundle.pub ? verifyChain(bundle.events, bundle.pub) : null;
   const consent = [...bundle.events].reverse().find((e) => e.type === 'ConsentGiven');
   const ok = v && v.chainOk && v.sigOk;
+  const accepted = r?.outcome === 'accepted';
   const wordingLine = !consent ? 'No consent recorded' : wording === 'match' ? `Wording ${esc(consent.payload.version)} matches what you agreed to`
     : wording === 'mismatch' ? 'The stored wording does not match the hash you agreed to' : 'Wording not checked (offline)';
-  return `<details class="line" open>
-    <summary><b>${esc(r?.receiptNo || id.slice(0, 8))}</b> · ${esc(s.shop || '')} · ${r?.outcome === 'accepted' ? esc(fmt(r.offerPaise, 'paise')) : 'declined'}</summary>
-    <p class="small"><span class="${ok ? 'ok' : 'bad'}">${ok ? '✓ Signature and chain valid on this phone' : '✗ Check failed'}</span></p>
-    <table class="kv">
-      <tr><td>Saved on this phone</td><td>${esc(new Date(bundle.savedAt).toLocaleString())}</td></tr>
-      <tr><td>Issuer key fingerprint</td><td><code>${bundle.pub ? esc(fingerprint(bundle.pub)) : '—'}</code><br><span class="small mute">Compare with the shop's Administration page.</span></td></tr>
-      <tr><td>Consent</td><td>${esc(wordingLine)}</td></tr>
-      ${r?.outcome === 'accepted' ? `<tr><td>Accepted offer</td><td>${esc(fmt(r.offerPaise, 'paise'))}</td></tr>` : ''}
-    </table>
-    <details><summary>Timeline (${bundle.events.length} signed events)</summary>
+  return `<article class="pp-card${ok ? '' : ' pp-bad'}">
+    <header class="pp-head">
+      <div><span class="pp-no">${esc(r?.receiptNo || id.slice(0, 8))}</span><span class="pp-shop">${esc(s.shop || '')}</span></div>
+      <span class="pp-pill ${ok ? 'ok' : 'bad'}">${ok ? '✓ Verified on this phone' : '✗ Check failed'}</span>
+    </header>
+    <div class="pp-amt">${accepted ? esc(fmt(r.offerPaise, 'paise')) : '<span class="mute">Declined</span>'}</div>
+    <p class="small mute">Saved ${esc(new Date(bundle.savedAt).toLocaleString())}</p>
+    <dl class="pp-facts">
+      <div><dt>Issuer key</dt><dd><code>${bundle.pub ? esc(fingerprint(bundle.pub)) : '—'}</code><small>Compare with the shop's Administration page.</small></dd></div>
+      <div><dt>Consent</dt><dd>${esc(wordingLine)}</dd></div>
+    </dl>
+    <details class="pp-tl">
+      <summary>Timeline · ${bundle.events.length} signed events</summary>
       <ol class="chain">${bundle.events.map((e) => `<li><span class="seq">#${e.seq}</span><div>${esc(LABEL[e.type] || e.type)} <span class="mute">${esc(new Date(e.ts).toLocaleString())}</span></div></li>`).join('')}</ol>
     </details>
-    <p><a class="btn" href="/receipt.html#tx=${esc(id)}">Open and verify</a>
-      <button class="ghost" data-export="${esc(id)}">Export receipt file</button>
-      <button class="ghost" data-del="${esc(id)}">Remove from this phone</button></p>
-  </details>`;
+    <footer class="pp-acts">
+      <a class="btn" href="/receipt.html#tx=${esc(id)}">Open and verify</a>
+      <button class="ghost" data-export="${esc(id)}">Export file</button>
+      <button class="ghost pp-danger" data-del="${esc(id)}">Remove</button>
+    </footer>
+  </article>`;
 };
 
 // Consent wording is public, so the phone can check that what it stored is the text the customer agreed to.
@@ -57,12 +63,16 @@ async function draw() {
   const ids = Object.keys(p).sort((a, b) => p[b].savedAt.localeCompare(p[a].savedAt));
   const accepted = ids.map((id) => valuate(p[id].events).receipt).filter((r) => r && r.outcome === 'accepted');
   document.getElementById('summary').innerHTML = ids.length
-    ? `<p><b>${ids.length}</b> receipt${ids.length === 1 ? '' : 's'} on this phone · <b>${accepted.length}</b> accepted · total accepted <b>${esc(fmt(accepted.reduce((a, r) => a + r.offerPaise, 0), 'paise'))}</b></p>`
+    ? `<div class="pp-stats">
+        <div><b>${ids.length}</b><span>Receipt${ids.length === 1 ? '' : 's'}</span></div>
+        <div><b>${accepted.length}</b><span>Accepted</span></div>
+        <div><b>${esc(fmt(accepted.reduce((a, r) => a + r.offerPaise, 0), 'paise'))}</b><span>Total accepted</span></div>
+      </div>`
     : '';
   const wordings = await Promise.all(ids.map((id) => wordingCheck(p[id])));
   document.getElementById('list').innerHTML = ids.length
     ? ids.map((id, i) => card(id, p[id], wordings[i])).join('')
-    : '<p class="mute">No receipts yet. They appear here after you agree to keep one at a Glass Counter.</p>';
+    : '<p class="pp-empty">No receipts yet. They appear here after you agree to keep one at a Glass Counter.</p>';
 }
 
 document.getElementById('list').onclick = (e) => {

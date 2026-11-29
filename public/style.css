@@ -333,3 +333,34 @@ button.row-btn:hover { transform: none; }
 @media (max-width: 1000px) { .side .newx { display: none; } }
 /* The hidden attribute must always hide, even where a component sets display (sidebar links, panels). */
 [hidden] { display: none !important; }
+
+/* Swarna Passport: receipt cards */
+.pp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0.9rem 0 0.2rem; }
+.pp-stats > div { border: 1px solid var(--line); border-radius: 14px; padding: 0.7rem 0.8rem; background: rgba(255, 240, 210, 0.04); }
+.pp-stats b { display: block; font-family: var(--serif); font-size: 1.25rem; color: var(--gold2); }
+.pp-stats span { font-size: 0.72rem; color: var(--mute); text-transform: uppercase; letter-spacing: 0.08em; }
+.pp-card { border: 1px solid var(--line); border-radius: 16px; padding: 1rem; margin: 0.8rem 0; background: linear-gradient(180deg, rgba(232, 176, 74, 0.1), rgba(232, 176, 74, 0.02)), rgba(18, 13, 7, 0.6); }
+.pp-card.pp-bad { border-color: #8a3e44; }
+.pp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; flex-wrap: wrap; }
+.pp-no { display: block; font-family: var(--serif); letter-spacing: 0.12em; color: var(--gold2); }
+.pp-shop { display: block; font-size: 0.85rem; color: var(--mute); }
+.pp-pill { font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.6rem; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.pp-pill.ok { color: var(--green); border-color: #2e7a55; background: rgba(95, 211, 154, 0.08); }
+.pp-pill.bad { color: #ffb0b5; border-color: #8a3e44; }
+.pp-amt { font-family: var(--serif); font-size: 2rem; color: var(--gold2); margin: 0.6rem 0 0.1rem; }
+.pp-facts { margin: 0.7rem 0; display: grid; gap: 0.5rem; }
+.pp-facts > div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.6rem; font-size: 0.9rem; border-top: 1px solid var(--line); padding-top: 0.5rem; }
+.pp-facts dt { color: var(--mute); }
+.pp-facts dd { margin: 0; }
+.pp-facts small { display: block; color: var(--mute); }
+.pp-tl summary { cursor: pointer; color: var(--gold2); font-size: 0.9rem; padding: 0.3rem 0; }
+.pp-acts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.8rem; }
+.pp-acts .btn, .pp-acts button { box-shadow: none; }
+.pp-acts .btn { background: linear-gradient(180deg, #f3c463, #c98f2c); }
+.pp-danger { color: #ffb0b5 !important; }
+.pp-empty { color: var(--mute); padding: 0.6rem 0; }
+@media (max-width: 480px) {
+  .pp-stats { grid-template-columns: 1fr 1fr; }
+  .pp-stats > div:last-child { grid-column: 1 / -1; }
+  .pp-facts > div { grid-template-columns: 1fr; gap: 0.2rem; }
+}
