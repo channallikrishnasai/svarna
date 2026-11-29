@@ -427,6 +427,16 @@ try {
   assert.equal(a4.calls[0].name, 'list_backups'); assert.equal(a4.calls[0].ok, true); // the owner may see backups
   step('agent: read-only tools, a refused write tool, and a clear answer from tool results');
 
+  // IBJA rate: recorded with its source and the date IBJA published it; a missing or future date is refused.
+  const tI = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const WI = (payload) => call('POST', `/api/tx/${tI.txId}/events`, { token: tI.jToken, body: { type: 'RateRecorded', payload } });
+  assert.equal((await WI({ ratePaise: 1263000, source: 'ibja' })).s, 400); // no date
+  assert.equal((await WI({ ratePaise: 1263000, source: 'ibja', publishedDate: '2999-01-01' })).s, 400); // future
+  assert.equal((await WI({ ratePaise: 1263000, source: 'ibja', publishedDate: '2026-11-27' })).s, 200);
+  const rateEv = (await call('GET', `/api/tx/${tI.txId}`, { token: tI.jToken })).b.events.filter((e) => e.type === 'RateRecorded').at(-1).payload;
+  assert.equal(rateEv.source, 'ibja'); assert.equal(rateEv.publishedBy, 'IBJA'); assert.equal(rateEv.publishedDate, '2026-11-27');
+  step('IBJA rate: recorded with its publisher and date; a missing or future date is refused');
+
   // Backup: an owner takes a consistent copy while the server runs; staff cannot.
   const bk = await call('POST', '/api/admin/backup', {});
   assert.equal(bk.s, 200); assert.ok(bk.b.events >= 1);

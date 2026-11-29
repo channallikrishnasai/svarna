@@ -159,9 +159,15 @@ function jewellerEvent(txId, type, p) {
       if (p.source === 'scale') { out.frameHash = saveFrame(p.frame); out.byHand = !!p.byHand; if (isInt(p.confidencePct, 0, 100)) out.confidencePct = p.confidencePct; }
       return append(txId, type, 'jeweller', out);
     }
-    case 'RateRecorded':
+    case 'RateRecorded': {
       need(isInt(p.ratePaise, 1, 100_000_000), 'bad rate');
+      if (p.source === 'ibja') {
+        // The IBJA published rate, copied from ibja.co by the shop: the publication date is required and may not be in the future.
+        need(/^\d{4}-\d{2}-\d{2}$/.test(String(p.publishedDate || '')) && String(p.publishedDate) <= new Date().toISOString().slice(0, 10), 'IBJA rate: enter the date IBJA published it (YYYY-MM-DD, not in the future)');
+        return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'ibja', publishedBy: 'IBJA', publishedDate: p.publishedDate, product: '999 fine gold, indicative retail, per gram, without GST and making charges', url: 'https://ibja.co/', asOf: new Date().toISOString() });
+      }
       return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'reference', asOf: new Date().toISOString() });
+    }
     case 'DeductionEntered': {
       need(typeof p.name === 'string' && /^[a-z]{2,20}$/.test(p.name), 'bad name'); need(isInt(p.amountPaise, 0, 100_000_000), 'bad amount');
       // Deductions together can never exceed the gold value (checked here when the value is known, and again at valuation).

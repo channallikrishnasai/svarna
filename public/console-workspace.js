@@ -323,13 +323,16 @@ function stepAnalysis(b) {
 // Step 05: reference rate and deductions. The valuation panel recalculates as each one is recorded.
 function stepValuation(b) {
   b.innerHTML = `<h2>05 · Valuation</h2>
-    <div class="row"><div><label for="rate">Rate you enter, 24K ₹/g (not from a published source)</label><input id="rate" type="number" min="1" value="13000"></div><div><button id="recRate">Record rate</button></div></div>
+    <div class="row"><div><label for="rate">IBJA fine gold (999) rate, ₹/g, from ibja.co</label><input id="rate" type="number" min="1" step="0.01"></div><div><label for="rateDate">Date IBJA published it</label><input id="rateDate" type="date"></div><div><button id="recRate">Record IBJA rate</button></div></div>
+    <p class="small mute">Copy the day's fine gold (999) figure from <a href="https://ibja.co/" target="_blank" rel="noopener">ibja.co</a>. It is recorded with the date IBJA published it, and the customer sees the source.</p>
+    <p class="small mute"><a href="#" id="rateManual">Enter a rate that is not published (recorded as the shop's own)</a></p>
     <h3>Deductions</h3>
     <div class="row"><div><label for="dRef">Refining (₹)</label><input id="dRef" type="number" min="0"></div><div><button id="recRef">Enter</button></div></div>
     <div class="row"><div><label for="dTest">Testing (₹)</label><input id="dTest" type="number" min="0"></div><div><button id="recTest">Enter</button></div></div>
     <p class="mute small">Deductions above the posted charge are flagged. A person decides what happens next.</p>
     <p class="rec" id="rec"></p>`;
-  $('#recRate').onclick = () => num('#rate', 'Reference rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate') });
+  $('#recRate').onclick = () => num('#rate', 'IBJA rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate'), source: 'ibja', publishedDate: $('#rateDate').value });
+  $('#rateManual').onclick = (ev) => { ev.preventDefault(); num('#rate', 'Rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate') }); };
   $('#recRef').onclick = () => num('#dRef', 'Refining charge') !== null && send('DeductionEntered', { name: 'refining', amountPaise: rupees('#dRef') });
   $('#recTest').onclick = () => num('#dTest', 'Testing charge') !== null && send('DeductionEntered', { name: 'testing', amountPaise: rupees('#dTest') });
   if (st) for (const [id, name] of [['#dRef', 'refining'], ['#dTest', 'testing']]) $(id).value = (st.ded[name]?.amountPaise ?? 0) / 100;
