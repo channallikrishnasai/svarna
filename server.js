@@ -144,7 +144,8 @@ function jewellerEvent(txId, type, p) {
       if (p.field === 'fineness') {
         need(SUPPORTED_FINENESS.includes(p.value), `fineness must be one of ${SUPPORTED_FINENESS.join(', ')} (parts per thousand)`);
         // A touchstone is a judgement by a named shop user: it comes only through /api/tx/:id/touchstone, never from a counter token.
-        need(['hallmark', 'manual', 'meter'].includes(p.source), 'bad source');
+        need(['hallmark', 'manual', 'meter', 'document'].includes(p.source), 'bad source');
+        // A purity printed on a bill is recorded as a document reading, never as a hallmark observation.
         const out = { field: 'fineness', value: p.value, source: p.source, huid: typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined };
         // A karat meter reading must come with its photo; a touchstone is the operator's judgement and is labelled as such.
         if (p.source === 'meter') { out.frameHash = saveFrame(p.frame); out.meter = String(p.meter || 'karat meter').slice(0, 40); }
@@ -231,9 +232,12 @@ function customerEvent(txId, type, p) {
   const s = valuate(txs.get(txId));
   need(!s.receipt, 'transaction closed');
   switch (type) {
-    case 'DRSRequested':
+    case 'DRSRequested': {
       need(s.flags.some((f) => f.name === p.name), 'no open flag');
-      return append(txId, type, 'customer', { name: p.name });
+      // The case records the amounts and the evidence as they were when the customer asked, not as they are later.
+      const posted = s.posted?.[p.name] ?? null, entered = s.ded[p.name]?.amountPaise ?? null, evidenceSeq = s.ded[p.name]?.ev?.seq ?? null;
+      return append(txId, type, 'customer', { name: p.name, posted, entered, evidenceSeq });
+    }
     case 'DRSCustomerDecision': {
       const c = [...drsCases(txs.get(txId), s)].reverse().find((x) => x.name === p.name);
       need(c && c.status === 'awaiting_customer', 'no explanation is waiting for your answer');
@@ -247,6 +251,9 @@ function customerEvent(txId, type, p) {
       return append(txId, type, 'customer', { valuationHash: s.offer?.ev.hash ?? null });
     case 'ConsentGiven': {
       need(s.decision, 'decide on the offer first');
+      // The receipt must carry the offer the customer accepted. Any change to the valuation since then needs a new acceptance.
+      need(s.decision.type !== 'OfferAccepted' || (!s.stale && s.offer && s.decision.ev.payload.valuationHash === s.offer.ev.hash),
+        'the offer changed after you accepted it: review the new offer and accept it again');
       need(p.version === CONSENT.version && p.textHash === consentHash(), 'consent text mismatch');
       const ev = append(txId, type, 'customer', { version: CONSENT.version, textHash: p.textHash });
       append(txId, 'ReceiptIssued', 'issuer', { receiptNo: 'SW-' + txId.slice(0, 8).toUpperCase(), outcome: s.decision.type === 'OfferAccepted' ? 'accepted' : 'declined',
@@ -288,12 +295,17 @@ function drsCases(evs, s) {
     const dec = after.find((e) => e.type === 'DRSCustomerDecision' && e.payload.name === name);
     // Lifecycle: requested, explained by jeweller, customer accepts (resolved) or disputes (escalated), jeweller closes an escalated case.
     const status = res ? 'resolved' : dec ? (dec.payload.decision === 'accepted' ? 'resolved' : 'escalated') : resp ? 'awaiting_customer' : 'awaiting_jeweller';
-    const entered = s?.ded[name]?.amountPaise ?? null, posted = s?.posted?.[name] ?? null;
+    // Amounts come from the snapshot taken when the customer asked. Older cases without one fall back to the current state.
+    const entered = ev.payload.entered ?? s?.ded[name]?.amountPaise ?? null, posted = ev.payload.posted ?? s?.posted?.[name] ?? null;
+    // Each case has its own history: its request, explanation and decision inside its window, and the deduction it was raised on.
+    const endSeq = end < evs.length ? evs[end].seq : Infinity, evSeq = ev.payload.evidenceSeq ?? null;
+    const caseHistory = (e) => e.seq === evSeq || (e.type === 'DeductionFlagged' && e.payload.eventSeq === evSeq) ||
+      (e.seq >= ev.seq && e.seq < endSeq && ['DRSRequested', 'DRSResponded', 'DRSCustomerDecision', 'DRSResolved'].includes(e.type) && e.payload.name === name);
     cases.push({ name, seq: ev.seq, requestedAt: ev.ts, complaint: 'Customer requested a Gold DRS review of this deduction.',
       posted, entered, differencePaise: entered !== null && posted !== null ? entered - posted : null,
       explanation: resp?.payload.text ?? null, respondedAt: resp?.ts ?? null,
-      outcome: res?.payload.outcome ?? (dec ? dec.payload.decision : null), note: res?.payload.note ?? null, resolvedAt: res?.ts ?? null, status,
-      history: evs.filter((e) => ['DeductionEntered', 'DeductionFlagged', 'DRSRequested', 'DRSResponded', 'DRSCustomerDecision', 'DRSResolved'].includes(e.type) && e.payload.name === name).map((e) => ({ seq: e.seq, ts: e.ts, type: e.type, actor: e.actor, hash: e.hash, payload: e.payload })) });
+      outcome: res?.payload.outcome ?? (dec ? dec.payload.decision : null), note: res?.payload.note ?? null, resolvedAt: res?.ts ?? (dec?.payload.decision === 'accepted' ? dec.ts : null), status,
+      history: evs.filter(caseHistory).map((e) => ({ seq: e.seq, ts: e.ts, type: e.type, actor: e.actor, hash: e.hash, payload: e.payload })) });
   });
   return cases;
 }

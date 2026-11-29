@@ -5,6 +5,15 @@
 //   GEMINI_BASE_URL optional, used by tests to point at a local stand-in
 
 const BASE = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
+
+async function postOnce(url, headers, body) {
+  let last;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try { return await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(30_000) }); }
+    catch (e) { last = e; }
+  }
+  throw last;
+}
 export const aiEnabled = () => !!process.env.GEMINI_API_KEY;
 export const aiModel = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
@@ -18,12 +27,7 @@ async function generate(parts, schema) {
   if (!key) throw new AiError('AI is not set up on this counter. Ask the owner to add GEMINI_API_KEY.', 503);
   let r;
   try {
-    r = await fetch(`${BASE}/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } }),
-      signal: AbortSignal.timeout(30_000),
-    });
+    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } }));
   } catch { throw new AiError('The AI service could not be reached. Try again, or enter the values by hand.', 502); }
   if (!r.ok) throw new AiError(`The AI service refused the request (${r.status}). Enter the values by hand.`, 502);
   const j = await r.json().catch(() => ({}));
@@ -119,10 +123,7 @@ export async function callModel(body) {
   if (!key) throw new AiError('AI is not set up on this counter.', 503);
   let r;
   try {
-    r = await fetch(`${BASE}/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, {
-      method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body), signal: AbortSignal.timeout(30_000),
-    });
+    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify(body));
   } catch { throw new AiError('The AI service could not be reached. Try again.', 502); }
   if (!r.ok) throw new AiError(`The AI service refused the request (${r.status}).`, 502);
   return r.json().catch(() => ({}));

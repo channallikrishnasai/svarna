@@ -107,7 +107,8 @@ function replay(f) {
 
 function renderOffer() {
   const el = $('#offer');
-  if (state.decision) {
+  // An earlier decision on a valuation that has since changed does not count: she must accept the new offer.
+  if (state.decision && !state.stale) {
     el.innerHTML = state.decision.type === 'OfferAccepted' ? `<p class="ok">You accepted ${fmt(state.offer.offerPaise, 'paise')}.</p>` : '<p>You declined the offer. The evidence above stays on your screen.</p>';
     return;
   }
@@ -123,8 +124,8 @@ function renderOffer() {
 
 function renderConsent() {
   const el = $('#consentPanel');
-  el.hidden = !state.decision;
-  if (!state.decision) return;
+  el.hidden = !state.decision || state.stale;
+  if (!state.decision || state.stale) return;
   if (state.receipt) {
     const pp = JSON.parse(localStorage.getItem('swarna.passport') || '{}');
     pp[txId] = { events, pub: null, token, savedAt: pp[txId]?.savedAt || new Date().toISOString() };

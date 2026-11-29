@@ -7,7 +7,7 @@ import { g, rs, timeline } from '/console-common.js';
 const KEY = 'swarna.console', QKEY = 'swarna.queue';
 let sess = JSON.parse(localStorage.getItem(KEY) || 'null');
 let st = null, events = [], connState = 'no exchange open';
-let stepIdx = null, frameData = null, proposal = null, stream = null;
+let stepIdx = null, frameData = null, proposal = null, stream = null, billHuid = null;
 export const STEPS = ['Customer', 'Scale Witness', 'Document Intelligence', 'Gold Analysis', 'Valuation', 'Offer & Receipt'];
 const docKey = () => 'swarna.doc.' + sess.txId;
 
@@ -274,8 +274,9 @@ function stepDocument(b) {
         const btn = ev.target.closest('button[data-k]'); if (!btn) return;
         const k = btn.dataset.k, v = btn.dataset.v;
         if (k === 'grossG') send('MeasurementRecorded', { field: 'gross', valueMg: Math.round(Number(v) * 1000), source: 'document', docHash: d.docHash });
-        else if (k === 'fineness') send('MeasurementRecorded', { field: 'fineness', value: Number(v), source: 'hallmark', huid: undefined });
-        else if (k === 'huid') { const h = document.getElementById('huid'); if (h) h.value = v; }
+        else if (k === 'fineness') send('MeasurementRecorded', { field: 'fineness', value: Number(v), source: 'document', docHash: d.docHash });
+        // The HUID field is on the analysis step, which may not be open yet: keep the value and pre-fill it there.
+        else if (k === 'huid') { billHuid = v; const h = document.getElementById('huid'); if (h) h.value = v; }
         btn.textContent = 'Used'; btn.disabled = true;
       };
     } catch (err) { $('#docOut').textContent = 'Document reader failed: ' + err.message; }
@@ -288,7 +289,7 @@ function stepAnalysis(b) {
   b.innerHTML = `<h2>04 · Gold Analysis</h2>
     <div class="row"><div><label for="stones">Stones / non-gold (g)</label><input id="stones" type="number" step="0.001" min="0" value="2"></div><div><button id="recStones">Record</button></div></div>
     <div class="row"><div><label for="fine">Fineness</label><select id="fine"><option>916</option><option>750</option><option>585</option><option>999</option><option>875</option></select></div>
-      <div><label for="huid">HUID (as entered)</label><input id="huid" maxlength="6" placeholder="optional"></div><div><button id="recFine">Record from hallmark</button></div></div>
+      <div><label for="huid">HUID (as entered)</label><input id="huid" maxlength="6" placeholder="optional" value="${esc(billHuid || '')}"></div><div><button id="recFine">Record from hallmark</button></div></div>
     <p class="rec" id="rec"></p>`;
   $('#recStones').onclick = () => num('#stones', 'Stones weight') !== null && send('MeasurementRecorded', { field: 'stones', valueMg: grams('#stones'), source: 'manual' });
   $('#recFine').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#fine').value, source: 'hallmark', huid: $('#huid').value || undefined });

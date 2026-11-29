@@ -244,6 +244,8 @@ try {
 
   // Fineness: only standard purities are accepted, from any source.
   for (const bad of [1, 47, 123, 1000]) assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: bad, source: 'hallmark' })).s, 400);
+  assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'document', docHash: 'b'.repeat(64) })).s, 200); // a bill's purity is a document reading
+  assert.equal((await call('GET', `/api/tx/${t5.txId}`, { token: t5.jToken })).b.events.filter((e) => e.type === 'MeasurementRecorded' && e.payload.field === 'fineness').at(-1).payload.source, 'document');
   assert.equal((await W5('MeasurementRecorded', { field: 'fineness', value: 750, source: 'manual' })).s, 200);
   step('fineness: only standard purities are accepted');
 
@@ -340,6 +342,52 @@ try {
   assert.equal((await call('GET', '/api/ai/status')).s, 401);
   cookie = (await (async () => { await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } }); return cookie; })());
   step('evidence reconciliation: the AI explains the comparison; accusations and invented numbers are refused');
+
+  // Regression: an accepted offer that changes before consent cannot become a receipt; the new offer needs its own acceptance.
+  const tS = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const WS = (token, type, payload) => call('POST', `/api/tx/${tS.txId}/events`, { token, body: { type, payload } });
+  await WS(tS.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
+  await WS(tS.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
+  await WS(tS.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await WS(tS.jToken, 'RateRecorded', { ratePaise: 1300000 });
+  await WS(tS.jToken, 'ValuationGenerated', {});
+  const offer1 = (await call('GET', `/api/tx/${tS.txId}`, { token: tS.jToken })).b.events.filter((e) => e.type === 'ValuationGenerated').at(-1).hash;
+  assert.equal((await WS(tS.cToken, 'OfferAccepted', { valuationHash: offer1 })).s, 200);
+  await WS(tS.jToken, 'RateRecorded', { ratePaise: 1250000 }); // the jeweller changes an input after acceptance
+  const consentInfo = (await call('GET', '/api/info')).b;
+  const consentOk = { version: consentInfo.consent.version, textHash: consentInfo.consentHash };
+  assert.equal((await WS(tS.cToken, 'ConsentGiven', consentOk)).s, 400); // no receipt for the stale acceptance
+  await WS(tS.jToken, 'ValuationGenerated', {});
+  assert.equal((await WS(tS.cToken, 'ConsentGiven', consentOk)).s, 400); // the new offer is not accepted yet
+  const offer2 = (await call('GET', `/api/tx/${tS.txId}`, { token: tS.jToken })).b.events.filter((e) => e.type === 'ValuationGenerated').at(-1).hash;
+  assert.equal((await WS(tS.cToken, 'OfferAccepted', { valuationHash: offer2 })).s, 200);
+  assert.equal((await WS(tS.cToken, 'ConsentGiven', consentOk)).s, 200);
+  const evsS = (await call('GET', `/api/tx/${tS.txId}`, { token: tS.cToken })).b.events;
+  const receiptS = evsS.find((e) => e.type === 'ReceiptIssued').payload;
+  assert.equal(receiptS.offerPaise, evsS.find((e) => e.hash === offer2).payload.offerPaise); // the receipt carries the offer accepted last
+  step('stale acceptance: no receipt until the new offer is accepted, and the receipt carries that offer');
+
+  // Regression: two Gold DRS dcases on the same deduction keep their own amounts and their own history.
+  const tD = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;
+  const WD = (token, type, payload) => call('POST', `/api/tx/${tD.txId}/events`, { token, body: { type, payload } });
+  await WD(tD.jToken, 'MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' });
+  await WD(tD.jToken, 'MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' });
+  await WD(tD.jToken, 'MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' });
+  await WD(tD.jToken, 'RateRecorded', { ratePaise: 1300000 });
+  await WD(tD.jToken, 'DeductionEntered', { name: 'refining', amountPaise: 150000 });
+  await WD(tD.cToken, 'DRSRequested', { name: 'refining' });
+  await call('POST', `/api/drs/${tD.txId}/respond`, { body: { name: 'refining', text: 'First explanation.' } });
+  await WD(tD.cToken, 'DRSCustomerDecision', { name: 'refining', decision: 'accepted' });
+  await WD(tD.jToken, 'DeductionEntered', { name: 'refining', amountPaise: 180000 }); // a second, larger deduction
+  await WD(tD.cToken, 'DRSRequested', { name: 'refining' });
+  const dcases = (await call('GET', '/api/drs/cases')).b.cases.filter((c) => c.txId === tD.txId).sort((a, b) => a.seq - b.seq);
+  assert.equal(dcases.length, 2);
+  assert.equal(dcases[0].entered, 150000); assert.equal(dcases[1].entered, 180000); // each case keeps the amount it was raised on
+  assert.equal(dcases[0].posted, 100000); assert.equal(dcases[1].posted, 100000);
+  assert.ok(dcases[0].history.every((h) => h.seq < dcases[1].seq)); // the first case's history does not include the second request
+  assert.ok(!dcases[0].history.some((h) => h.type === 'DeductionEntered' && h.payload.amountPaise === 180000));
+  assert.ok(dcases[0].resolvedAt, 'accepted case has a resolution time');
+  step('Gold DRS: each case keeps its own amounts and history; an accepted case has its resolution time');
 
   // Scale photos: shop sign-in, or the exchange's own token in a header only. Nobody else can fetch them by hash.
   const frameHash = (await call('GET', `/api/tx/${t8.txId}`, { token: t8.jToken })).b.events.find((e) => e.payload && e.payload.frameHash).payload.frameHash;
