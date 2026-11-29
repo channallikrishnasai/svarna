@@ -95,6 +95,7 @@ Each witness file is a digest of the last event hash of every exchange on that d
 
 ## Known gaps
 
+- Production HTTPS: the counter runs on plain HTTP, so the session cookie is not marked Secure by default. Set `SECURE_COOKIES=1` when the site is served over HTTPS. Over plain HTTP on a LAN address, browsers then refuse the cookie, so do not set it there. Public deployment needs HTTPS in front of the server; passing CI does not show that the deployment is secure.
 - The daily witness is published to a public repository in the shop's own GitHub account. That is not independent control: independent publication needs a third party to hold the file.
 - Kannada voice templates need review by a native speaker before use.
 - Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.

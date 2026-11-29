@@ -17,6 +17,8 @@ import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked,
 const USERS_FILE = path.join(process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'users.json');
 const webSessions = new Map(); // cookie token -> { user, exp }
 const SESSION_MS = 12 * 3600_000;
+// Set SECURE_COOKIES=1 when the site is served over HTTPS: the browser then sends the session cookie only over HTTPS.
+const COOKIE_SECURE = process.env.SECURE_COOKIES === '1' ? '; Secure' : '';
 function authUser(req) {
   const m = /(?:^|;\s*)swarna=([0-9a-f]{64})/.exec(req.headers.cookie || '');
   const s = m && webSessions.get(m[1]);
@@ -786,13 +788,13 @@ async function api(req, res, url) {
     const t = crypto.randomBytes(32).toString('hex');
     webSessions.set(t, { user: name, exp: Date.now() + SESSION_MS });
     accessLog({ route: 'login', user: name, granted: true });
-    res.setHeader('set-cookie', `swarna=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
+    res.setHeader('set-cookie', `swarna=${t}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}${COOKIE_SECURE}`);
     return json(res, 200, { ok: true, user: name });
   }
   if (req.method === 'POST' && parts[1] === 'logout') {
     const m = /(?:^|;\s*)swarna=([0-9a-f]{64})/.exec(req.headers.cookie || '');
     if (m) webSessions.delete(m[1]);
-    res.setHeader('set-cookie', 'swarna=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+    res.setHeader('set-cookie', 'swarna=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0' + COOKIE_SECURE);
     return json(res, 200, { ok: true });
   }
   if (req.method === 'GET' && parts[1] === 'me') {
