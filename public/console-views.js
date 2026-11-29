@@ -1,0 +1,290 @@
+// Business views for the Partner Console. Every figure comes from the server's fold of the signed ledger.
+import { $, api, toast, esc } from '/ui.js';
+import { g, rs, when, short, pct, ids, timeline, pill, STATUS_CLASS, CASE_LABEL, CASE_CLASS, EVENT_LABEL, failMessage } from '/console-common.js';
+import { newExchange } from '/console-workspace.js';
+
+let me = { user: null, role: null };
+export const setMe = (m) => { me = m; };
+const isOwner = () => me.role === 'owner';
+const main = () => $('#view');
+
+// ---------- Overview ----------
+export async function viewOverview() {
+  const [d, an] = await Promise.all([api('dashboard/summary'), api('analytics?days=14')]);
+  const max = Math.max(1, ...an.buckets.map((b) => b.count));
+  main().innerHTML = `
+    <div class="page-head"><div><h1>Overview</h1><p class="mute">Today at this counter. Every figure is folded from the signed ledger.</p></div>
+      <button id="ovNew" class="newx-inline">+ New Gold Exchange</button></div>
+    <div class="kpis">
+      <div class="kpi"><span class="k">Today's transactions</span><span class="v">${d.todayCount}</span><span class="s">${d.totalCount} in total</span></div>
+      <div class="kpi"><span class="k">Gold weight processed</span><span class="v">${g(d.totalGoldMg)}</span><span class="s">today ${g(d.todayGoldMg)}</span></div>
+      <div class="kpi"><span class="k">Total offers</span><span class="v">${esc(rs(d.offersPaise))}</span><span class="s">latest offer per exchange</span></div>
+      <div class="kpi ${d.pendingReviews ? 'attn' : ''}"><span class="k">Pending reviews</span><span class="v">${d.pendingReviews}</span><a class="s" href="#drs">Open Gold DRS →</a></div>
+    </div>
+    <div class="split">
+      <section class="panel"><h2>Daily volume, last 14 days</h2>
+        <div class="chart" role="img" aria-label="Exchanges per day for the last 14 days">${an.buckets.map((b) =>
+          `<div class="bar-col" title="${esc(b.date)}: ${b.count} exchange(s)"><div class="bar" style="height:${Math.round((b.count / max) * 100)}%"></div><span class="bar-n">${b.count}</span><span class="bar-d">${esc(b.date.slice(8))}</span></div>`).join('')}
+        </div>
+        <p class="small mute">Average deduction: <b>${pct(an.avgDeductionPct)}</b> of gold value across all exchanges.</p></section>
+      <section class="panel"><h2>Recent transactions</h2>${txTable(d.recent)}<p><a href="#transactions">All transactions →</a></p></section>
+    </div>`;
+  $('#ovNew').onclick = newExchange;
+}
+
+function txTable(rows) {
+  if (!rows.length) return '<p class="mute">No exchanges recorded yet. Start one with “New Gold Exchange”.</p>';
+  return `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Exchange</th><th>Weight</th><th>Offer</th><th>Status</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td>${esc(r.receiptNo || ids(r.txId))}<br><span class="mute small">${esc(when(r.startedAt))}</span></td><td>${r.grams === null ? '—' : esc(g(r.grams))}</td>
+      <td>${r.offerPaise === null ? '—' : esc(rs(r.offerPaise))}</td><td>${pill(r.status, STATUS_CLASS[r.status])}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+// ---------- Transactions ----------
+export async function viewTransactions() {
+  main().innerHTML = `
+    <div class="page-head"><div><h1>Transactions</h1><p class="mute">Search and open any exchange. Details show the valuation and the signed timeline.</p></div></div>
+    <div class="filters">
+      <input id="q" type="search" placeholder="Search shop, exchange or receipt number" aria-label="Search transactions">
+      <select id="stF" aria-label="Filter by status">
+        <option value="">All statuses</option>${['Completed', 'Awaiting decision', 'In progress', 'Review', 'Declined'].map((s) => `<option>${s}</option>`).join('')}
+      </select>
+    </div>
+    <div class="split">
+      <section class="panel" id="txList"></section>
+      <section class="panel" id="txDetail"><p class="mute">Select an exchange to see its details.</p></section>
+    </div>`;
+  const load = async () => {
+    const q = encodeURIComponent($('#q').value.trim()), s = encodeURIComponent($('#stF').value);
+    const { rows } = await api(`transactions?q=${q}&status=${s}`);
+    $('#txList').innerHTML = rows.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Exchange</th><th>Shop</th><th>Weight</th><th>Offer</th><th>Status</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr class="click" data-id="${esc(r.txId)}" tabindex="0"><td>${esc(r.receiptNo || ids(r.txId))}<br><span class="mute small">${esc(when(r.startedAt))}</span></td>
+        <td>${esc(r.shop || '—')}${r.demo ? ' <span class="mute small">(demo)</span>' : ''}</td><td>${r.grams === null ? '—' : esc(g(r.grams))}</td>
+        <td>${r.offerPaise === null ? '—' : esc(rs(r.offerPaise))}</td><td>${pill(r.status, STATUS_CLASS[r.status])}${r.pendingCases ? ` <span class="small">· ${r.pendingCases} DRS</span>` : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="mute">No exchanges match.</p>';
+    document.querySelectorAll('tr.click').forEach((tr) => { tr.onclick = () => showTx(tr.dataset.id); tr.onkeydown = (e) => e.key === 'Enter' && showTx(tr.dataset.id); });
+  };
+  $('#q').oninput = debounce(load, 200);
+  $('#stF').onchange = load;
+  await load();
+  const open = sessionStorage.getItem('swarna.openTx');
+  if (open) { sessionStorage.removeItem('swarna.openTx'); showTx(open); }
+}
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+async function showTx(id) {
+  const d = await api('transactions/' + id);
+  const s = d.summary;
+  $('#txDetail').innerHTML = `
+    <h2>${esc(s.receiptNo || ids(id))} · ${esc(s.shop || '')}</h2>
+    <p>${pill(s.status, STATUS_CLASS[s.status])} <span class="mute small">${esc(when(s.startedAt))}</span></p>
+    <table class="kv">
+      <tr><td>Gross weight</td><td>${s.grams === null ? '—' : esc(g(s.grams))}</td></tr>
+      <tr><td>Gold value</td><td>${s.goldPaise === null ? '—' : esc(rs(s.goldPaise))}</td></tr>
+      <tr><td>Final offer</td><td>${s.offerPaise === null ? '—' : esc(rs(s.offerPaise))}</td></tr>
+      <tr><td>Average deduction</td><td>${pct(s.deductionPct)}</td></tr>
+    </table>
+    <h3>Valuation breakdown</h3>
+    <table class="kv">${d.lines.map((l) => `<tr class="${l.flag ? 'flagged-row' : ''}"><td>${esc(l.label)}<br><span class="mute small">${esc(l.source)}</span></td><td>${esc(lineText(l))}</td></tr>`).join('') || '<tr><td class="mute">No inputs yet.</td></tr>'}</table>
+    <h3>Source reconciliation</h3>
+    ${reconTable(d.reconciliation)}
+    <h3>Gold DRS</h3>
+    ${d.cases.length ? d.cases.map((c) => `<p>${esc(c.name)}: ${pill(CASE_LABEL[c.status], CASE_CLASS[c.status])}</p>`).join('') : '<p class="mute">No requests.</p>'}
+    <details><summary>Signed event timeline (${d.events.length})</summary><ol class="chain">${timeline(d.events)}</ol></details>`;
+}
+function lineText(l) {
+  if (l.unit === 'mg') return g(l.value);
+  if (l.unit === 'ug') return fmt(l.value);
+  if (l.unit === 'paise') return rs(l.value);
+  if (l.unit === '‰') return l.value + '/1000';
+  return String(l.value);
+}
+const fmt = (ug) => (ug / 1e6).toFixed(3) + ' g';
+function reconTable(r) {
+  if (!r.rows.length) return '<p class="mute">No gross weight recorded.</p>';
+  return `<table class="kv">${r.rows.map((x) => `<tr><td>${esc(x.source)}${x.byHand ? ' <span class="mute small">(by hand)</span>' : ''}</td><td>${esc(g(x.valueMg))}</td></tr>`).join('')}</table>
+    <p class="${r.status === 'review' ? 'warn' : 'small mute'}">${r.status === 'review'
+      ? `Discrepancy of ${esc(g(r.diffMg))} between sources. Require human review. This is not a finding of fraud.`
+      : r.status === 'agrees' ? 'Sources agree within 0.050 g.' : 'Only one source so far.'}</p>`;
+}
+
+// ---------- Gold Intelligence ----------
+let intelTab = 'doc';
+export async function viewIntelligence() {
+  const [intel, list] = await Promise.all([api('intelligence'), api('transactions')]);
+  const tabs = [['doc', 'Document Intelligence'], ['scale', 'Scale Intelligence'], ['recon', 'Evidence Reconciliation'], ['anom', 'Anomalies']];
+  main().innerHTML = `
+    <div class="page-head"><div><h1>Gold Intelligence</h1><p class="mute">Readers propose; people confirm. Anomalies are prompts for review, never accusations.</p></div></div>
+    <div class="tabs" role="tablist">${tabs.map(([k, t]) => `<button role="tab" aria-selected="${intelTab === k}" data-t="${k}" class="${intelTab === k ? 'on' : 'ghost'}">${esc(t)}</button>`).join('')}</div>
+    <section class="panel" id="intelBody"></section>`;
+  document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { intelTab = b.dataset.t; viewIntelligence(); });
+  const body = $('#intelBody');
+  if (intelTab === 'doc') {
+    body.innerHTML = intel.documentReadings.length ? `<p class="small mute">Bill images are not kept. Only the document's hash is recorded, so the bill itself stays with the shop.</p>
+      <div class="table-wrap"><table class="grid-t"><thead><tr><th>When</th><th>Shop</th><th>Gross from bill</th><th>Document hash</th><th>Confirmed</th></tr></thead><tbody>
+      ${intel.documentReadings.map((r) => `<tr><td>${esc(when(r.ts))}</td><td>${esc(r.shop || '')}</td><td>${esc(g(r.valueMg))}</td><td><code>${esc(short(r.docHash))}</code></td><td>by operator</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="mute">No bill values recorded yet. Use Document Intelligence in the workspace.</p>';
+  } else if (intelTab === 'scale') {
+    body.innerHTML = intel.scaleReadings.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Frame</th><th>When</th><th>Reading</th><th>Confidence</th><th>Operator</th></tr></thead><tbody>
+      ${intel.scaleReadings.map((r) => `<tr><td>${r.frameHash ? `<img class="thumb" alt="Captured scale display" src="/api/frame/${esc(r.frameHash)}">` : '—'}</td>
+        <td>${esc(when(r.ts))}</td><td>${esc(g(r.valueMg))}</td><td>${r.confidencePct === null ? '—' : r.confidencePct + '%'}</td>
+        <td>${r.byHand ? 'confirmed by hand' : 'accepted reading'}</td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="mute">No scale readings yet.</p>';
+  } else if (intelTab === 'recon') {
+    const withGross = list.rows.filter((r) => r.grams !== null);
+    body.innerHTML = withGross.length ? `<label for="reconTx">Exchange</label><select id="reconTx">${withGross.map((r) => `<option value="${esc(r.txId)}">${esc(r.receiptNo || ids(r.txId))} · ${esc(r.shop || '')}</option>`).join('')}</select><div id="reconOut"></div>` : '<p class="mute">No exchanges with a gross weight yet.</p>';
+    const show = async () => { const d = await api('transactions/' + $('#reconTx').value); $('#reconOut').innerHTML = reconTable(d.reconciliation); };
+    if (withGross.length) { $('#reconTx').onchange = show; await show(); }
+  } else {
+    body.innerHTML = intel.items.length ? `<ul class="anom">${intel.items.map((i) => `<li><span class="pill warn-pill">${esc(i.kind)}</span> ${esc(i.text)}${i.txId ? ` <a href="#transactions" data-tx="${esc(i.txId)}">Open exchange →</a>` : ''}</li>`).join('')}</ul>
+      <p class="small mute">Each item is a reason to look. Weights from different sources can differ, and a high deduction can have a valid reason.</p>` : '<p class="mute">Nothing unusual found in the recorded exchanges.</p>';
+    body.querySelectorAll('a[data-tx]').forEach((a) => a.onclick = () => sessionStorage.setItem('swarna.openTx', a.dataset.tx));
+  }
+}
+
+// ---------- Gold DRS centre ----------
+let drsFilter = 'open', drsKey = null;
+const DRS_TABS = [['open', 'Open'], ['awaiting_jeweller', 'Awaiting jeweller'], ['awaiting_customer', 'Awaiting customer'], ['escalated', 'Escalated'], ['resolved', 'Resolved']];
+export async function viewDrs() {
+  const { cases } = await api('drs/cases');
+  const open = cases.filter((c) => c.status !== 'resolved');
+  const shown = drsFilter === 'open' ? open : cases.filter((c) => c.status === drsFilter);
+  main().innerHTML = `
+    <div class="page-head"><div><h1>Gold DRS</h1><p class="mute">Dispute Resolution Centre. Each case keeps its full history; resolutions are recorded as signed events and cannot be edited.</p></div></div>
+    <div class="tabs" role="tablist">${DRS_TABS.map(([k, t]) => `<button role="tab" aria-selected="${drsFilter === k}" data-f="${k}" class="${drsFilter === k ? 'on' : 'ghost'}">${esc(t)} (${k === 'open' ? open.length : cases.filter((c) => c.status === k).length})</button>`).join('')}</div>
+    <div class="split">
+      <section class="panel" id="caseList">${shown.length ? `<ul class="case-list">${shown.map((c) => `<li><button class="case-btn ${drsKey === key(c) ? 'on' : ''}" data-k="${esc(key(c))}">
+          <span><b>${esc(c.name === 'refining' ? 'Refining charge' : c.name === 'testing' ? 'Testing charge' : c.name)}</b> · ${esc(c.shop || '')}</span>
+          <span class="small mute">${esc(when(c.requestedAt))} · difference ${esc(rs(c.differencePaise ?? 0))}</span>
+          ${pill(CASE_LABEL[c.status], CASE_CLASS[c.status])}</button></li>`).join('')}</ul>` : '<p class="mute">No cases in this view.</p>'}</section>
+      <section class="panel" id="caseBody"><p class="mute">Select a case to review the evidence.</p></section>
+    </div>`;
+  document.querySelectorAll('.tabs button').forEach((b) => b.onclick = () => { drsFilter = b.dataset.f; drsKey = null; viewDrs(); });
+  document.querySelectorAll('.case-btn').forEach((b) => b.onclick = () => { drsKey = b.dataset.k; renderCase(cases.find((c) => key(c) === b.dataset.k)); document.querySelectorAll('.case-btn').forEach((x) => x.classList.toggle('on', x === b)); });
+  const sel = cases.find((c) => key(c) === drsKey) || (shown.length === 1 ? shown[0] : null);
+  if (sel) { drsKey = key(sel); renderCase(sel); }
+}
+const key = (c) => c.txId + ':' + c.seq;
+function renderCase(c) {
+  const nm = c.name === 'refining' ? 'Refining charge' : c.name === 'testing' ? 'Testing charge' : c.name;
+  const done = c.status === 'resolved' || c.status === 'escalated';
+  $('#caseBody').innerHTML = `
+    <h2>${esc(nm)} · ${esc(c.shop || '')}</h2>
+    <p>${pill(CASE_LABEL[c.status], CASE_CLASS[c.status])}</p>
+    <h3>Amounts</h3>
+    <table class="kv">
+      <tr><td>Original posted charge</td><td>${esc(rs(c.posted ?? 0))}</td></tr>
+      <tr><td>Actual entered charge</td><td>${esc(rs(c.entered ?? 0))}</td></tr>
+      <tr><td>Difference</td><td class="${c.differencePaise > 0 ? 'bad' : ''}">${esc(rs(c.differencePaise ?? 0))}</td></tr>
+    </table>
+    <h3>Supporting evidence</h3>
+    <ol class="chain">${c.history.map((h) => `<li><span class="seq">#${h.seq}</span><div><b>${esc(EVENT_LABEL[h.type] || h.type)}</b> <span class="mute">${esc(h.actor)} · ${esc(new Date(h.ts).toLocaleString('en-IN'))}</span><br><code>hash ${esc(h.hash)}</code></div></li>`).join('')}</ol>
+    <h3>Customer complaint</h3>
+    <p>${esc(c.complaint)} <span class="mute small">${esc(when(c.requestedAt))}</span></p>
+    <h3>Jeweller explanation</h3>
+    ${c.explanation ? `<p class="explain">${esc(c.explanation)}</p><p class="mute small">Recorded ${esc(when(c.respondedAt))}</p>` : ''}
+    ${c.status === 'awaiting_jeweller' ? `<label for="explain">Explain this deduction (the customer will see it in the review)</label>
+      <textarea id="explain" rows="3" maxlength="500" placeholder="For example: the posted refining charge was applied to the gross weight as agreed."></textarea>
+      <p><button id="saveExplain">Save explanation</button></p>` : ''}
+    <h3>Final resolution</h3>
+    ${done ? `<p><b>${esc(outcomeText(c.outcome))}</b>${c.note ? ` — ${esc(c.note)}` : ''}</p><p class="mute small">Recorded ${esc(when(c.resolvedAt))}</p>` : ''}
+    ${c.status === 'awaiting_customer' ? `<p class="small mute">To correct the amount, enter the corrected deduction in the transaction workspace first, then record the outcome here.</p>
+      <label for="outcome">Outcome</label><select id="outcome"><option value="corrected">Corrected</option><option value="explained">Explained, no change</option><option value="escalated">Escalate</option></select>
+      <label for="note">Note (optional)</label><textarea id="note" rows="2" maxlength="500"></textarea>
+      <p><button id="saveResolve">Record resolution</button></p>` : ''}
+    ${c.status === 'awaiting_jeweller' ? '<p class="small mute">The outcome can be recorded once the explanation is saved.</p>' : ''}
+    <h3>Review history</h3>
+    <p class="small mute">Append-only. Every entry carries the previous entry's hash.</p>
+    <ol class="chain">${c.history.slice().reverse().map((h) => `<li><span class="seq">#${h.seq}</span><div>${esc(EVENT_LABEL[h.type] || h.type)} <span class="mute">${esc(h.actor)}</span></div></li>`).join('')}</ol>`;
+  const post = async (action, body) => {
+    try { await api(`drs/${c.txId}/${action}`, { body: { name: c.name, ...body } }); toast('Recorded.'); viewDrs(); }
+    catch (e) { toast(e.message, 'err'); }
+  };
+  const ex = $('#saveExplain'); if (ex) ex.onclick = () => post('respond', { text: $('#explain').value });
+  const rv = $('#saveResolve'); if (rv) rv.onclick = () => post('resolve', { outcome: $('#outcome').value, note: $('#note').value });
+}
+const outcomeText = (o) => ({ corrected: 'Corrected', explained: 'Explained, no change', escalated: 'Escalated for a person to decide' }[o] || o);
+
+// ---------- Gold Register (owner only) ----------
+let regToken = null;
+export async function viewRegister() {
+  if (!isOwner()) { main().innerHTML = '<div class="panel"><h2>Owner only</h2><p class="mute">Only an owner can open the Gold Register.</p></div>'; return; }
+  if (!regToken) regToken = (await api('register/session')).token;
+  const led = await api('register/ledger', { token: regToken });
+  const stock = led.stock, karigars = led.karigars;
+  const inStock = stock.filter((s) => s.status === 'in stock');
+  main().innerHTML = `
+    <div class="page-head"><div><h1>Gold Register</h1><p class="mute">Inventory, karigar balances and audit. Records are appended, never edited.</p></div></div>
+    <section class="panel"><h2>Inventory</h2>
+      ${stock.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>HUID</th><th>Item</th><th>Weight</th><th>Purity</th><th>Added</th><th>Status</th></tr></thead><tbody>
+        ${stock.map((s) => `<tr><td><code>${esc(s.huid)}</code></td><td>${esc(s.item)}</td><td>${esc(g(s.mg))}</td><td>${esc(s.fineness)}/1000</td><td>${esc(when(s.ts))}</td><td>${s.status === 'in stock' ? pill('In stock', 'ok-pill') : pill('Sold', '')}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="mute">No items yet.</p>'}
+      <div class="split">
+        <div><h3>Add item</h3>
+          <label for="hu">HUID</label><input id="hu" maxlength="6" placeholder="6 letters or digits">
+          <label for="it">Item</label><input id="it" maxlength="60" placeholder="Necklace, 22K">
+          <div class="row"><div><label for="gr">Weight (g)</label><input id="gr" type="number" step="0.001" min="0.001"></div>
+          <div><label for="fn">Fineness</label><select id="fn"><option>916</option><option>750</option><option>585</option><option>999</option><option>875</option></select></div></div>
+          <p><button id="addItem">Add to inventory</button></p></div>
+        <div><h3>Mark sold</h3>
+          ${inStock.length ? `<label for="sold">Item</label><select id="sold">${inStock.map((s) => `<option value="${esc(s.huid)}">${esc(s.huid)} · ${esc(s.item)}</option>`).join('')}</select>
+          <p><button class="ghost" id="markSold">Mark as sold</button></p>` : '<p class="mute">Nothing in stock.</p>'}</div>
+      </div></section>
+    <section class="panel"><h2>Karigar management</h2>
+      ${karigars.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Karigar</th><th>Issued</th><th>Returned</th><th>Scrap</th><th>Loss</th><th>Balance</th></tr></thead><tbody>
+        ${karigars.map((k) => `<tr><td>${esc(k.karigar)}</td><td>${esc(g(k.issuedMg))}</td><td>${esc(g(k.returnedMg))}</td><td>${esc(g(k.scrapMg))}</td>
+          <td>${esc(g(k.lossMg))} (${k.lossPct}%) ${k.flag ? pill('Review', 'warn-pill') : ''}</td><td>${esc(g(k.issuedMg - k.returnedMg - k.scrapMg))}</td></tr>`).join('')}
+        </tbody></table></div><p class="small mute">Loss band ${led.bandPct}%: a loss above it is a prompt to review, not a finding.</p>` : '<p class="mute">No gold issued to karigars yet.</p>'}
+      <div class="split">
+        <div><h3>Issue gold</h3><label for="kn">Karigar</label><input id="kn" maxlength="40"><label for="kg">Weight (g)</label><input id="kg" type="number" step="0.001" min="0.001"><p><button id="issue">Issue</button></p></div>
+        <div><h3>Record return</h3>${karigars.length ? `<label for="rk">Karigar</label><select id="rk">${karigars.map((k) => `<option>${esc(k.karigar)}</option>`).join('')}</select>
+          <label for="rg">Finished weight (g)</label><input id="rg" type="number" step="0.001" min="0.001"><label for="rs">Scrap (g)</label><input id="rs" type="number" step="0.001" min="0">
+          <p><button id="ret">Record return</button></p>` : '<p class="mute">Issue gold first.</p>'}</div>
+      </div></section>
+    <section class="panel"><h2>Audit</h2>
+      <p class="small mute">Shop sign-ins and staff changes. Passwords and session ids are never recorded.</p>
+      <div id="auditBox"><p class="mute">Loading…</p></div></section>`;
+  const reg = (type, payload) => api('register/events', { token: regToken, body: { type, payload, cid: crypto.randomUUID() } })
+    .then(() => { toast('Recorded.'); viewRegister(); }).catch((e) => toast(e.message, 'err'));
+  const mg = (id) => Math.round(Number($(id).value) * 1000);
+  $('#addItem').onclick = () => reg('StockAdded', { huid: $('#hu').value.trim(), item: $('#it').value, mg: mg('#gr'), fineness: +$('#fn').value });
+  const ms = $('#markSold'); if (ms) ms.onclick = () => reg('StockSold', { huid: $('#sold').value });
+  $('#issue').onclick = () => reg('KarigarIssued', { karigar: $('#kn').value, mg: mg('#kg') });
+  const rt = $('#ret'); if (rt) rt.onclick = () => reg('KarigarReturned', { karigar: $('#rk').value, mg: mg('#rg'), scrapMg: mg('#rs') });
+  loadAudit();
+}
+async function loadAudit() {
+  try {
+    const { rows } = await api('access?route=staff');
+    $('#auditBox').innerHTML = rows.length ? `<ol class="chain">${rows.slice(0, 50).map((r) => `<li><span class="seq">·</span><div>${esc(r.action)} <span class="mute">${esc(r.user || '')} by ${esc(r.by || '')} · ${esc(new Date(r.ts).toLocaleString('en-IN'))}</span></div></li>`).join('')}</ol>` : '<p class="mute">No staff changes recorded.</p>';
+  } catch (e) { $('#auditBox').innerHTML = `<p class="mute">${esc(e.message)}</p>`; }
+}
+
+// ---------- Reports ----------
+export async function viewReports() {
+  const an = await api('analytics?days=30');
+  main().innerHTML = `
+    <div class="page-head"><div><h1>Reports</h1><p class="mute">Downloads are CSV files, opened in any spreadsheet. Figures match the ledger at the moment of download.</p></div></div>
+    <section class="panel"><h2>Export</h2>
+      <p><a class="btn" href="/api/reports/export?type=transactions" download>Transactions (CSV)</a>
+      ${isOwner() ? ' <a class="btn ghost" href="/api/reports/export?type=stock" download>Inventory (CSV)</a> <a class="btn ghost" href="/api/reports/export?type=karigar" download>Karigar ledger (CSV)</a>' : ''}</p>
+      ${isOwner() ? '' : '<p class="small mute">Inventory and karigar reports are for owners.</p>'}</section>
+    <section class="panel"><h2>Last 30 days</h2>
+      <p>Average deduction <b>${pct(an.avgDeductionPct)}</b> of gold value. ${Object.entries(an.byStatus).map(([k, v]) => `${esc(k)}: ${v}`).join(' · ') || 'No exchanges yet.'}</p>
+      <div class="table-wrap"><table class="grid-t"><thead><tr><th>Date</th><th>Exchanges</th><th>Gold weight</th><th>Offers</th></tr></thead><tbody>
+      ${an.buckets.filter((b) => b.count).map((b) => `<tr><td>${esc(b.date)}</td><td>${b.count}</td><td>${esc(g(b.grams))}</td><td>${esc(rs(b.offersPaise))}</td></tr>`).join('') || '<tr><td colspan="4" class="mute">No exchanges in this period.</td></tr>'}
+      </tbody></table></div></section>`;
+}
+
+// ---------- Notifications ----------
+export async function loadNotifications() {
+  const { rows } = await api('notifications');
+  const seen = +localStorage.getItem('swarna.notesSeen') || 0;
+  const fresh = rows.filter((r) => Date.parse(r.ts) > seen).length;
+  const n = $('#bellN'); n.hidden = !fresh; n.textContent = fresh;
+  return rows;
+}
+export function renderNotes(rows) {
+  $('#notes').innerHTML = rows.length ? `<ul>${rows.slice(0, 15).map((r) => `<li><span class="mute small">${esc(when(r.ts))}</span><br>${esc(r.text)}</li>`).join('')}</ul>` : '<p class="mute">No notifications yet.</p>';
+}
+export { failMessage };

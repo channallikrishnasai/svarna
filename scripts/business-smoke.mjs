@@ -1,0 +1,101 @@
+// Partner Console views over HTTP on a throwaway data folder: one exchange, one flagged deduction,
+// one Gold DRS case worked to resolution, then every dashboard view is checked against it.
+//   node scripts/business-smoke.mjs
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-biz-'));
+const PORT = 4000 + Math.floor(Math.random() * 90);
+const BASE = `http://127.0.0.1:${PORT}`;
+
+const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR, LENDER_KEY: 'x' }, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
+let cookie = '';
+async function call(method, p, { body, token } = {}) {
+  const r = await fetch(BASE + p, { method, headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}), ...(token ? { 'x-token': token } : {}) }, body: body && JSON.stringify(body) });
+  const set = r.headers.get('set-cookie'); if (set && set.startsWith('swarna=') && !set.startsWith('swarna=;')) cookie = set.split(';')[0];
+  const text = r.headers.get('content-type')?.includes('json') ? null : await r.text();
+  return { s: r.status, b: text === null ? await r.json().catch(() => ({})) : text };
+}
+const step = (name) => console.log('  ✓ ' + name);
+
+try {
+  for (let i = 0; i < 50 && !log.includes('SWARNA running'); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.ok(log.includes('SWARNA running'), 'server did not start:\n' + log);
+
+  // Owner, sign-in, one exchange (charges posted: refining ₹1,000, testing ₹500).
+  assert.equal((await call('POST', '/api/setup', { body: { username: 'owner1', password: 'biz-owner-pass' } })).s, 200);
+  assert.equal((await call('POST', '/api/login', { body: { username: 'owner1', password: 'biz-owner-pass' } })).s, 200);
+  const tx = await call('POST', '/api/tx', { body: { shop: 'Test Jewellers', refiningPaise: 100000, testingPaise: 50000 } });
+  assert.equal(tx.s, 200); const { txId, jToken, cToken } = tx.b;
+  const J = (type, payload) => call('POST', `/api/tx/${txId}/events`, { token: jToken, body: { type, payload } });
+  const C = (type, payload) => call('POST', `/api/tx/${txId}/events`, { token: cToken, body: { type, payload } });
+  assert.equal((await J('MeasurementRecorded', { field: 'gross', valueMg: 20000, source: 'manual' })).s, 200);
+  assert.equal((await J('MeasurementRecorded', { field: 'stones', valueMg: 2000, source: 'manual' })).s, 200);
+  assert.equal((await J('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark' })).s, 200);
+  assert.equal((await J('RateRecorded', { ratePaise: 1300000 })).s, 200);
+  assert.equal((await J('DeductionEntered', { name: 'refining', amountPaise: 150000 })).s, 200); // above posted → flag
+  assert.equal((await J('DeductionEntered', { name: 'testing', amountPaise: 40000 })).s, 200);
+  assert.equal((await J('ValuationGenerated', {})).s, 200);
+  assert.equal((await C('DRSRequested', { name: 'refining' })).s, 200);
+  step('one exchange with a flagged deduction and a customer DRS request');
+
+  // Views before any response: one case awaiting the jeweller.
+  let sum = (await call('GET', '/api/dashboard/summary')).b;
+  assert.equal(sum.totalCount, 1); assert.equal(sum.pendingReviews, 1); assert.equal(sum.recent[0].status, 'Review');
+  let cases = (await call('GET', '/api/drs/cases')).b.cases;
+  assert.equal(cases.length, 1); assert.equal(cases[0].status, 'awaiting_jeweller');
+  assert.equal(cases[0].posted, 100000); assert.equal(cases[0].entered, 150000); assert.equal(cases[0].differencePaise, 50000);
+  step('dashboard and DRS cases show the request with posted, entered and difference');
+
+  // Ordering rules: no resolution before an explanation; short text refused.
+  assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'explained' } })).s, 400);
+  assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'x' } })).s, 400);
+  assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'Refining rate per the bill, customer agreed.' } })).s, 200);
+  assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'corrected', note: 'Charge corrected to posted rate.' } })).s, 200);
+  step('DRS order enforced: explanation first, then resolution');
+
+  cases = (await call('GET', '/api/drs/cases?status=resolved')).b.cases;
+  assert.equal(cases.length, 1); assert.equal(cases[0].outcome, 'corrected');
+  assert.equal(cases[0].history.at(-1).type, 'DRSResolved'); // immutable history ends with the resolution
+  assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'explained' } })).s, 400);
+  step('closed case cannot be changed; history is kept');
+
+  // Transaction detail: lines, reconciliation across sources.
+  const det = (await call('GET', `/api/transactions/${txId}`)).b;
+  assert.equal(det.lines.find((l) => l.key === 'gross').value, 20000);
+  assert.equal(det.reconciliation.status, 'single source');
+  assert.equal((await call('GET', '/api/transactions/nope')).s, 400); // not found, same as other tx routes
+  step('transaction detail returns valuation lines and reconciliation');
+
+  // Analytics, notifications, intelligence, reports.
+  const an = (await call('GET', '/api/analytics?days=7')).b;
+  assert.equal(an.buckets.length, 7); assert.equal(an.buckets.at(-1).count, 1); assert.equal(an.byStatus.Review, 1);
+  assert.ok(an.avgDeductionPct > 0);
+  const notes = (await call('GET', '/api/notifications')).b.rows;
+  assert.ok(notes.some((n) => n.type === 'DRSResolved'));
+  const intel = (await call('GET', '/api/intelligence')).b;
+  assert.ok(intel.items.some((i) => i.kind === 'deduction'));
+  const csv = await call('GET', '/api/reports/export?type=transactions');
+  assert.ok(String(csv.b).startsWith('txId,shop,'));
+  assert.ok(String(csv.b).includes('Test Jewellers'));
+  assert.equal((await call('GET', '/api/reports/export?type=bogus')).s, 400);
+  step('analytics, notifications, intelligence and CSV report agree with the ledger');
+
+  // Signed out: business routes refuse.
+  assert.equal((await call('GET', '/api/dashboard/summary', { token: 'x' })).s, 200); // cookie still valid here
+  cookie = '';
+  assert.equal((await call('GET', '/api/dashboard/summary')).s, 401);
+  step('business views require a signed-in shop user');
+
+  console.log('\nbusiness views: all passed');
+} catch (e) {
+  console.error('FAILED:', e.message); console.error('--- server log ---\n' + log); process.exitCode = 1;
+} finally {
+  srv.kill(); fs.rmSync(DATA_DIR, { recursive: true, force: true });
+}

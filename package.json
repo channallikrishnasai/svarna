@@ -9,7 +9,8 @@
     "add-user": "node scripts/add-user.mjs",
     "reset-demo": "node scripts/reset-demo.mjs",
     "eval:ocr": "node scripts/eval-ocr.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "business": "node scripts/business-smoke.mjs"
   },
   "keywords": [],
   "type": "module",

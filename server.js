@@ -191,6 +191,191 @@ function customerEvent(txId, type, p) {
   need(false, 'type not allowed');
 }
 
+// ---- Business views (Partner Console): every number is folded from the signed ledger, nothing is stored as a counter ----
+const dayKey = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const sum = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
+const countBy = (rows, k) => rows.reduce((o, r) => ({ ...o, [r[k]]: (o[r[k]] || 0) + 1 }), {});
+const byNewest = (a, b) => (b.startedAt > a.startedAt ? 1 : b.startedAt < a.startedAt ? -1 : 0);
+function shopTxs() {
+  const out = [];
+  for (const [id, evs] of txs) {
+    if (id === 'register' || !evs.some((e) => e.type === 'TransactionCreated')) continue;
+    out.push({ txId: id, evs, s: valuate(evs) });
+  }
+  return out;
+}
+const shopTx = (id) => shopTxs().find((t) => t.txId === id) || null;
+
+// Gold DRS case = one DeductionFlagged-style customer request. Response and resolution must follow it in order.
+function drsCases(evs, s) {
+  const cases = [];
+  evs.forEach((ev, i) => {
+    if (ev.type !== 'DRSRequested') return;
+    const name = ev.payload.name;
+    let end = evs.length; // this case's events stop at the next request for the same deduction
+    for (let j = i + 1; j < evs.length; j++) if (evs[j].type === 'DRSRequested' && evs[j].payload.name === name) { end = j; break; }
+    const after = evs.slice(i + 1, end);
+    const resp = after.find((e) => e.type === 'DRSResponded' && e.payload.name === name);
+    const res = after.find((e) => e.type === 'DRSResolved' && e.payload.name === name);
+    const status = res ? (res.payload.outcome === 'escalated' ? 'escalated' : 'resolved') : resp ? 'awaiting_customer' : 'awaiting_jeweller';
+    const entered = s?.ded[name]?.amountPaise ?? null, posted = s?.posted?.[name] ?? null;
+    cases.push({ name, seq: ev.seq, requestedAt: ev.ts, complaint: 'Customer requested a Gold DRS review of this deduction.',
+      posted, entered, differencePaise: entered !== null && posted !== null ? entered - posted : null,
+      explanation: resp?.payload.text ?? null, respondedAt: resp?.ts ?? null,
+      outcome: res?.payload.outcome ?? null, note: res?.payload.note ?? null, resolvedAt: res?.ts ?? null, status,
+      history: evs.filter((e) => ['DeductionEntered', 'DeductionFlagged', 'DRSRequested', 'DRSResponded', 'DRSResolved'].includes(e.type) && e.payload.name === name).map((e) => ({ seq: e.seq, ts: e.ts, type: e.type, actor: e.actor, hash: e.hash, payload: e.payload })) });
+  });
+  return cases;
+}
+const isPending = (c) => c.status === 'awaiting_jeweller' || c.status === 'awaiting_customer' || c.status === 'escalated';
+
+function summaryOf({ txId, evs, s }) {
+  const cases = drsCases(evs, s), pendingCases = cases.filter(isPending).length;
+  let status;
+  if (s.receipt) status = s.receipt.outcome === 'accepted' ? 'Completed' : 'Declined';
+  else if (pendingCases || s.flags.length) status = 'Review';
+  else if (s.offer) status = 'Awaiting decision';
+  else status = 'In progress';
+  const ded = s.goldPaise !== null && s.offerPaise !== null ? s.goldPaise - s.offerPaise : null;
+  return { txId, shop: s.shop, demo: s.demo, startedAt: evs[0].ts, grams: s.m.gross ? s.m.gross.valueMg : null,
+    goldPaise: s.goldPaise, offerPaise: s.offer ? s.offer.offerPaise : null,
+    deductionPct: ded !== null && s.goldPaise ? Math.round((ded * 10000) / s.goldPaise) / 100 : null,
+    status, pendingCases, flags: s.flags.length, receiptNo: s.receipt?.receiptNo ?? null };
+}
+
+// Reconcile the same field across sources. A difference is a review prompt, never a fraud finding.
+function reconcile(evs) {
+  const latest = {};
+  for (const e of evs) if (e.type === 'MeasurementRecorded' && e.payload.field === 'gross') latest[e.payload.source] = e;
+  const label = { scale: 'Scale OCR', document: 'Previous bill', manual: 'Operator entry' };
+  const rows = Object.entries(latest).map(([source, e]) => ({ source: label[source] || source, valueMg: e.payload.valueMg, byHand: !!e.payload.byHand, confidencePct: e.payload.confidencePct ?? null, ts: e.ts }));
+  if (rows.length < 2) return { rows, diffMg: 0, status: 'single source' };
+  const vals = rows.map((r) => r.valueMg), diffMg = Math.max(...vals) - Math.min(...vals);
+  return { rows, diffMg, status: diffMg > 50 ? 'review' : 'agrees' };
+}
+
+const NOTE = {
+  DRSRequested: (p) => `Customer requested a Gold DRS review of ${p.name}`,
+  DeductionFlagged: (p) => `Deduction above posted charge: ${p.name}`,
+  DRSResponded: (p) => `Jeweller explanation recorded for ${p.name}`,
+  DRSResolved: (p) => `Gold DRS ${p.outcome} for ${p.name}`,
+  ReceiptIssued: (p) => `Receipt ${p.receiptNo} issued (${p.outcome})`,
+  OfferDeclined: () => 'Customer declined the offer',
+  OfferAccepted: () => 'Customer accepted the offer',
+};
+
+async function bizRoute(req, res, url, parts, who) {
+  const m = req.method, sub = parts[1];
+  const rows = () => shopTxs().map(summaryOf).sort(byNewest);
+  if (m === 'GET' && sub === 'dashboard') {
+    const all = rows(), today = dayKey(new Date().toISOString()), todays = all.filter((r) => dayKey(r.startedAt) === today);
+    return json(res, 200, { today, todayCount: todays.length, todayGoldMg: sum(todays, 'grams'), totalCount: all.length,
+      totalGoldMg: sum(all, 'grams'), offersPaise: sum(all, 'offerPaise'), pendingReviews: sum(all, 'pendingCases'), recent: all.slice(0, 5) });
+  }
+  if (m === 'GET' && sub === 'transactions' && parts.length === 2) {
+    const q = (url.searchParams.get('q') || '').toLowerCase(), st = url.searchParams.get('status') || '';
+    let list = rows();
+    if (q) list = list.filter((r) => [r.shop, r.txId, r.receiptNo].some((x) => (x || '').toLowerCase().includes(q)));
+    if (st) list = list.filter((r) => r.status === st);
+    return json(res, 200, { rows: list.slice(0, 300) });
+  }
+  if (m === 'GET' && sub === 'transactions' && parts.length === 3) {
+    const t = shopTx(parts[2]); need(t, 'not found');
+    return json(res, 200, { summary: summaryOf(t), lines: t.s.lines.map(({ ev, ...l }) => ({ ...l, ts: ev ? ev.ts : null })),
+      events: t.evs, cases: drsCases(t.evs, t.s), reconciliation: reconcile(t.evs) });
+  }
+  if (m === 'GET' && sub === 'drs' && parts[2] === 'cases') {
+    const cases = [];
+    for (const t of shopTxs()) for (const c of drsCases(t.evs, t.s)) cases.push({ txId: t.txId, shop: t.s.shop, ...c });
+    cases.sort((a, b) => (b.requestedAt > a.requestedAt ? 1 : -1));
+    const f = url.searchParams.get('status');
+    return json(res, 200, { cases: f ? cases.filter((c) => c.status === f) : cases });
+  }
+  if (m === 'POST' && sub === 'drs' && parts.length === 4) {
+    const t = shopTx(parts[2]); need(t, 'not found');
+    const p = await body(req);
+    const c = [...drsCases(t.evs, t.s)].reverse().find((x) => x.name === String(p.name || ''));
+    need(c, 'no Gold DRS request for this deduction');
+    need(!['resolved', 'escalated'].includes(c.status), 'this case is already closed');
+    if (parts[3] === 'respond') {
+      need(c.status === 'awaiting_jeweller', 'explanation already recorded');
+      const text = String(p.text || '').trim(); need(text.length >= 3 && text.length <= 500, 'explanation: 3–500 characters');
+      return json(res, 200, { ok: true, seq: append(t.txId, 'DRSResponded', 'jeweller', { name: c.name, text, by: who }).seq });
+    }
+    if (parts[3] === 'resolve') {
+      need(c.status === 'awaiting_customer', 'record the jeweller explanation first');
+      need(['corrected', 'explained', 'escalated'].includes(p.outcome), 'outcome: corrected, explained or escalated');
+      const note = String(p.note || '').trim().slice(0, 500);
+      return json(res, 200, { ok: true, seq: append(t.txId, 'DRSResolved', 'jeweller', { name: c.name, outcome: p.outcome, note, by: who }).seq });
+    }
+    return json(res, 404, { error: 'unknown' });
+  }
+  if (m === 'GET' && sub === 'analytics') {
+    const days = Math.min(365, Math.max(1, +url.searchParams.get('days') || 30)), all = rows(), buckets = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const k = dayKey(new Date(Date.now() - i * 86400000).toISOString()), inDay = all.filter((r) => dayKey(r.startedAt) === k);
+      buckets.push({ date: k, count: inDay.length, grams: sum(inDay, 'grams'), offersPaise: sum(inDay, 'offerPaise') });
+    }
+    const pcts = all.map((r) => r.deductionPct).filter((x) => x !== null);
+    return json(res, 200, { days, buckets, avgDeductionPct: pcts.length ? Math.round((pcts.reduce((a, b) => a + b, 0) / pcts.length) * 100) / 100 : null, byStatus: countBy(all, 'status') });
+  }
+  if (m === 'GET' && sub === 'notifications') {
+    const out = [];
+    for (const t of shopTxs()) for (const e of t.evs) if (NOTE[e.type]) out.push({ ts: e.ts, txId: t.txId, shop: t.s.shop, type: e.type, text: NOTE[e.type](e.payload) });
+    out.sort((a, b) => (b.ts > a.ts ? 1 : -1));
+    return json(res, 200, { rows: out.slice(0, 40) });
+  }
+  if (m === 'GET' && sub === 'intelligence') {
+    // Anomalies are prompts for a person to look. Each has a plain reason; none is a fraud label.
+    const items = [], scaleReadings = [], documentReadings = [], all = shopTxs();
+    const pcts = all.map((t) => summaryOf(t).deductionPct);
+    for (const t of all) {
+      for (const e of t.evs) {
+        if (e.type !== 'MeasurementRecorded' || e.payload.field !== 'gross') continue;
+        const row = { txId: t.txId, shop: t.s.shop, ts: e.ts, valueMg: e.payload.valueMg, confidencePct: e.payload.confidencePct ?? null, byHand: !!e.payload.byHand, frameHash: e.payload.frameHash ?? null, docHash: e.payload.docHash ?? null };
+        if (e.payload.source === 'scale') scaleReadings.push(row);
+        if (e.payload.source === 'document') documentReadings.push(row);
+      }
+      const rec = reconcile(t.evs);
+      if (rec.status === 'review') items.push({ kind: 'discrepancy', txId: t.txId, text: `Gross weight differs by ${(rec.diffMg / 1000).toFixed(3)} g between sources. Human review required.` });
+      for (const f of t.s.flags) items.push({ kind: 'deduction', txId: t.txId, text: `${f.name} deduction above the posted charge (${f.rule}).` });
+      const mine = pcts[all.indexOf(t)], others = pcts.filter((_, i) => i !== all.indexOf(t) && pcts[i] !== null);
+      if (mine !== null && others.length >= 3) {
+        const med = others.slice().sort((a, b) => a - b)[Math.floor(others.length / 2)];
+        if (med > 0 && mine > 2 * med) items.push({ kind: 'deduction-pattern', txId: t.txId, text: `Deduction ${mine}% is more than twice the median (${med}%) of other exchanges.` });
+      }
+      const g = t.s.m.gross?.valueMg, others2 = all.filter((x) => x !== t && x.s.m.gross).map((x) => x.s.m.gross.valueMg);
+      if (g && others2.length >= 3) {
+        const med = others2.slice().sort((a, b) => a - b)[Math.floor(others2.length / 2)];
+        if (g > 3 * med || g * 3 < med) items.push({ kind: 'weight', txId: t.txId, text: `Gross weight ${(g / 1000).toFixed(3)} g is far from the median of other exchanges.` });
+      }
+    }
+    const repeated = all.filter((t) => t.s.flags.length).length;
+    if (repeated >= 2) items.push({ kind: 'repeated', txId: null, text: `${repeated} exchanges have deductions above posted charges. Review the pattern.` });
+    scaleReadings.sort((a, b) => (b.ts > a.ts ? 1 : -1));
+    return json(res, 200, { items, scaleReadings: scaleReadings.slice(0, 100), documentReadings: documentReadings.slice(0, 100) });
+  }
+  if (m === 'GET' && sub === 'reports') {
+    const type = url.searchParams.get('type');
+    const csvCell = (v) => { let s = v == null ? '' : String(v); if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    let cols, data;
+    if (type === 'transactions') {
+      cols = ['txId', 'shop', 'startedAt', 'grams', 'goldRupees', 'offerRupees', 'deductionPct', 'status', 'receiptNo'];
+      data = rows().map((r) => ({ ...r, grams: r.grams === null ? '' : (r.grams / 1000).toFixed(3), goldRupees: r.goldPaise === null ? '' : r.goldPaise / 100, offerRupees: r.offerPaise === null ? '' : r.offerPaise / 100 }));
+    } else if (type === 'stock' || type === 'karigar') {
+      if (roleOf(loadUsers(USERS_FILE), who) !== 'owner') return json(res, 403, { error: 'Only an owner can export the register.' });
+      const rev = txs.get('register') || [];
+      if (type === 'stock') { cols = ['huid', 'item', 'grams', 'fineness', 'status', 'addedAt']; data = stockView(rev).map((s) => ({ ...s, grams: (s.mg / 1000).toFixed(3), addedAt: s.ts })); }
+      else { cols = ['karigar', 'issuedGrams', 'returnedGrams', 'scrapGrams', 'lossGrams', 'lossPct', 'flag']; data = karigarView(rev).map((k) => ({ karigar: k.karigar, issuedGrams: (k.issuedMg / 1000).toFixed(3), returnedGrams: (k.returnedMg / 1000).toFixed(3), scrapGrams: (k.scrapMg / 1000).toFixed(3), lossGrams: (k.lossMg / 1000).toFixed(3), lossPct: k.lossPct, flag: k.flag ? 'review' : '' })); }
+    } else return json(res, 400, { error: 'type must be transactions, stock or karigar' });
+    const csv = [cols.join(','), ...data.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\r\n') + '\r\n';
+    res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="swarna-${type}.csv"` });
+    return res.end(csv);
+  }
+  return json(res, 404, { error: 'unknown' });
+}
+const BIZ = new Set(['dashboard', 'transactions', 'drs', 'analytics', 'notifications', 'intelligence', 'reports']);
+
 // ---- HTTP ----
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
 const STATIC = [['/vendor/three/', 'node_modules/three/'], ['/vendor/@noble/', 'node_modules/@noble/'], ['/shared/', 'shared/'], ['/', 'public/']];
@@ -231,6 +416,11 @@ async function api(req, res, url) {
       for (const e of evs) if (e.type === 'RateRecorded' && (!rate || e.ts > rate.asOf)) rate = { ratePaise: e.payload.ratePaise, asOf: e.ts };
     }
     return json(res, 200, { exchanges, receipts, rate24kPerGramPaise: rate?.ratePaise ?? null, rateAsOf: rate?.asOf ?? null });
+  }
+  if (BIZ.has(parts[1])) {
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    return await bizRoute(req, res, url, parts, who);
   }
   if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, scaleReader: !!process.env.SCALE_READER_URL });
   if (req.method === 'GET' && parts[1] === 'qr') {

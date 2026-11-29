@@ -7,63 +7,38 @@
 <meta name="theme-color" content="#0b0906">
 <title>SWARNA · Partner Console</title>
 <link rel="stylesheet" href="/style.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+<script type="importmap">{"imports":{"@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
 </head>
-<body>
-<canvas class="bg" id="bg" aria-hidden="true" style="opacity:.45"></canvas>
-<header class="top"><a class="brand" href="/">SWARNA</a><b>Partner Console</b><span class="demo-badge">DEMO RATE · SAMPLE PIECE</span><span id="status" class="status">no session</span><span id="who" class="who"></span><span id="pending" class="status live">all synced</span><a class="btn ghost" href="/register.html" id="registerLink" hidden>Register</a><a class="btn ghost" href="/staff.html">Staff</a><button class="ghost" id="logout">Sign out</button></header>
-<main class="grid console">
-  <section class="panel" id="setup">
-    <h2>1 · Post and freeze shop charges</h2>
-    <p class="mute small">Charges are frozen before testing starts. The customer sees the timestamp.</p>
-    <label for="shop">Shop name</label><input id="shop" value="Demo Jewellers, Mysuru">
-    <div class="row"><div><label for="pRef">Refining (₹)</label><input id="pRef" type="number" min="0" value="1000"></div>
-      <div><label for="pTest">Testing (₹)</label><input id="pTest" type="number" min="0" value="500"></div></div>
-    <p><button id="start">Freeze charges &amp; open session</button></p>
-  </section>
-
-  <section class="panel" id="session" hidden>
-    <h2>Customer joins here</h2>
-    <div id="frozen" class="banner"></div>
-    <div class="qr" id="qr"></div>
-    <p class="small mute" style="text-align:center">Scan with the customer's phone (same Wi-Fi or hotspot). <a id="custLink" target="_blank">Open customer view</a></p>
-    <h2>2 · Scale Witness</h2>
-    <video id="video" autoplay playsinline muted hidden></video>
-    <canvas id="frame" class="preview" width="320" height="240" hidden></canvas>
-    <div class="row"><button class="ghost" id="cam">Start camera</button><label class="btn ghost" style="margin:0">Photo<input id="photo" type="file" accept="image/*" capture="environment" hidden></label><button id="snap" disabled>Capture reading</button></div>
-    <p id="vision" class="small mute"></p>
-    <div class="row"><div><label for="gross">Scale display (g)</label><input id="gross" type="number" step="0.001" min="0" placeholder="20.00"></div>
-      <div><button id="recGross">Record gross weight</button></div></div>
-    <h2>Document reader (old bill / test report)</h2>
-    <label class="btn ghost" style="margin:0">Choose bill photo<input id="docFile" type="file" accept="image/*" hidden></label>
-    <div id="docOut" class="small mute" style="margin-top:.5rem"></div>
-    <p class="small"><button class="ghost" id="recGrossManual">Record without camera (hand entry)</button></p>
-    <p><button class="ghost" id="newTx">New session</button></p>
-  </section>
-
-  <section class="panel" id="inputs" hidden>
-    <h2>3 · Inputs</h2>
-    <div class="row"><div><label for="stones">Stones / non-gold (g)</label><input id="stones" type="number" step="0.001" min="0" value="2"></div><div><button id="recStones">Record</button></div></div>
-    <div class="row"><div><label for="fine">Fineness</label><select id="fine"><option>916</option><option>750</option><option>585</option><option>999</option><option>875</option></select></div>
-      <div><label for="huid">HUID (as entered)</label><input id="huid" maxlength="6" placeholder="optional"></div><div><button id="recFine">Record from hallmark</button></div></div>
-    <div class="row"><div><label for="rate">Reference rate, 24K ₹/g (DEMO)</label><input id="rate" type="number" min="1" value="13000"></div><div><button id="recRate">Record rate</button></div></div>
-    <h2>4 · Deductions</h2>
-    <div class="row"><div><label for="dRef">Refining (₹)</label><input id="dRef" type="number" min="0"></div><div><button id="recRef">Enter</button></div></div>
-    <div class="row"><div><label for="dTest">Testing (₹)</label><input id="dTest" type="number" min="0"></div><div><button id="recTest">Enter</button></div></div>
-    <h2>Live calculation</h2>
-    <ul class="lines" id="lines"></ul>
-    <p><button id="present">Present offer to customer</button></p>
-  </section>
-
-  <section class="panel" id="logPanel" hidden>
-    <h2>Customer</h2>
-    <div class="mini3d"><canvas id="mini3d" aria-hidden="true"></canvas></div>
-    <div id="cust" class="banner">Waiting for the customer.</div>
-    <h2 style="margin-top:1rem">Signed event log</h2>
-    <p class="small mute">Append-only. Each event carries the previous event's hash and the issuer's Ed25519 signature.</p>
-    <ol class="chain" id="chain"></ol>
-  </section>
-</main>
+<body class="app-body">
+<header class="app-top">
+  <a class="brand" href="/console.html">SWARNA</a>
+  <span class="app-title">Partner Console</span>
+  <span class="demo-badge">DEMO RATE · SAMPLE PIECE</span>
+  <div class="app-right">
+    <span id="conn" class="status">no exchange open</span>
+    <span id="queue" class="status live">all synced</span>
+    <span class="bell-wrap">
+      <button class="ghost" id="bell" aria-expanded="false" aria-controls="notes">Notifications<span id="bellN" class="count" hidden></span></button>
+      <div id="notes" class="notes" hidden></div>
+    </span>
+    <span id="who" class="who"></span>
+    <a class="btn ghost small-btn" href="/staff.html">Settings</a>
+    <button class="ghost small-btn" id="logout">Sign out</button>
+  </div>
+</header>
+<div class="app">
+  <nav class="side" aria-label="Main">
+    <button class="newx" id="newX">+ New Gold Exchange</button>
+    <a href="#overview" data-view="overview">Overview</a>
+    <a href="#transactions" data-view="transactions">Transactions</a>
+    <a href="#workspace" data-view="workspace">Transaction workspace</a>
+    <a href="#intelligence" data-view="intelligence">Gold Intelligence</a>
+    <a href="#drs" data-view="drs">Gold DRS <span id="drsN" class="count" hidden></span></a>
+    <a href="#register" data-view="register" id="navRegister">Gold Register</a>
+    <a href="#reports" data-view="reports">Reports</a>
+  </nav>
+  <main id="view" class="main" tabindex="-1"></main>
+</div>
 <script type="module" src="/console.js"></script>
 </body>
 </html>

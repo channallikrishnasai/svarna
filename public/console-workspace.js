@@ -1,0 +1,393 @@
+// Transaction workspace: a guided six-step exchange. The live valuation, customer panel and signed timeline
+// update from the signed event log; step inputs are queued on this computer first, so nothing is lost offline.
+import { $, api, live, toast, esc } from '/ui.js';
+import { valuate, fmt } from '/shared/core.js';
+import { g, rs, timeline } from '/console-common.js';
+
+const KEY = 'swarna.console', QKEY = 'swarna.queue';
+let sess = JSON.parse(localStorage.getItem(KEY) || 'null');
+let st = null, events = [], connState = 'no exchange open';
+let stepIdx = null, frameData = null, proposal = null, stream = null;
+export const STEPS = ['Customer', 'Scale Witness', 'Document Intelligence', 'Gold Analysis', 'Valuation', 'Offer & Receipt'];
+const docKey = () => 'swarna.doc.' + sess.txId;
+
+// ---------- offline queue: every entry is saved here first, then sent; retries reuse the same id ----------
+const queued = () => JSON.parse(localStorage.getItem(QKEY) || '[]');
+export function showQueue() {
+  const n = queued().length, el = $('#queue');
+  if (!el) return;
+  el.textContent = n ? `${n} waiting to sync` : 'all synced';
+  el.className = 'status ' + (n ? 'offline' : 'live');
+}
+async function flush() {
+  const rest = [];
+  for (const it of queued()) {
+    try {
+      const r = await fetch(`/api/tx/${it.txId}/events`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-token': it.token }, body: JSON.stringify({ type: it.type, payload: it.payload, cid: it.cid }) });
+      if (r.status >= 500) rest.push(it);
+      else if (!r.ok) toast((await r.json().catch(() => ({}))).error || 'entry rejected', 'err');
+    } catch { rest.push(it); }
+  }
+  localStorage.setItem(QKEY, JSON.stringify(rest));
+  showQueue();
+}
+export async function send(type, payload) {
+  const q = queued(); q.push({ cid: crypto.randomUUID(), type, payload, txId: sess.txId, token: sess.jToken });
+  localStorage.setItem(QKEY, JSON.stringify(q));
+  showQueue(); await flush();
+}
+addEventListener('online', flush);
+setInterval(flush, 4000);
+
+// Read a number field; refuse blanks and out-of-range values before anything is signed.
+function num(id, label, { min = 0 } = {}) {
+  const raw = $(id).value.trim(), v = Number(raw);
+  if (raw === '' || !Number.isFinite(v) || v < min) { toast(label + (min > 0 ? ' must be more than 0.' : ' is missing.'), 'err'); $(id).focus(); return null; }
+  return v;
+}
+const rupees = (id) => Math.round(Number($(id).value) * 100);
+const grams = (id) => Math.round(Number($(id).value) * 1000);
+
+// ---------- session ----------
+function onEvents(evs) {
+  events = evs;
+  st = valuate(evs);
+  updatePanels();
+}
+function startLive() {
+  if (!sess) return;
+  live(sess.txId, sess.jToken, onEvents, (s, msg) => {
+    connState = s === 'live' ? 'live' : s === 'offline' ? 'offline, retrying' : s === 'error' ? msg : s;
+    const c = $('#conn'); if (c) { c.textContent = connState; c.className = 'status ' + (s === 'live' ? 'live' : s === 'offline' ? 'offline' : ''); }
+    if (s === 'error') { localStorage.removeItem(KEY); sess = null; }
+    updatePanels();
+  });
+}
+export function workspaceOpen() { return !!sess; }
+export function startLiveIfOpen() { startLive(); }
+
+async function freezeCharges() {
+  try {
+    const r = await api('tx', { body: { shop: $('#shop').value, refiningPaise: rupees('#pRef'), testingPaise: rupees('#pTest') } });
+    sess = r; localStorage.setItem(KEY, JSON.stringify(r));
+    stepIdx = 1; st = null; events = [];
+    startLive();
+    viewWorkspace();
+  } catch (e) { toast(e.message, 'err'); }
+}
+function startNext() {
+  localStorage.removeItem(KEY); sess = null; st = null; events = []; stepIdx = 0; connState = 'no exchange open';
+  viewWorkspace();
+}
+
+// ---------- view ----------
+export async function viewWorkspace() {
+  const el = $('#view');
+  if (stepIdx === null) stepIdx = firstOpen();
+  el.innerHTML = `
+    <div class="page-head"><div><h1>Transaction workspace</h1>
+      <p class="mute">${sess ? 'Exchange open. Steps save as you go, and the offer updates live.' : 'Start a new exchange with step 01.'}</p></div></div>
+    <div class="ws">
+      <div class="ws-main">
+        <ol class="stepper" id="stepper" aria-label="Exchange steps"></ol>
+        <section class="panel step-body" id="stepBody" aria-live="polite"></section>
+        <div class="ws-nav">
+          <button class="ghost" id="prev">Previous</button>
+          <span class="saved mute small" id="saved"></span>
+          <button class="ghost" id="draft">Save draft</button>
+          <button id="next">Continue</button>
+        </div>
+      </div>
+      <aside class="ws-side">
+        <section class="panel" id="valuation" aria-live="polite"></section>
+        <section class="panel" id="custPanel"></section>
+        <section class="panel"><details><summary>Signed event timeline</summary><ol class="chain" id="chain"></ol></details></section>
+      </aside>
+    </div>`;
+  $('#prev').onclick = () => goto(stepIdx - 1);
+  $('#next').onclick = () => goto(stepIdx + 1);
+  $('#draft').onclick = () => { const n = queued().length; toast(n ? `${n} entries saved on this computer, waiting to sync.` : 'Saved. Everything is synced.'); };
+  renderStepper(); renderStep(); updatePanels();
+  if (sess && !st) { connState = 'connecting'; }
+}
+
+function firstOpen() {
+  if (!sess) return 0;
+  const d = doneFlags();
+  const i = d.findIndex((x) => !x);
+  return i === -1 ? 5 : i;
+}
+function doneFlags() {
+  return [
+    !!st,
+    !!(st && st.m.gross),
+    !!sess && localStorage.getItem(docKey()) === '1',
+    !!(st && st.m.stones && st.m.fineness),
+    !!(st && st.offerPaise !== null),
+    !!(st && st.receipt),
+  ];
+}
+function goto(i) {
+  if (i < 0 || i > 5) return;
+  if (i > 0 && !sess) { toast('Freeze the shop charges first (step 01).', 'err'); return; }
+  stepIdx = i; viewWorkspace();
+}
+
+function renderStepper() {
+  const d = doneFlags();
+  $('#stepper').innerHTML = STEPS.map((name, i) => {
+    const cls = i === stepIdx ? 'cur' : d[i] ? 'done' : '';
+    return `<li><button data-i="${i}" class="${cls}" ${i === stepIdx ? 'aria-current="step"' : ''}>
+      <span class="num-s">${String(i + 1).padStart(2, '0')}</span><span>${esc(name)}</span></button></li>`;
+  }).join('');
+  document.querySelectorAll('#stepper button').forEach((b) => b.onclick = () => goto(+b.dataset.i));
+  $('#prev').disabled = stepIdx === 0;
+  $('#next').textContent = stepIdx === 5 ? 'Finish' : 'Continue';
+  $('#next').disabled = stepIdx === 0 && !sess;
+  $('#next').onclick = () => (stepIdx === 5 ? (st && st.receipt ? startNext() : goto(5)) : goto(stepIdx + 1));
+}
+
+function renderStep() {
+  const b = $('#stepBody');
+  if (stepIdx === 0) return stepCustomer(b);
+  if (!sess) { b.innerHTML = `<h2>${esc(STEPS[stepIdx])}</h2><p class="mute">Freeze the shop charges in step 01 first.</p>`; return; }
+  [null, stepScale, stepDocument, stepAnalysis, stepValuation, stepOffer][stepIdx](b);
+}
+
+// Step 01: shop charges, customer connection and consent.
+function stepCustomer(b) {
+  if (!sess) {
+    b.innerHTML = `<h2>01 · Customer and shop charges</h2>
+      <p class="mute small">Shop charges are frozen before the customer joins. She sees the freeze time on her phone.</p>
+      <label for="shop">Shop name</label><input id="shop" value="Demo Jewellers, Mysuru">
+      <div class="row"><div><label for="pRef">Refining (₹)</label><input id="pRef" type="number" min="0" value="1000"></div>
+        <div><label for="pTest">Testing (₹)</label><input id="pTest" type="number" min="0" value="500"></div></div>
+      <p><button id="start">Freeze charges &amp; open exchange</button></p>`;
+    $('#start').onclick = freezeCharges;
+    return;
+  }
+  b.innerHTML = `<h2>01 · Customer and consent</h2>
+    <div class="banner" id="frozen"></div>
+    <div class="qr" id="qr" aria-label="QR code for the customer's phone"></div>
+    <p class="small mute" style="text-align:center">Scan with the customer's phone (same Wi-Fi or hotspot). <a href="/c.html#tx=${esc(sess.txId)}&t=${esc(sess.cToken)}" target="_blank">Open customer view</a></p>
+    <p class="rec" id="rec"></p>`;
+  renderQR();
+}
+async function renderQR() {
+  try {
+    const info = await api('info');
+    const url = `${info.lanUrl}/c.html#tx=${sess.txId}&t=${sess.cToken}`;
+    const q = $('#qr'); if (q) q.innerHTML = await (await fetch('/api/qr?d=' + encodeURIComponent(url))).text();
+  } catch { const q = $('#qr'); if (q) q.textContent = 'QR unavailable. Use the customer view link.'; }
+}
+
+// Step 02: scale photo or camera, operator confirms the display value.
+function stepScale(b) {
+  b.innerHTML = `<h2>02 · Scale Witness</h2>
+    <p class="mute small">Capture the scale display. The camera frame is stored with its hash and time. A reader may propose a value; you confirm it.</p>
+    <video id="video" autoplay playsinline muted hidden></video>
+    <canvas id="frame" class="preview" width="320" height="240" hidden></canvas>
+    <div class="row"><button class="ghost" id="cam">Start camera</button>
+      <label class="btn ghost" style="margin:0">Photo<input id="photo" type="file" accept="image/*" capture="environment" hidden></label>
+      <button id="snap" disabled>Capture reading</button></div>
+    <p id="vision" class="small mute"></p>
+    <div class="row"><div><label for="gross">Scale display (g)</label><input id="gross" type="number" step="0.001" min="0" placeholder="20.00"></div>
+      <div><button id="recGross">Record gross weight</button></div></div>
+    <p class="small"><button class="ghost" id="recGrossManual">Record without camera (hand entry)</button></p>
+    <p class="rec" id="rec"></p>`;
+  if (stream) { $('#video').srcObject = stream; $('#video').hidden = false; $('#snap').disabled = false; }
+  $('#cam').onclick = async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      $('#video').srcObject = stream; $('#video').hidden = false; $('#snap').disabled = false;
+    } catch { toast('Camera unavailable here (needs localhost or HTTPS). Use Photo or hand entry.', 'err'); }
+  };
+  $('#snap').onclick = () => grab($('#video'), $('#video').videoWidth, $('#video').videoHeight);
+  $('#photo').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const img = new Image(); img.onload = () => { grab(img, img.width, img.height); URL.revokeObjectURL(img.src); }; img.src = URL.createObjectURL(f);
+  };
+  $('#recGross').onclick = () => {
+    if (!frameData) return toast('Capture a scale frame first, or use hand entry.', 'err');
+    if (num('#gross', 'Gross weight', { min: 0.001 }) === null) return;
+    const valueMg = grams('#gross');
+    const byHand = !proposal || proposal.valueMg !== valueMg;
+    send('MeasurementRecorded', { field: 'gross', valueMg, source: 'scale', frame: frameData, byHand, confidencePct: proposal ? Math.round(proposal.confidence * 100) : undefined });
+  };
+  $('#recGrossManual').onclick = () => num('#gross', 'Gross weight', { min: 0.001 }) !== null && send('MeasurementRecorded', { field: 'gross', valueMg: grams('#gross'), source: 'manual' });
+  if (frameData) $('#vision').textContent = 'Frame captured. Confirm the display value below.';
+  updatePanels();
+}
+function grab(src, w, h) {
+  const c = $('#frame'), ctx = c.getContext('2d');
+  // Fit the whole picture (no cropping): a cropped scale display can lose its digits.
+  const s = Math.min(320 / w, 240 / h);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 320, 240);
+  ctx.drawImage(src, (320 - w * s) / 2, (240 - h * s) / 2, w * s, h * s);
+  c.hidden = false; frameData = c.toDataURL('image/jpeg', 0.75);
+  propose();
+}
+async function propose() {
+  proposal = null;
+  const { reading } = await api('scale-read', { body: { frame: frameData } }).catch(() => ({}));
+  if (reading && reading.confidence >= 0.9) {
+    proposal = reading; $('#gross').value = reading.valueMg / 1000;
+    $('#vision').textContent = `Vision read ${reading.valueMg / 1000} g at ${Math.round(reading.confidence * 100)}% confidence. Confirm it.`;
+  } else {
+    $('#vision').textContent = reading ? `Low confidence (${Math.round(reading.confidence * 100)}%). Type the display value; it will be marked "confirmed by hand".` : 'Frame captured. Type the display value; it will be marked "confirmed by hand".';
+  }
+}
+
+// Step 03: old bill or test report. OCR proposes; nothing is recorded until the operator picks each value.
+function stepDocument(b) {
+  b.innerHTML = `<h2>03 · Document Intelligence</h2>
+    <p class="mute small">Read a previous bill or test report. The reader proposes values; you check each one against the paper before it is recorded.</p>
+    <div class="row"><label class="btn ghost" style="margin:0">Choose bill photo<input id="docFile" type="file" accept="image/*" hidden></label>
+      <div id="docPrev"></div></div>
+    <div id="docOut" class="small" style="margin-top:.6rem"></div>
+    <p><button class="ghost" id="docDone">Mark done (values used, or no bill)</button></p>
+    <p class="rec" id="rec"></p>`;
+  $('#docDone').onclick = () => { localStorage.setItem(docKey(), '1'); goto(3); };
+  $('#docFile').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    $('#docPrev').innerHTML = `<img class="thumb" alt="Preview of the chosen bill" src="${URL.createObjectURL(f)}">`;
+    const image = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(f); });
+    $('#docOut').textContent = 'Reading the document on this computer…';
+    try {
+      const d = await api('doc-read', { body: { image } });
+      const rows = Object.entries(d.fields);
+      if (!rows.length) { $('#docOut').textContent = `No weight, purity, HUID or date found (OCR confidence ${Math.round(d.confidence * 100)}%). Type values by hand.`; return; }
+      $('#docOut').innerHTML = `<p>OCR confidence ${Math.round(d.confidence * 100)}%. Check each value against the bill.</p>` + rows.map(([k, v]) =>
+        `<div class="row" style="align-items:center"><span style="flex:2">${esc(k)}: <b>${esc(v.value)}</b><br><span class="mute">"${esc(v.line)}"</span></span>
+         <button class="ghost" data-k="${esc(k)}" data-v="${esc(v.value)}">Use</button></div>`).join('');
+      $('#docOut').onclick = (ev) => {
+        const btn = ev.target.closest('button[data-k]'); if (!btn) return;
+        const k = btn.dataset.k, v = btn.dataset.v;
+        if (k === 'grossG') send('MeasurementRecorded', { field: 'gross', valueMg: Math.round(Number(v) * 1000), source: 'document', docHash: d.docHash });
+        else if (k === 'fineness') send('MeasurementRecorded', { field: 'fineness', value: Number(v), source: 'hallmark', huid: undefined });
+        else if (k === 'huid') { const h = document.getElementById('huid'); if (h) h.value = v; }
+        btn.textContent = 'Used'; btn.disabled = true;
+      };
+    } catch (err) { $('#docOut').textContent = 'Document reader failed: ' + err.message; }
+  };
+  updatePanels();
+}
+
+// Step 04: stones and fineness.
+function stepAnalysis(b) {
+  b.innerHTML = `<h2>04 · Gold Analysis</h2>
+    <div class="row"><div><label for="stones">Stones / non-gold (g)</label><input id="stones" type="number" step="0.001" min="0" value="2"></div><div><button id="recStones">Record</button></div></div>
+    <div class="row"><div><label for="fine">Fineness</label><select id="fine"><option>916</option><option>750</option><option>585</option><option>999</option><option>875</option></select></div>
+      <div><label for="huid">HUID (as entered)</label><input id="huid" maxlength="6" placeholder="optional"></div><div><button id="recFine">Record from hallmark</button></div></div>
+    <p class="rec" id="rec"></p>`;
+  $('#recStones').onclick = () => num('#stones', 'Stones weight') !== null && send('MeasurementRecorded', { field: 'stones', valueMg: grams('#stones'), source: 'manual' });
+  $('#recFine').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#fine').value, source: 'hallmark', huid: $('#huid').value || undefined });
+  updatePanels();
+}
+
+// Step 05: reference rate and deductions. The valuation panel recalculates as each one is recorded.
+function stepValuation(b) {
+  b.innerHTML = `<h2>05 · Valuation</h2>
+    <div class="row"><div><label for="rate">Reference rate, 24K ₹/g (DEMO)</label><input id="rate" type="number" min="1" value="13000"></div><div><button id="recRate">Record rate</button></div></div>
+    <h3>Deductions</h3>
+    <div class="row"><div><label for="dRef">Refining (₹)</label><input id="dRef" type="number" min="0"></div><div><button id="recRef">Enter</button></div></div>
+    <div class="row"><div><label for="dTest">Testing (₹)</label><input id="dTest" type="number" min="0"></div><div><button id="recTest">Enter</button></div></div>
+    <p class="mute small">Deductions above the posted charge are flagged. A person decides what happens next.</p>
+    <p class="rec" id="rec"></p>`;
+  $('#recRate').onclick = () => num('#rate', 'Reference rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate') });
+  $('#recRef').onclick = () => num('#dRef', 'Refining charge') !== null && send('DeductionEntered', { name: 'refining', amountPaise: rupees('#dRef') });
+  $('#recTest').onclick = () => num('#dTest', 'Testing charge') !== null && send('DeductionEntered', { name: 'testing', amountPaise: rupees('#dTest') });
+  if (st) for (const [id, name] of [['#dRef', 'refining'], ['#dTest', 'testing']]) $(id).value = (st.ded[name]?.amountPaise ?? 0) / 100;
+  updatePanels();
+}
+
+// Step 06: present the offer; the customer accepts or declines on her phone; then the receipt is signed.
+function stepOffer(b) {
+  b.innerHTML = `<h2>06 · Offer &amp; Receipt</h2>
+    <div class="offer-big" id="offerBig"></div>
+    <p><button id="present">Present offer to customer</button></p>
+    <div id="custState" class="small"></div>
+    <p class="rec" id="rec"></p>`;
+  $('#present').onclick = () => send('ValuationGenerated', {});
+  updatePanels();
+}
+
+// ---------- live panels ----------
+export function valuationHTML() {
+  if (!st) return '<h2>Live valuation</h2><p class="mute">No exchange open yet.</p>';
+  const L = Object.fromEntries(st.lines.map((l) => [l.key, l]));
+  const v = (k, f) => (L[k] ? f(L[k]) : '<span class="mute">—</span>');
+  const row = (label, val, cls = '') => `<tr class="${cls}"><th scope="row">${esc(label)}</th><td>${val}</td></tr>`;
+  const dedRows = st.lines.filter((l) => l.key.startsWith('ded:')).map((l) =>
+    row(l.label, `${esc(rs(-l.value))}${l.flag ? ` <span class="bad small">above posted ${esc(rs(l.posted ?? 0))}</span>` : ''}`, l.flag ? 'flagged-row' : '')).join('');
+  return `<h2>Live valuation</h2>
+    <table class="val">
+      ${row('Gross weight', v('gross', (l) => g(l.value)))}
+      ${row('Stones', v('stones', (l) => g(l.value)))}
+      ${row('Net weight', v('net', (l) => g(l.value)))}
+      ${row('Fineness', v('fineness', (l) => l.value + '/1000'))}
+      ${row('Fine gold', v('fine', (l) => fmt(l.value, 'ug')))}
+      ${row('Reference rate', v('rate', (l) => rs(l.value) + ' per g (24K)'))}
+      ${row('Gold value', v('value', (l) => rs(l.value)))}
+      ${dedRows}
+    </table>
+    <div class="offer-box ${st.stale ? 'stale' : ''}"><span>Final offer</span><b>${st.offerPaise !== null ? esc(rs(st.offerPaise)) : 'Waiting for inputs'}</b></div>
+    ${st.stale ? '<p class="small warn">Inputs changed since the offer was presented. Present it again.</p>' : ''}
+    ${st.flags.length ? `<p class="small bad">⚠ ${st.flags.length} deduction(s) above posted charges. See Gold DRS if the customer asks.</p>` : ''}`;
+}
+function custHTML() {
+  if (!st) return '<h2>Customer connection</h2><p class="mute">Opens with the exchange.</p>';
+  const c = [`<b>Connection:</b> ${esc(connState)}`];
+  if (st.flags.length) c.push(`<span class="bad">⚠ ${st.flags.length} deduction(s) above posted charges.</span>`);
+  if (st.drs.length) c.push(`<b>Customer requested a Gold DRS review</b> of ${esc(st.drs.at(-1).payload.name)}.`);
+  if (st.decision) c.push(st.decision.type === 'OfferAccepted' ? '<span class="ok">Customer accepted the offer.</span>' : 'Customer declined the offer.');
+  if (st.consent) c.push(st.consent.type === 'ConsentGiven' ? 'Consent recorded (' + esc(st.consent.ev.payload.version) + ').' : 'Customer declined receipt storage.');
+  if (st.receipt) c.push(`<span class="ok">Receipt ${esc(st.receipt.receiptNo)} issued.</span>`);
+  if (!c.length || c.length === 1) c.push('Customer is watching the Live Mirror.');
+  return `<h2>Customer connection</h2>${c.map((x) => `<p class="cust-line">${x}</p>`).join('')}`;
+}
+// Recorded values for the current step, so the operator sees what is already in the ledger.
+function recordedFor(i) {
+  if (!st) return '';
+  const L = Object.fromEntries(st.lines.map((l) => [l.key, l]));
+  const bits = {
+    1: L.gross ? `Recorded gross: ${g(L.gross.value)} (${esc(L.gross.source)})` : 'No gross weight recorded yet.',
+    3: st.m.stones && st.m.fineness ? `Stones ${g(st.m.stones.valueMg)} · fineness ${st.m.fineness.value}/1000 recorded.` : 'Stones and fineness not recorded yet.',
+    4: L.rate ? `Rate ${rs(L.rate.value)}/g recorded.` : 'No reference rate recorded yet.',
+    5: st.offerPaise !== null ? `Offer ${rs(st.offerPaise)} ${st.stale ? '(inputs changed since)' : 'presented'}.` : '',
+  };
+  return bits[i] || '';
+}
+function offerHTML() {
+  if (!st) return '';
+  const big = st.offerPaise !== null ? `<span>Final offer</span><b>${esc(rs(st.offerPaise))}</b>` : '<span>Final offer</span><b class="mute">Complete the valuation first</b>';
+  const states = [];
+  if (st.offer && !st.stale) states.push('Offer presented. The customer sees it on her phone.');
+  if (st.decision) states.push(st.decision.type === 'OfferAccepted' ? '<span class="ok">Customer accepted.</span>' : 'Customer declined.');
+  if (st.consent) states.push(st.consent.type === 'ConsentGiven' ? 'Consent recorded.' : 'Customer declined receipt storage.');
+  if (st.receipt) states.push(`<span class="ok">Receipt ${esc(st.receipt.receiptNo)} signed.</span> <button id="startNext">Start next exchange</button>`);
+  return { big, states: states.join('<br>') };
+}
+
+export function updatePanels() {
+  const v = $('#valuation'); if (v) v.innerHTML = valuationHTML();
+  const c = $('#custPanel'); if (c) c.innerHTML = custHTML();
+  const ch = $('#chain'); if (ch) ch.innerHTML = timeline(events);
+  const rec = $('#rec'); if (rec && stepIdx !== null) rec.textContent = recordedFor(stepIdx);
+  const fr = $('#frozen'); if (fr && st) fr.innerHTML = `Shop charges frozen at <b>${new Date(st.frozenAt).toLocaleTimeString('en-IN')}</b>: refining ${esc(rs(st.posted.refining))}, testing ${esc(rs(st.posted.testing))}.`;
+  const ob = $('#offerBig');
+  if (ob) { const o = offerHTML(); ob.innerHTML = o.big; $('#custState').innerHTML = o.states; const p = $('#present'); if (p) { p.disabled = st.offerPaise === null || !!st.receipt; p.textContent = st.offer && !st.stale ? 'Offer presented ✓ (present again after changes)' : 'Present offer to customer'; } const sn = $('#startNext'); if (sn) sn.onclick = startNext; }
+  const sb = $('#stepper'); if (sb && st) renderStepperState();
+  const hdr = $('#conn'); if (hdr && sess) { hdr.textContent = connState; }
+  showQueue();
+}
+function renderStepperState() {
+  const d = doneFlags();
+  document.querySelectorAll('#stepper button').forEach((b) => {
+    const i = +b.dataset.i;
+    b.classList.toggle('done', d[i] && i !== stepIdx);
+  });
+}
+
+// Used by the header and the sidebar: "New Gold Exchange" opens step 01 and keeps any open exchange.
+export function newExchange() { location.hash = '#workspace'; }
