@@ -63,6 +63,8 @@ const CONSENT_V1 = {
   notShared: ['Your name, phone number or address (never collected)'],
   ifDecline: 'No receipt is stored. Everything you already saw on this screen stays visible until you close it.',
 };
+// consent-v2 is superseded by v3. Its aiNotice sentence "Nothing else about you is sent by SWARNA" is not complete
+// (the assistant sends shop records), so do not show it as current. It stays so receipts signed under it keep their wording.
 const CONSENT_V2 = {
   ...CONSENT_V1, version: 'consent-v2',
   // AI disclosure: stated whether or not the shop has AI turned on, so the text never changes with the setting.
