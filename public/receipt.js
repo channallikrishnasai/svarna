@@ -41,24 +41,28 @@ function show() {
 const yes = (ok, a, b) => `<span class="${ok ? 'ok' : 'bad'}">${ok ? a : b}</span>`;
 function verify() {
   const v = verifyChain(bundle.events, bundle.pub);
-  $('#vt').innerHTML = [
-    ['Transaction ID', v.found ? `<code>${esc(v.txId)}</code>` : yes(false, '', 'Not found')],
-    ['Chain integrity (hashes link)', yes(v.chainOk, `Valid · ${bundle.events.length} events`, `Broken at event ${v.brokenAt}`)],
-    ['Issuer signature', yes(v.sigOk, 'Valid (Ed25519)', `Invalid at event ${v.badSigAt}`) + `<br><span class="small mute">key ${bundle.pub.slice(0, 16)}…</span>`],
-    ['Customer consent', v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded')],
-    ['Transaction timestamp', v.ts ? new Date(v.ts).toLocaleString() : '—'],
-    ['Measurement source', v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—'],
-    ['Revocation / issuer copy', '<span class="mute">Needs a connection: use Online check</span>'],
-  ].map(([k, val]) => `<tr><td>${k}</td><td>${val}</td></tr>`).join('');
-  if (v.chainOk && v.sigOk) scene.pulse('done'); else scene.pulse('flag');
+  const good = v.found && v.chainOk && v.sigOk;
+  $('#verdict').innerHTML = good
+    ? '<div class="verdict ok"><b>Verified on this device.</b> The events link together and the issuer\'s signature matches. Nothing has changed since it was issued.</div>'
+    : `<div class="verdict bad"><b>Not verified.</b> ${v.chainOk ? '' : `The record changed at event ${v.brokenAt}. `}${v.sigOk ? '' : `The signature fails at event ${v.badSigAt}.`}</div>`;
+  const rows = [
+    ['Transaction ID', v.found ? `<code>${esc(v.txId)}</code>` : yes(false, '', 'Not found'), ''],
+    ['Chain integrity (hashes link)', yes(v.chainOk, `Valid · ${bundle.events.length} events`, `Broken at event ${v.brokenAt}`), ''],
+    ['Issuer signature', yes(v.sigOk, 'Valid (Ed25519)', `Invalid at event ${v.badSigAt}`) + `<br><span class="small mute">key ${esc(bundle.pub.slice(0, 16))}…</span>`, ''],
+    ['Customer consent', v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded'), ''],
+    ['Transaction timestamp', v.ts ? new Date(v.ts).toLocaleString() : '—', ''],
+    ['Measurement source', v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—', ''],
+    ['Issuer copy', '<span class="mute">Needs a connection: use Online check</span>', 'rowOnline'],
+  ];
+  $('#vt').innerHTML = rows.map(([k, val, id]) => `<tr${id ? ` id="${id}"` : ''}><td>${k}</td><td>${val}</td></tr>`).join('');
+  if (good) scene.pulse('done'); else scene.pulse('flag');
 }
 $('#verify').onclick = verify;
 $('#print').onclick = () => window.print();
 $('#online').onclick = async () => {
   try {
     const r = await api('verify', { body: { events: bundle.events } });
-    const row = $('#vt').rows[6].cells[1];
-    row.innerHTML = yes(r.knownToIssuer && r.matchesIssuerCopy && r.sigOk, 'Issuer holds the identical chain', r.knownToIssuer ? 'Differs from the issuer copy' : 'Unknown to this issuer');
+    document.querySelector('#rowOnline td:last-child').innerHTML = yes(r.knownToIssuer && r.matchesIssuerCopy && r.sigOk, 'Issuer holds the identical chain', r.knownToIssuer ? 'Differs from the issuer copy' : 'Unknown to this issuer');
   } catch (e) { toast('Offline: ' + e.message, 'err'); }
 };
 $('#dl').onclick = () => {

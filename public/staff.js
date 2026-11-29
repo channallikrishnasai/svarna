@@ -13,14 +13,36 @@ async function call(method, path, body) {
 async function load() {
   const data = await call('GET', '');
   me = data.me; myRole = data.myRole;
-  $('#owner-only').hidden = myRole !== 'owner';
-  $('#staff-note').hidden = myRole === 'owner';
+  const owner = myRole === 'owner';
+  $('#who').textContent = `${me} (${myRole})`;
+  $('#add').hidden = !owner;
+  $('#navAdd').hidden = !owner;
+  $('#navActivity').hidden = !owner;
+  $('#activity').hidden = !owner;
   const owners = data.staff.filter((x) => x.role === 'owner').length;
-  $('#list').innerHTML = data.staff.map((s) => `<tr><td><b>${esc(s.username)}</b>${s.username === me ? ' <span class="small mute">(you)</span>' : ''}
-      <br><span class="small ${s.role === 'owner' ? 'ok' : 'mute'}">${esc(s.role)}</span> <span class="small mute">· added ${s.created ? new Date(s.created).toLocaleDateString() : '—'}</span></td>
-    <td>${myRole !== 'owner' ? '' : `
-      ${s.role === 'owner' && owners === 1 ? '' : `<button class="ghost" data-role="${esc(s.username)}" data-to="${s.role === 'owner' ? 'staff' : 'owner'}">${s.role === 'owner' ? 'Make staff' : 'Make owner'}</button>`}
-      ${s.username === me ? '' : `<button class="ghost" data-del="${esc(s.username)}">Remove</button>`}`}</td></tr>`).join('');
+  $('#kAll').textContent = data.staff.length;
+  $('#kOwn').textContent = owners;
+  $('#kStaff').textContent = data.staff.length - owners;
+  $('#list').innerHTML = `<thead><tr><th>Login</th><th>Role</th><th>Added</th><th>${owner ? 'Actions' : ''}</th></tr></thead><tbody>
+    ${data.staff.map((s) => `<tr>
+      <td><b>${esc(s.username)}</b>${s.username === me ? ' <span class="small mute">(you)</span>' : ''}</td>
+      <td>${s.role === 'owner' ? '<span class="pill ok-pill">Owner</span>' : '<span class="pill">Staff</span>'}</td>
+      <td class="small mute">${s.created ? new Date(s.created).toLocaleDateString('en-IN') : '—'}</td>
+      <td>${!owner ? '' : `
+        ${s.role === 'owner' && owners === 1 ? '<span class="small mute">Last owner</span>' : `<button class="ghost small-btn" data-role="${esc(s.username)}" data-to="${s.role === 'owner' ? 'staff' : 'owner'}">${s.role === 'owner' ? 'Make staff' : 'Make owner'}</button>`}
+        ${s.username === me ? '' : ` <button class="ghost small-btn" data-del="${esc(s.username)}">Remove</button>`}`}</td>
+    </tr>`).join('')}</tbody>`;
+  if (owner) loadActivity();
+}
+
+async function loadActivity() {
+  try {
+    const r = await fetch('/api/access?route=staff');
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    $('#actBox').innerHTML = j.rows.length ? `<ol class="chain">${j.rows.slice(0, 60).map((x) => `<li><span class="seq">·</span><div>${esc(x.action)} <span class="mute">${esc(x.user || '')} by ${esc(x.by || '')} · ${new Date(x.ts).toLocaleString('en-IN')}</span></div></li>`).join('')}</ol>`
+      : '<p class="mute">No staff changes recorded yet.</p>';
+  } catch (e) { $('#actBox').innerHTML = `<p class="mute">${esc(e.message)}</p>`; }
 }
 
 $('#save').onclick = async () => {
@@ -45,5 +67,13 @@ $('#list').onclick = async (e) => {
   } catch (err) { say(esc(err.message), false); }
 };
 
+// Side navigation: show the chosen section only when it applies to this role.
+document.querySelectorAll('.side a[data-sec]').forEach((a) => a.onclick = (ev) => {
+  ev.preventDefault();
+  document.querySelectorAll('.side a[data-sec]').forEach((x) => x.classList.toggle('on', x === a));
+  const target = document.getElementById(a.dataset.sec);
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
 wireLogout($('#logout'));
-load().catch((e) => say(esc(e.message), false));
+load().catch((e) => { say(esc(e.message), false); if (/sign in/.test(e.message)) location.href = '/login.html'; });

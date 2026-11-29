@@ -3,35 +3,69 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<meta name="description" content="Shop staff logins.">
+<meta name="description" content="Business administration: shop logins, roles and staff activity.">
 <meta name="theme-color" content="#0b0906">
-<title>SWARNA · Staff</title>
+<title>SWARNA · Administration</title>
 <link rel="stylesheet" href="/style.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
+<script type="importmap">{"imports":{"@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
 </head>
-<body>
-<header class="top"><a class="brand" href="/">SWARNA</a><b>Staff logins</b><a class="btn ghost" href="/console.html">Partner Console</a><a class="btn ghost" href="/access.html">Access log</a><button class="ghost" id="logout">Sign out</button></header>
-<main class="grid" style="grid-template-columns:1fr;max-width:760px;margin:0 auto">
-  <section class="panel" id="owner-only" hidden>
-    <h2>Add or reset a login</h2>
-    <p class="small mute">Use a name that is already listed to reset its password; that signs the person out everywhere. Share the password in person, not in a message.</p>
-    <div class="row">
-      <div><label for="sn">Username</label><input id="sn" maxlength="30" autocomplete="off" placeholder="ravi_mysuru"></div>
-      <div><label for="sp">Password (8+ characters)</label><input id="sp" type="password" minlength="8" autocomplete="new-password"></div>
-      <div><label for="sr">Role</label><select id="sr"><option value="staff">Staff</option><option value="owner">Owner</option></select></div>
-      <div><button id="save">Save login</button></div>
+<body class="app-body">
+<header class="app-top">
+  <a class="brand" href="/console.html">SWARNA</a>
+  <span class="app-title">Administration</span>
+  <div class="app-right">
+    <span class="who" id="who"></span>
+    <a class="btn ghost small-btn" href="/console.html">Partner Console</a>
+    <a class="btn ghost small-btn" href="/access.html">Access log</a>
+    <button class="ghost small-btn" id="logout">Sign out</button>
+  </div>
+</header>
+<div class="app">
+  <nav class="side" aria-label="Administration">
+    <a href="#team" data-sec="team" class="on">Team and roles</a>
+    <a href="#add" data-sec="add" id="navAdd">Add or reset login</a>
+    <a href="#activity" data-sec="activity" id="navActivity">Staff activity</a>
+    <a href="#rules" data-sec="rules">Rules in force</a>
+  </nav>
+  <main class="main">
+    <div class="page-head"><div><h1>Administration</h1><p class="mute">Who can sign in, what each role can do, and what changed.</p></div></div>
+    <div class="kpis">
+      <div class="kpi"><span class="k">Logins</span><span class="v" id="kAll">—</span><span class="s">accounts that can sign in here</span></div>
+      <div class="kpi"><span class="k">Owners</span><span class="v" id="kOwn">—</span><span class="s">manage logins and the register</span></div>
+      <div class="kpi"><span class="k">Staff</span><span class="v" id="kStaff">—</span><span class="s">run the counter</span></div>
     </div>
-  </section>
-  <section class="panel" id="staff-note" hidden>
-    <p class="small mute">Only an owner can add logins, change roles or remove them. You can run the counter and the register.</p>
-  </section>
-  <section class="panel">
-    <h2>Who can sign in</h2>
-    <p class="small mute">Owners manage logins and roles. Staff run the counter and the register. The shop always keeps at least one owner.</p>
-    <div id="msg" class="small" role="status"></div>
-    <table class="kv" id="list"><tr><td class="mute">Loading…</td></tr></table>
-  </section>
-</main>
+    <div id="msg" class="small" role="status" style="margin-top:.8rem"></div>
+    <section class="panel" id="team">
+      <h2>Team and roles</h2>
+      <div class="table-wrap"><table class="grid-t" id="list"><tr><td class="mute">Loading…</td></tr></table></div>
+    </section>
+    <section class="panel" id="add" hidden>
+      <h2>Add or reset a login</h2>
+      <p class="small mute">Use a name that is already listed to reset its password; that signs the person out everywhere. Share the password in person, not in a message.</p>
+      <div class="row">
+        <div><label for="sn">Username</label><input id="sn" maxlength="30" autocomplete="off" placeholder="ravi_mysuru"></div>
+        <div><label for="sp">Password (8+ characters)</label><input id="sp" type="password" minlength="8" autocomplete="new-password"></div>
+        <div><label for="sr">Role</label><select id="sr"><option value="staff">Staff</option><option value="owner">Owner</option></select></div>
+        <div><button id="save">Save login</button></div>
+      </div>
+    </section>
+    <section class="panel" id="activity" hidden>
+      <h2>Staff activity</h2>
+      <p class="small mute">Logins added, reset, removed or changed. Passwords and session ids are never recorded.</p>
+      <div id="actBox"><p class="mute">Loading…</p></div>
+    </section>
+    <section class="panel" id="rules">
+      <h2>Rules in force</h2>
+      <ul class="rules">
+        <li><b>Owner</b> adds and removes logins, changes roles, opens the Gold Register, and exports register reports.</li>
+        <li><b>Staff</b> freezes charges, runs the counter, records readings and handles Gold DRS cases.</li>
+        <li>The shop always keeps at least one owner.</li>
+        <li>A password reset signs that person out on every device.</li>
+        <li>Shop sign-ins are rate-limited after repeated wrong passwords.</li>
+      </ul>
+    </section>
+  </main>
+</div>
 <script type="module" src="/staff.js"></script>
 </body>
 </html>

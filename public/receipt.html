@@ -22,10 +22,15 @@
   <section class="panel" id="rc" hidden></section>
   <section class="panel" id="vf" hidden>
     <h2>Verify Transaction</h2>
+    <div id="verdict" aria-live="polite"></div>
     <p class="small mute">Each row is computed now, from the chain itself, on this device.</p>
     <p><button id="verify">Verify on this device</button> <button class="ghost" id="print">Print</button> <button class="ghost" id="online">Online check with issuer</button></p>
     <table class="kv" id="vt"></table>
-    <p class="small mute">Hashing detects changes made after issuance; the signature shows who issued it. Neither proves the original weight or purity was correct. That is why every input keeps its source label.</p>
+    <div class="proves">
+      <div><h3>This check proves</h3><ul><li>The events have not changed since they were signed.</li><li>The issuer's key signed this record.</li><li>The customer's consent text, if she gave consent.</li></ul></div>
+      <div><h3>This check does not prove</h3><ul><li>That the gold weight or purity was correct.</li><li>Ownership, or identity after melting.</li><li>Loan eligibility.</li></ul></div>
+    </div>
+    <p class="small mute">Every input keeps its source label, so you can see which values were read from a scale, a bill, or entered by hand.</p>
   </section>
   <section class="panel" id="sh" hidden>
     <h2>Share</h2>

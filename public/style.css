@@ -279,3 +279,11 @@ ol.chain li { grid-template-columns: 2.6rem 1fr; }
 .stepper button { display: grid; justify-items: center; gap: 0.15rem; line-height: 1.2; min-height: 3.4rem; }
 .stepper button > span:last-child { white-space: normal; }
 .stepper .num-s { font-size: 0.72rem; letter-spacing: 0.08em; }
+
+/* Administration and receipt verification */
+.verdict { border-radius: 12px; padding: 0.8rem 0.95rem; margin: 0.6rem 0 0.9rem; border: 1px solid; font-size: 0.95rem; }
+.verdict.ok { border-color: #2e7a55; background: rgba(95, 211, 154, 0.08); }
+.verdict.bad { border-color: #8a3e44; background: rgba(255, 90, 100, 0.08); }
+.proves { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 0.6rem 0; }
+.proves ul { margin: 0; padding-left: 1.1rem; color: var(--mute); font-size: 0.9rem; }
+.rules { padding-left: 1.1rem; color: var(--mute); display: grid; gap: 0.4rem; }
