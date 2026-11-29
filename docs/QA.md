@@ -4,7 +4,7 @@
 Nobody outside the counter, yet. The signed record proves that nothing changed after issue, and which key signed it. It does not prove that the weight or purity was right. Every input says where it came from: scale photo, old bill (read and confirmed by the operator), hand entry, karat meter photo, touchstone judgement, or hallmark. Hallmark and meter values are recorded as read; SWARNA has not tested them independently.
 
 **2. Where does the gold rate come from?**
-The shop enters it by hand, and the record labels it that way. There is no bullion feed yet. A customer can check the rate against a published source, and the receipt shows the rate the shop entered. An independent rate source is the next thing to build.
+The shop either copies the IBJA fine gold (999) rate, with its publication date, from ibja.co, or enters its own rate. The record labels which one it is. The rate is always per gram, and a figure outside ₹1,000 to ₹50,000 per gram is refused. There is no automatic bullion feed. A customer can check the rate against a published source, and the receipt shows which source was used. An independent rate source is the next thing to build.
 
 **3. How does the shop check HUIDs without a hallmarking service?**
 The shop checks the hallmarking portal by hand and records the result in the Gold Register, with the time and the signed-in person who recorded it. Until a result is recorded, the item shows "Not checked. Recorded as entered." If `HUID_VERIFY_URL` is set, the console can ask a connected service, but the result is still recorded by hand.

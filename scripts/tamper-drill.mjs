@@ -7,6 +7,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { verifyChain, canon } from '../shared/core.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-drill-'));
@@ -56,17 +57,23 @@ try {
   db.close();
   say(`STEP 2  one stored line changed in the data folder (event #${edited.seq}: gross ${20000 / 1000} g -> ${edited.payload.valueMg / 1000} g)`);
 
-  await start(); // the server reads the database again
-  await call('POST', '/api/login', { body: { username: 'owner1', password: 'drill-owner-pass-1' } });
-  const serverCopy = (await call('GET', `/api/tx/${t.txId}`, { token: t.cToken })).b;
-  const after = await call('POST', '/api/verify', { body: { events: phoneCopy.events } });
-  say(`STEP 3  the phone checks its own saved copy again: chain ${after.b.chainOk ? 'intact' : 'BROKEN at event ' + after.b.brokenAt}, signature ${after.b.sigOk ? 'valid' : 'INVALID'}`);
-  const server = await call('POST', '/api/verify', { body: { events: serverCopy.events } });
-  say(`STEP 4  the shop's stored copy checked on its own: chain ${server.b.chainOk ? 'intact' : 'BROKEN at event ' + server.b.brokenAt}, matches the copy the phone holds: ${after.b.matchesIssuerCopy}`);
+  // The server checks every stored event at startup, so a changed record stops it starting: the first catch.
+  const refused = await start().then(() => null, (e) => e.message);
+  assert.ok(refused && refused.includes('refusing to start'), 'the server should refuse to start on a changed record');
+  say('STEP 3  the server, started on the changed data folder, refuses to start: a stored event fails its chain or signature check');
+  // The shop's stored copy, checked directly: the chain breaks at the changed event and no longer matches the phone's copy.
+  const { openStore } = await import('../storage.mjs');
+  const st = openStore(DATA_DIR);
+  const shopEvents = st.loadAll().filter((e) => e.txId === t.txId).sort((a, b) => a.seq - b.seq);
+  st.close();
+  const server = verifyChain(shopEvents, info.pub);
+  const same = shopEvents.length === phoneCopy.events.length && shopEvents.every((e, i) => canon(e) === canon(phoneCopy.events[i])); // the whole event, not just its stored hash
+  say(`STEP 4  the shop's stored copy checked on its own: chain ${server.chainOk ? 'intact' : 'BROKEN at event ' + server.brokenAt}, matches the copy the phone holds: ${same}`);
   // The phone's own copy is untouched, so it stays intact; the shop's changed copy is the one that breaks.
-  assert.equal(after.b.chainOk, true); assert.equal(server.b.chainOk, false); assert.equal(server.b.brokenAt, edited.seq);
-  assert.equal(after.b.matchesIssuerCopy, false);
-  say(`RESULT  the change is caught at event #${edited.seq}: the shop's copy fails its chain check, and it no longer matches the copy the customer saved.`);
+  const phoneOwn = verifyChain(phoneCopy.events, info.pub);
+  assert.equal(phoneOwn.chainOk, true); assert.equal(server.chainOk, false); assert.equal(server.brokenAt, edited.seq);
+  assert.equal(same, false);
+  say(`RESULT  the change is caught at event #${edited.seq}: the server will not start on it, and the shop's copy fails its chain check and no longer matches the copy the customer saved.`);
 } catch (e) {
   console.error('DRILL FAILED:', e.message); process.exitCode = 1;
 } finally {

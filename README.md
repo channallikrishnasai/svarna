@@ -42,7 +42,7 @@ npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with 
 ## What's where
 
 - `shared/core.js`: valuation engine (integer paise and milligrams, no AI), fairness rules, canonical JSON, SHA-256 + Ed25519 signed chain, verification. Runs in Node and in the browser.
-- `server.js`: append-only signed log (`data/events.jsonl`), live WebSocket sessions, sign-in, roles, register, lender access, access log.
+- `server.js`: append-only signed event store in SQLite (`data/events.db`; an older `events.jsonl` is imported once), live WebSocket sessions, sign-in, roles, register, lender access, access log. Every stored event's chain and signature are checked at startup, and the server refuses to start if one fails.
 - `ocr.mjs`: local OCR (tesseract.js) for scale displays and old bills. It only proposes; the operator confirms.
 - `public/`: landing, sign-in, Partner Console, customer Live Mirror (`c.html`), receipt (verify, print, share), Passport, Register, Staff, Access log, 3D scene.
 
@@ -75,6 +75,7 @@ npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with 
 
 ## Known gaps
 
+- The daily witness is published to a public repository in the shop's own GitHub account. That is not independent control: independent publication needs a third party to hold the file.
 - Kannada voice templates need review by a native speaker before use.
 - Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
 - The homepage film loads all 240 frames (about 3.7 MB) on desktop, after the demo video. Phones and screens 900px wide or narrower load every other frame (120 frames, about 1.9 MB).

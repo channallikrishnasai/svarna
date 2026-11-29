@@ -11,7 +11,12 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-recovery-'));
 const PORT = 4200 + Math.floor(Math.random() * 90);
 // A complete-looking line followed by a torn one, as a crash in the middle of a write would leave it.
-fs.writeFileSync(path.join(DATA_DIR, 'events.jsonl'), '{"txId":"abc","seq":0,"ts":"2026-01-01T00:00:00.000Z","type":"TransactionCreated","actor":"jeweller","payload":{"shop":"Test"},"prevHash":"GENESIS","hash":"h0","sig":"s0"}\n{"txId":"ab');
+// The valid event is genuinely signed with this data folder's key, so the startup check accepts it.
+const { newSecret, signEvent } = await import('../shared/core.js');
+const secret = newSecret();
+fs.writeFileSync(path.join(DATA_DIR, 'issuer.key'), secret, { mode: 0o600 });
+const good = signEvent({ txId: 'abc', seq: 0, ts: '2026-01-01T00:00:00.000Z', type: 'TransactionCreated', actor: 'jeweller', payload: { shop: 'Test' }, prevHash: 'GENESIS' }, secret);
+fs.writeFileSync(path.join(DATA_DIR, 'events.jsonl'), JSON.stringify(good) + '\n{"txId":"ab');
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR, LENDER_KEY: 'x' }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));
 try {

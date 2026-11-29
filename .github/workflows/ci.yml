@@ -24,3 +24,5 @@ jobs:
         run: npm run recovery
       - name: Tamper drill (a changed record is caught)
         run: npm run drill
+      - name: Storage (restart, duplicates, backup restore, lock, pruning)
+        run: npm run storage

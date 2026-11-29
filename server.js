@@ -50,6 +50,15 @@ for (const ev of store.loadAll()) {
   if (!txs.has(ev.txId)) txs.set(ev.txId, []);
   txs.get(ev.txId).push(ev);
 }
+// Every stored event is checked at startup: each chain links and each signature verifies with this server's key.
+// The database can be intact as a file and still hold an edited event, so the signatures are checked as well.
+{
+  const broken = [...txs].map(([id, evs]) => ({ id, v: verifyChain(evs, PUB) })).filter((x) => !x.v.chainOk || !x.v.sigOk);
+  if (broken.length) {
+    console.error(`refusing to start: ${broken.length} exchange(s) fail their chain or signature check, first ${broken[0].id.slice(0, 8)}. Restore the database from a backup in data/backups, then start again.`);
+    process.exit(1);
+  }
+}
 let sessions = {}; // txId -> {j, c, shares:{token:exp}}
 try { sessions = fs.existsSync(SESS) ? JSON.parse(fs.readFileSync(SESS, 'utf8')) : {}; } catch { console.warn('warning: sessions.json is unreadable; customers may need to reopen their links.'); }
 const saveSessions = () => writeAtomic(SESS, JSON.stringify(sessions));
@@ -167,7 +176,8 @@ function jewellerEvent(txId, type, p) {
       return append(txId, type, 'jeweller', out);
     }
     case 'RateRecorded': {
-      need(isInt(p.ratePaise, 1, 100_000_000), 'bad rate');
+      // The rate is per gram. A per-10-gram figure would be about ten times too high, so the range refuses it.
+      need(isInt(p.ratePaise, 100_000, 5_000_000), 'the rate is per gram: enter between ₹1,000 and ₹50,000 per gram (check it is not a per-10-gram figure)');
       if (p.source === 'ibja') {
         // The IBJA published rate, copied from ibja.co by the shop: the publication date is required and may not be in the future.
         need(/^\d{4}-\d{2}-\d{2}$/.test(String(p.publishedDate || '')) && String(p.publishedDate) <= new Date().toISOString().slice(0, 10), 'IBJA rate: enter the date IBJA published it (YYYY-MM-DD, not in the future)');

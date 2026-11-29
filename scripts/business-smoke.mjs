@@ -173,7 +173,7 @@ try {
   step('deduction rules: published for each deduction type');
   const consentVersion = (await call('GET', '/api/info')).b.consent.version;
   assert.equal((await E2(t2.cToken, 'ConsentGiven', { version: consentVersion, textHash: consentHash })).s, 200);
-  assert.equal(consentVersion, 'consent-v3'); // the AI disclosure is in the text the customer agrees to
+  assert.equal(consentVersion, 'consent-v4'); // the AI disclosure is in the text the customer agrees to
   // Every version ever shown stays retrievable. consent-v1's hash is the one recorded on the first receipts.
   const v1 = (await call('GET', '/api/consent/consent-v1')).b;
   assert.equal(v1.hash, '29066e5fe39d004c82e32ce6ce123911cef6940f7e5d9891e1492fc60e00f61b');
@@ -226,6 +226,7 @@ try {
   await W5('MeasurementRecorded', { field: 'gross', valueMg: 1000, source: 'manual' });
   await W5('MeasurementRecorded', { field: 'stones', valueMg: 0, source: 'manual' });
   await W5('MeasurementRecorded', { field: 'fineness', value: 916, source: 'hallmark', huid: 'HM1234', frame: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' });
+  assert.equal((await W5('RateRecorded', { ratePaise: 12630_00 * 10 })).s, 400); // a per-10-gram figure is refused: the rate is per gram
   await W5('RateRecorded', { ratePaise: 100000 }); // gold value ₹915.60 is below the posted charges of ₹1,500
   assert.equal((await W5('ValuationGenerated', {})).s, 400);
   assert.equal((await W5('DeductionEntered', { name: 'refining', amountPaise: 200000 })).s, 400);

@@ -74,8 +74,13 @@ const CONSENT_V3 = {
   ...CONSENT_V1, version: 'consent-v3',
   aiNotice: 'Some shops use an AI service (Google Gemini) for two things. It reads a photo of an old-gold bill when the shop has that turned on, and a bill can show your name. It can also answer staff questions about the shop\'s records; those records include weights, values and case status, but never your name or contact details. Your name, phone number and address are not collected or sent. The AI only reads: the weight, purity and value are calculated by SWARNA, and a person decides anything uncertain.',
 };
-export const CONSENT_TEXTS = { 'consent-v1': CONSENT_V1, 'consent-v2': CONSENT_V2, 'consent-v3': CONSENT_V3 };
-export const CONSENT = CONSENT_V3; // the text shown to customers today
+// consent-v4: v3 said the name and contacts are 'not sent', but a bill photo can show a name and is sent when the shop uses the reader.
+const CONSENT_V4 = {
+  ...CONSENT_V1, version: 'consent-v4',
+  aiNotice: 'Some shops use an AI service (Google Gemini). When the shop has it turned on, a photo of your old-gold bill is sent to that service to read the weight, purity and date. A bill can show your name, and that name can appear in the photo the service reads. SWARNA itself does not ask for your name, phone number or address. The AI can also answer staff questions about the shop\'s records; those records include weights, values and case status, and never your name or contact details. The AI only reads: the weight, purity and value are calculated by SWARNA, and a person decides anything uncertain.',
+};
+export const CONSENT_TEXTS = { 'consent-v1': CONSENT_V1, 'consent-v2': CONSENT_V2, 'consent-v3': CONSENT_V3, 'consent-v4': CONSENT_V4 };
+export const CONSENT = CONSENT_V4; // the text shown to customers today
 export const consentTextFor = (version) => CONSENT_TEXTS[version] || null;
 export const consentHashFor = (version) => (consentTextFor(version) ? sha(canon(consentTextFor(version))) : null);
 export const consentHash = () => consentHashFor(CONSENT.version);
