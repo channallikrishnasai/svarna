@@ -59,6 +59,30 @@ The job is scheduled in Windows Task Scheduler as "SWARNA daily witness", at 23:
 
 Each witness file is a digest of the last event hash of every exchange on that day. It proves nothing until someone outside the shop holds a copy; see Known gaps.
 
+
+## Restore from a backup
+
+A backup (`data/backups/swarna-<time>.db`) holds the signed event records only. It does not hold the other files the server needs. To restore, you need all of these:
+
+- the event backup (`data/backups/swarna-<time>.db`), which is copied back as `data/events.db`
+- `data/issuer.key`: the signing key. Without it, the restored events cannot be verified, and the server refuses to start. Keep a separate copy of this file somewhere safe.
+- `data/users.json` (shop logins), `data/shop.json` (shop profile), and the `data/frames/` and `data/logos/` folders (photos and logos). These are not in the backup, so copy them from the last full copy of the data folder.
+
+Restore steps, on the counter computer, with the server stopped:
+
+```powershell
+Copy-Item data\events.db data\events-before-restore.db -Force
+Remove-Item data\events.db-wal, data\events.db-shm -ErrorAction SilentlyContinue
+Copy-Item data\backups\swarna-<time>.db data\events.db -Force
+npm start
+```
+
+At startup the server checks every stored event's chain and signature. If the check passes, it starts and the log shows `SWARNA running`. If it fails, it refuses to start and names the exchange; choose an older backup and try again.
+
+Restoring removes the events recorded after that backup from the live database. Keep `events-before-restore.db` until the restored data has been checked.
+
+Backups are not yet copied off the computer automatically. Copy `data/backups` and `data/issuer.key` to another drive or a secure store after each daily run.
+
 ## What's where
 
 - `shared/core.js`: valuation engine (integer paise and milligrams, no AI), fairness rules, canonical JSON, SHA-256 + Ed25519 signed chain, verification. Runs in Node and in the browser.
