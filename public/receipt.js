@@ -1,6 +1,6 @@
 import { mountScene } from '/scene.js';
 import { $, api, toast, esc } from '/ui.js';
-import { valuate, verifyChain, fmt } from '/shared/core.js';
+import { valuate, verifyChain, fmt, sha } from '/shared/core.js';
 
 const scene = mountScene($('#bg'), { mini: true });
 const h = new URLSearchParams(location.hash.slice(1));
@@ -29,7 +29,7 @@ function show() {
   const s = valuate(bundle.events), r = s.receipt;
   $('#rc').hidden = $('#vf').hidden = false;
   $('#sh').hidden = !bundle.token;
-  $('#rc').innerHTML = `<h2>${r ? esc(r.receiptNo) : 'Incomplete record'}</h2>
+  $('#rc').innerHTML = `${r && r.shopLogoHash ? `<img class="receipt-logo" src="/api/shop/logo/${esc(r.shopLogoHash)}" alt="${esc(s.shop)} logo">` : ''}<h2>${r ? esc(r.receiptNo) : 'Incomplete record'}</h2>
     <p><b>${esc(s.shop)}</b> ${s.demo ? '<span class="demo-badge">DEMO</span>' : ''}<br><span class="mute small">${r ? new Date(r.ev.ts).toLocaleString() : ''}</span></p>
     ${shopLines(r)}
     <p>Outcome: <b>${r ? (r.outcome === 'accepted' ? 'Offer accepted · ' + fmt(r.offerPaise, 'paise') : 'Offer declined') : '—'}</b></p>
@@ -37,6 +37,20 @@ function show() {
     <p class="small mute">Not proof of ownership, identity after melting, or loan eligibility.</p>`;
   if (r && r.receiptNote) $('#rc').insertAdjacentHTML('beforeend', `<p class="small">${esc(r.receiptNote)}</p>`);
   if (bundle.expires) $('#rc').insertAdjacentHTML('beforeend', `<p class="small mute">Shared link valid until ${new Date(bundle.expires).toLocaleString()}.</p>`);
+  verify();
+  checkLogo(r);
+}
+
+// The logo is checked against the hash inside the signed receipt, so a swapped image shows up here.
+let logoState = 'Checking…';
+async function checkLogo(r) {
+  if (!r || !r.shopLogoHash) { logoState = 'None on this receipt'; return verify(); }
+  try {
+    const res = await fetch(`/api/shop/logo/${r.shopLogoHash}`);
+    if (!res.ok) { logoState = 'Not available to check now'; return verify(); }
+    const hash = sha(new Uint8Array(await res.arrayBuffer()));
+    logoState = hash === r.shopLogoHash ? 'Matches the receipt' : 'Does not match the receipt';
+  } catch { logoState = 'Not available to check offline'; }
   verify();
 }
 
@@ -61,6 +75,7 @@ function verify() {
     ['Customer consent', v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded'), ''],
     ['Transaction timestamp', v.ts ? new Date(v.ts).toLocaleString() : '—', ''],
     ['Measurement source', v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—', ''],
+    ['Shop logo', `<span class="${logoState === 'Matches the receipt' || logoState === 'None on this receipt' ? 'ok' : logoState.startsWith('Does') ? 'bad' : 'mute'}">${esc(logoState)}</span>`, ''],
     ['Issuer copy', '<span class="mute">Needs a connection: use Online check</span>', 'rowOnline'],
   ];
   $('#vt').innerHTML = rows.map(([k, val, id]) => `<tr${id ? ` id="${id}"` : ''}><td>${k}</td><td>${val}</td></tr>`).join('');
