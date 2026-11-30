@@ -93,7 +93,7 @@ Backups are not copied off the computer automatically. Copy the `data/backups` f
 - `shared/core.js`: valuation engine (integer paise and milligrams, no AI), fairness rules, canonical JSON, SHA-256 + Ed25519 signed chain, verification. Runs in Node and in the browser.
 - `server.js`: append-only signed event store in SQLite (`data/events.db`; an older `events.jsonl` is imported once), live WebSocket sessions, sign-in, roles, register, lender access, access log. Every stored event's chain and signature are checked at startup, and the server refuses to start if one fails.
 - `ocr.mjs`: local OCR (tesseract.js) for scale displays and old bills. It only proposes; the operator confirms.
-- `public/`: landing, sign-in, Partner Console, customer Live Mirror (`c.html`), receipt (verify, print, share), Passport, Register, Staff, Access log, 3D scene.
+- `public/`: sign-in, Partner Console, customer Live Mirror (`c.html`), receipt (verify, print, share), Passport, Register, Staff, Access log, 3D scene.
 
 ## Roles
 
@@ -129,7 +129,6 @@ Backups are not copied off the computer automatically. Copy the `data/backups` f
 - The daily witness is published to a public repository in the shop's own GitHub account. That is not independent control: independent publication needs a third party to hold the file.
 - Kannada voice templates need review by a native speaker before use.
 - Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
-- The homepage film loads all 240 frames (about 3.7 MB) on desktop, after the demo video. Phones and screens 900px wide or narrower load every other frame (120 frames, about 1.9 MB).
 - The karigar loss band (2%) is an assumption until trade interviews set it.
 - The session cookie's Secure flag is off on the plain-HTTP counter; see Production HTTPS above.
 - OCR is English only; real-photo accuracy hasn't been measured yet.

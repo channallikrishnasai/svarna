@@ -94,18 +94,7 @@ video, .preview { width: 100%; border-radius: 12px; border: 1px solid var(--line
 .speech { font-size: 0.95rem; min-height: 1.5em; color: var(--gold2); }
 
 /* Landing */
-.hero { min-height: 88vh; display: grid; align-content: center; padding: 2rem clamp(1rem, 6vw, 6rem); max-width: 900px; }
-.hero p.lead { font-size: 1.2rem; color: var(--mute); max-width: 36ch; }
 .cta { display: flex; gap: 0.8rem; flex-wrap: wrap; margin-top: 1.4rem; }
-.features { display: grid; gap: 1rem; padding: 0 clamp(1rem, 6vw, 6rem) 3rem; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); perspective: 1200px; }
-.features .panel { transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.25, 1); transform-style: preserve-3d; }
-.features .panel:hover { transform: rotateX(6deg) rotateY(-8deg) translateZ(20px); }
-.features .num { font-family: var(--serif); color: var(--gold); font-size: 2rem; }
-.boundaries { padding: 0 clamp(1rem, 6vw, 6rem) 4rem; max-width: 900px; }
-.boundaries li { margin: 0.3rem 0; color: var(--mute); }
-/* Hidden only when the script is running (html.js), so a blocked or failed script leaves the panels visible. */
-.js .reveal { opacity: 0; transform: translateY(30px) rotateX(-12deg); transition: opacity 0.8s, transform 0.8s cubic-bezier(0.2, 0.9, 0.25, 1); }
-.js .reveal.in { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .reveal { opacity: 1; transform: none; } }
 
@@ -133,32 +122,12 @@ header.top { box-shadow: 0 12px 30px -18px rgba(0, 0, 0, 0.8); }
 header.top { flex-wrap: wrap; }
 header.top > * { white-space: nowrap; }
 
-/* Scroll film: the piece turns frame by frame with the scroll (see film.js). */
-.film-wrap { position: relative; height: 340vh; background: #17120c; }
-.film-sticky { position: sticky; top: 0; height: 100vh; overflow: hidden; }
-#film { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: brightness(1.5) contrast(1.04); }
-.film-shade { position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(120% 90% at 65% 40%, transparent 50%, rgba(6, 5, 4, 0.5) 100%),
               linear-gradient(90deg, rgba(6, 5, 4, 0.7) 0%, rgba(6, 5, 4, 0.2) 45%, transparent 70%),
               linear-gradient(0deg, rgba(6, 5, 4, 0.7) 0%, rgba(6, 5, 4, 0.3) 35%, transparent 60%); }
-.film-copy { position: absolute; left: clamp(1.25rem, 6vw, 6rem); bottom: clamp(3rem, 12vh, 8rem); max-width: min(40rem, 88vw); }
-.film-copy h1, .film-copy h2 { font-size: clamp(2.6rem, 6vw, 5.6rem); line-height: 1.02; margin: 0; }
 .stage { position: absolute; left: 0; bottom: 0; width: 100%; opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .9s cubic-bezier(0.2, 0.9, 0.25, 1); pointer-events: none; }
-.film-copy .stage.on { position: relative; opacity: 1; transform: none; pointer-events: auto; }
-.film-copy .lead.stage { font-size: 1.1rem; max-width: 34ch; }
-.film-copy .cta.stage { display: flex; gap: .8rem; flex-wrap: wrap; }
-.film-copy .cta.stage.on { position: relative; }
-.film-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255, 230, 170, 0.12); }
-.film-bar span { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #b87a22, #ffd98a); transform-origin: left; transform: scaleX(0); }
-.film-hint { position: absolute; right: clamp(1.25rem, 6vw, 6rem); bottom: 2.2rem; margin: 0; font-size: .8rem; letter-spacing: .18em; text-transform: uppercase; color: var(--mute); }
-@media (max-width: 900px) { .film-shade { background: linear-gradient(180deg, transparent 30%, rgba(6, 5, 4, 0.75) 85%); } .film-hint { display: none; } }
 @media (prefers-reduced-motion: reduce) { .stage { transition: none; } }
 
-/* Landing hero: headline on the left, the rendered piece on the right. */
-.hero-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 2rem; max-width: 1280px; }
-.hero-split h1 { font-size: clamp(2rem, 3.6vw, 3.2rem); }
-.hero-art { margin: 0; }
-.hero-art img { display: block; width: 100%; height: auto; border-radius: 18px; box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.7); }
 @media (max-width: 900px) { .hero-split { grid-template-columns: 1fr; } }
 
 /* Paper copy of a receipt: black on white, no buttons, no 3D, no share section. */
@@ -173,16 +142,8 @@ header.top > * { white-space: nowrap; }
 }
 .who { font-size: .8rem; color: var(--mute); }
 
-/* Homepage: demo counter figures and clickable panels */
-.counter { display: grid; gap: 0.8rem; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); padding: 0 clamp(1rem, 6vw, 6rem) 1rem; }
-.stat { background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 0.9rem 1rem; display: grid; gap: 0.25rem; }
-.stat-k { font-size: 0.8rem; color: var(--mute); letter-spacing: 0.04em; }
-.stat-v { font-family: var(--serif); font-size: 1.5rem; color: var(--gold2); }
 .note { padding: 0 clamp(1rem, 6vw, 6rem); font-size: 0.8rem; color: var(--mute); margin: 0 0 1.5rem; }
-.features a.link { color: inherit; text-decoration: none; display: block; }
-.features a.link:hover, .features a.link:focus-visible { border-color: var(--gold); }
 .go { display: inline-block; margin-top: 0.6rem; color: var(--gold2); font-weight: 600; }
-.quick { display: flex; gap: 0.8rem; flex-wrap: wrap; padding: 0 clamp(1rem, 6vw, 6rem) 3rem; }
 
 /* ===== Partner Console: sidebar shell, calm operational surfaces (no animation beyond state changes) ===== */
 body.app-body { background: #0d0b08; }
@@ -399,10 +360,6 @@ button.row-btn:hover { transform: none; }
   .pp-line > span:last-child { text-align: left; }
 }
 
-/* Homepage: the screen demo, shown over the film in the hero */
-.film-demo { position: absolute; left: clamp(1.25rem, 6vw, 6rem); top: clamp(1rem, 3vh, 2rem); width: min(340px, 28vw); margin: 0; z-index: 2; }
-.film-demo video { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 14px; border: 1px solid rgba(255, 220, 150, 0.28); background: #0b0906; box-shadow: 0 20px 50px -20px #000; }
-.film-demo figcaption { margin-top: 0.45rem; font-size: 0.72rem; line-height: 1.35; color: var(--mute); }
 @media (max-width: 900px) {
   .film-demo { left: 1rem; right: 1rem; bottom: auto; top: 5.5rem; width: auto; }
   .film-demo video { aspect-ratio: 16 / 9; }
