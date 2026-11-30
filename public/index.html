@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="description" content="SWARNA: an old-gold exchange worked out line by line, with a signed receipt the customer keeps. Prototype with demo data.">
+<meta name="theme-color" content="#0b0906">
+<title>SWARNA · The Glass Counter</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/home.css">
+</head>
+<body class="home">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="home-nav" id="nav">
+  <a class="brand" href="#top" aria-label="SWARNA, back to top">SWARNA</a>
+  <nav class="home-links" aria-label="Sections">
+    <a href="#valuation">Valuation</a>
+    <a href="#journey">Journey</a>
+    <a href="#trust">Trust</a>
+    <a href="#disputes">Disputes</a>
+    <a href="#partners">Partners</a>
+    <a href="#ask">Ask SWARNA</a>
+    <a href="#security">Security</a>
+  </nav>
+  <a class="btn small" href="/login.html">Shop sign-in</a>
+  <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu">Menu</button>
+</header>
+<nav class="mobile-menu" id="mobileMenu" aria-label="Sections on mobile" hidden>
+  <a href="#valuation">Valuation</a>
+  <a href="#journey">Journey</a>
+  <a href="#trust">Trust</a>
+  <a href="#disputes">Disputes</a>
+  <a href="#partners">Partners</a>
+  <a href="#ask">Ask SWARNA</a>
+  <a href="#security">Security</a>
+  <a href="/login.html">Shop sign-in</a>
+</nav>
+
+<main id="main">
+  <!-- Scroll-scrubbed hero. The video is paused and its currentTime follows the scroll position. -->
+  <section class="hero" id="top" aria-labelledby="heroTitle">
+    <div class="hero-stage">
+      <div class="hero-media" aria-hidden="true">
+        <img class="hero-poster" src="/hero-poster.jpg" alt="" width="1920" height="1080" decoding="async">
+        <video id="heroVideo" muted playsinline preload="none" disablepictureinpicture tabindex="-1" aria-hidden="true" width="1920" height="1080"></video>
+        <div class="hero-shade"></div>
+      </div>
+
+      <div class="hero-copy stage is-on" data-stage="intro" data-from="0" data-to="0.24">
+        <p class="eyebrow">The Glass Counter · PROTOTYPE · DEMO DATA</p>
+        <h1 id="heroTitle">Your Gold. Your Story. Your Proof.</h1>
+        <p class="tagline">Every Gram Has a Story. Every Gram Deserves Trust.</p>
+        <p class="lead">An old-gold exchange, worked out line by line on the counter and shown on the customer's own phone, with a signed receipt she keeps.</p>
+        <div class="cta-row">
+          <a class="btn" href="/console.html">Open the Partner Console</a>
+          <a class="btn ghost" href="/c.html">Customer view (needs the counter QR)</a>
+          <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
+        </div>
+      </div>
+
+      <!-- Valuation overlay: shown while the scrub is between about 3.5 s and 7.5 s. -->
+      <div class="hero-copy stage" id="valuation" data-stage="valuation" data-from="0.30" data-to="0.52" aria-labelledby="valTitle">
+        <p class="eyebrow">Valuation explained</p>
+        <h2 id="valTitle">How the estimate is worked out</h2>
+        <p>The counter adds up the weight, takes away non-gold parts, applies the purity, multiplies by the rate per gram, and takes away the posted shop charges. Every line shows where its figure came from.</p>
+        <table class="kv demo-table">
+          <caption>DEMO example. Sample figures and a demo rate, not a live rate.</caption>
+          <tr><td>Gross weight</td><td>20.120 g</td></tr>
+          <tr><td>Stones and non-gold parts</td><td>2.000 g</td></tr>
+          <tr><td>Net weight</td><td>18.120 g</td></tr>
+          <tr><td>Purity (hallmark as entered)</td><td>916 / 1000</td></tr>
+          <tr><td>Demo rate per gram</td><td>₹12,630 (DEMO)</td></tr>
+          <tr><td>Refining and testing charges (posted)</td><td>₹1,500</td></tr>
+          <tr><td>Estimate</td><td>₹2,08,131.73 (DEMO)</td></tr>
+        </table>
+        <p class="disclaimer">This is an estimate worked out by the counter's rules. It is not a guaranteed jeweller purchase offer. The figures above are a DEMO example, computed by the counter's valuation rules on sample figures.</p>
+      </div>
+
+      <!-- Journey overlay: shown while the scrub is between about 7.8 s and 11 s. -->
+      <div class="hero-copy stage" id="journey" data-stage="journey" data-from="0.56" data-to="0.76" aria-labelledby="journeyTitle">
+        <p class="eyebrow">The journey</p>
+        <h2 id="journeyTitle">Four stages, each recorded</h2>
+        <ol class="stages">
+          <li><b>Register</b><span>The shop records the charges before the customer joins.</span></li>
+          <li><b>Evaluate</b><span>Weight, purity and rate are recorded with where each came from.</span></li>
+          <li><b>Exchange</b><span>The customer sees each line on her phone and accepts or declines.</span></li>
+          <li><b>Verify</b><span>The receipt is signed. Her phone checks the signature on its own copy.</span></li>
+        </ol>
+      </div>
+
+      <p class="scroll-hint" aria-hidden="true">Scroll to turn it</p>
+      <div class="scrub-bar" aria-hidden="true"><span id="scrubBar"></span></div>
+    </div>
+  </section>
+
+  <!-- Sections below the hero: revealed as they come into view. -->
+  <section class="block" aria-label="Counter figures">
+    <p class="kicker">Live from this counter</p>
+    <div class="stats" id="stats">
+      <div class="stat"><span class="stat-k">Exchanges worked out</span><span class="stat-v" id="stEx">—</span></div>
+      <div class="stat"><span class="stat-k">Receipts signed</span><span class="stat-v" id="stRc">—</span></div>
+      <div class="stat"><span class="stat-k" id="stRateK">Shop rate</span><span class="stat-v" id="stRate">—</span><span class="stat-k" id="stRateAt"></span></div>
+    </div>
+    <p class="note">These counts are read from the counter server. A sample counter shows demo data. Where no rate has been recorded, the figure says so.</p>
+  </section>
+
+  <section class="block" id="trust" aria-labelledby="trustTitle">
+    <h2 id="trustTitle">Trust, built into each record</h2>
+    <div class="cards">
+      <article class="card"><h3>Signed, in order</h3><p>Each event carries the hash of the one before it and a signature from the counter's key. A changed event breaks the chain at that point.</p></article>
+      <article class="card"><h3>A copy the customer holds</h3><p>With her consent, the customer's phone keeps a signed copy. It checks its own signature without a network connection.</p></article>
+      <article class="card"><h3>Honest about gaps</h3><p>A purity from a hallmark needs its HUID and a photo. The HUID is recorded as entered and is not yet checked against the hallmarking service.</p></article>
+      <article class="card"><h3>Daily witness file</h3><p>Each day a digest of the exchanges is written. It is published to a repository in the shop's own account, which is not independent verification.</p></article>
+    </div>
+  </section>
+
+  <section class="block" id="disputes" aria-labelledby="disputeTitle">
+    <h2 id="disputeTitle">Dispute resolution</h2>
+    <ol class="steps">
+      <li>The customer asks for a review of a deduction above the posted charge.</li>
+      <li>The shop writes its explanation, which the customer sees on her phone.</li>
+      <li>The customer accepts it or disputes it.</li>
+      <li>If she disputes it, a person decides the outcome and records a note.</li>
+    </ol>
+    <p class="note">A person decides every review. Nothing is changed automatically.</p>
+  </section>
+
+  <section class="block" id="partners" aria-labelledby="partnerTitle">
+    <h2 id="partnerTitle">Partner paths</h2>
+    <div class="cards">
+      <article class="card">
+        <h3>For jewellers</h3>
+        <p>Register the shop, then work each exchange in the Partner Console: charges, weights, purity, the rate, the offer and the receipt.</p>
+        <a class="btn small" href="/register.html">Register a shop</a>
+      </article>
+      <article class="card">
+        <h3>For lenders</h3>
+        <p>Lender access is not set up. The counter keeps records; it does not yet give lenders any access, and this page does not imply a lending partnership.</p>
+        <a class="btn ghost small" href="#security">How customers control their records</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="block" id="ask" aria-labelledby="askTitle">
+    <h2 id="askTitle">Ask SWARNA</h2>
+    <p>Staff can ask questions about the shop's own records, in writing or by voice. The assistant answers from the records it reads, through read-only tools, and lists the tools it used.</p>
+    <p class="note">Its answers are explanations of the records available to it. They are not proof that a gold item is genuine, and figures it cannot match to a record are withheld.</p>
+    <a class="btn small" href="/console.html#overview">Open Ask SWARNA in the console</a>
+  </section>
+
+  <section class="block" id="security" aria-labelledby="secTitle">
+    <h2 id="secTitle">Security and customer control</h2>
+    <ul class="list">
+      <li>A customer agrees before any receipt is kept, and the wording she agreed to is stored with her consent.</li>
+      <li>Shared receipt links expire. Customers can export or remove their copy from their phone.</li>
+      <li>Sign-in uses hashed passwords, roles for owners and staff, and a session cookie. Production use needs HTTPS, which this prototype does not yet have.</li>
+      <li>The records are on the counter computer, backed up daily. Off-device backup is not yet in place.</li>
+    </ul>
+    <p class="note">We reduce the risk and make changes traceable. We do not claim a record can never be altered; a changed record breaks its chain and is shown as such.</p>
+  </section>
+
+  <section class="block final" id="start" aria-labelledby="finalTitle">
+    <h2 id="finalTitle">See one exchange from start to receipt</h2>
+    <p>Open the console, or scan the counter's QR code on a phone to see the customer's side.</p>
+    <div class="cta-row">
+      <a class="btn" href="/console.html">Open the Partner Console</a>
+      <a class="btn ghost" href="/login.html">Shop sign-in</a>
+      <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
+    </div>
+  </section>
+</main>
+
+<footer class="home-footer">
+  <div class="foot-cols">
+    <div>
+      <p class="brand">SWARNA</p>
+      <p class="small">A prototype for old-gold exchanges. Demo data only.</p>
+    </div>
+    <nav aria-label="Footer">
+      <a href="#privacy">Privacy</a>
+      <a href="#terms">Terms</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+  <section id="privacy" class="legal" aria-labelledby="privTitle">
+    <h2 id="privTitle">Privacy</h2>
+    <p>The counter stores exchange records, the customer's signed copy and the consent she gave. Customer names, phone numbers and addresses are not collected. Photos and bills are kept only as the shop records them.</p>
+  </section>
+  <section id="terms" class="legal" aria-labelledby="termsTitle">
+    <h2 id="termsTitle">Terms</h2>
+    <p>This is a prototype with demo data. Figures marked DEMO are examples. Nothing on this page is a rate quote, a purchase offer or a regulatory approval.</p>
+  </section>
+  <section id="contact" class="legal" aria-labelledby="contactTitle">
+    <h2 id="contactTitle">Contact</h2>
+    <p>To register a shop, use <a href="/register.html">the registration page</a>. Questions about this prototype can go to the team that runs the counter.</p>
+  </section>
+</footer>
+
+<script src="/home.js" type="module"></script>
+</body>
+</html>
