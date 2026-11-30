@@ -74,6 +74,11 @@ export function explain(line, lang) {
 }
 export const flagText = (lang) => T[lang].flag;
 
+// True when this device has a voice for the language, so the browser can speak it at once.
+export function hasVoice(lang) {
+  if (!('speechSynthesis' in window)) return false;
+  return speechSynthesis.getVoices().some((x) => x.lang.replace('_', '-').startsWith(LANG[lang].slice(0, 2)));
+}
 export function speak(text, lang) {
   if (!('speechSynthesis' in window)) return 'This browser has no speech output.';
   // Without a voice for this language on the device, nothing is spoken with the wrong voice: the caller falls back to the counter's speech.

@@ -1,5 +1,5 @@
 import { mountScene } from '/scene.js';
-import { $, api, live, toast, renderLines, explain, flagText, speak, esc, loadFrames } from '/ui.js';
+import { $, api, live, toast, renderLines, explain, flagText, speak, hasVoice, esc, loadFrames } from '/ui.js';
 import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS, DEDUCTION_RULES } from '/shared/core.js';
 
 const h = new URLSearchParams(location.hash.slice(1));
@@ -21,13 +21,26 @@ async function say(text) {
   if (await serverSpeak(text, lang)) return;
   toast('This device has no voice for this language, and the counter could not speak it. The text is shown.');
 }
+const audioFor = new Map(); // lang|text -> promise of the spoken clip
+function fetchClip(text, lang) {
+  const key = lang + '|' + text;
+  if (!audioFor.has(key)) {
+    audioFor.set(key, api('speech/speak', { token, body: { txId, lang, text } }).then((r) => (r.audio ? r : null)).catch(() => null));
+  }
+  return audioFor.get(key);
+}
 async function serverSpeak(text, lang) {
   try {
-    const r = await api('speech/speak', { token, body: { txId, lang, text } });
-    if (!r.audio) return false;
+    const r = await fetchClip(text, lang);
+    if (!r) return false;
     await new Audio(`data:${r.mime};base64,${r.audio}`).play();
     return true;
   } catch { return false; }
+}
+// Fetch the spoken lines now, for devices with no voice in this language, so a tap on Why? does not wait.
+function prefetchSpeech(lines) {
+  if (!txId || !token || hasVoice(lang)) return;
+  for (const l of lines) fetchClip(explain(l, lang), lang);
 }
 
 document.querySelectorAll('.langs button').forEach((b) => {
@@ -47,6 +60,7 @@ function render(evs) {
   $('#shop').textContent = state.shop || '';
   if (state.posted) $('#frozen').innerHTML = `Shop charges frozen at <b>${new Date(state.frozenAt).toLocaleTimeString()}</b>: refining ${fmt(state.posted.refining, 'paise')}, testing ${fmt(state.posted.testing, 'paise')}.`;
   renderLines($('#lines'), state.lines);
+  prefetchSpeech(state.lines);
   loadFrames($('#lines'));
   const newest = evs.at(-1);
   if (lastSeq >= 0 && newest.seq > lastSeq) scene.pulse(newest.type === 'ReceiptIssued' ? 'done' : 'line');
