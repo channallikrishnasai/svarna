@@ -43,6 +43,7 @@ const aiStub = http.createServer((req, res) => {
       if (raw.includes('BACKUP_TEST')) return reply([{ functionCall: { name: 'list_backups', args: {} } }]);
       return reply([{ functionCall: { name: 'get_dashboard_summary', args: {} } }]);
     }
+    if (raw.includes('TASK:EMAIL')) return reply([{ text: JSON.stringify({ subject: 'Your deduction review', body: drsStub === 'digit' ? 'Dear customer, you were charged 500 rupees more.' : 'Dear customer, {{shop}} has explained the {{item}} charge: {{explanation}} The charge was {{entered}} against {{posted}} posted.' }) }]);
     if (raw.includes('TASK:DRS_DRAFT')) return reply([{ text: JSON.stringify({ explanation: drsStub === 'digit' ? 'The charge was 500 rupees more than posted.' : 'The {{item}} charge was {{entered}} against {{posted}} posted, {{excess}} more. {{reason}}' }) }]);
     const sent = raw.includes('TASK:DOCUMENT') ? 'doc' : raw.includes('TASK:RECONCILE') ? 'rec' : 'other';
     const answer = sent === 'doc'
@@ -110,6 +111,18 @@ try {
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'x' } })).s, 400);
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'Refining rate per the bill, customer agreed.' } })).s, 200);
   assert.equal((await call('POST', `/api/drs/${txId}/respond`, { body: { name: 'refining', text: 'Again' } })).s, 400);
+  // Customer email draft: built from the recorded explanation and amounts; nothing is sent.
+  const mail = (await call('POST', `/api/email/${txId}/draft`, { body: { kind: 'drs_status', name: 'refining' } })).b;
+  assert.equal(mail.aiStatus, 'ok'); assert.equal(mail.notSent, true); assert.equal(mail.needsRecipient, true);
+  assert.ok(mail.body.includes('Refining rate per the bill, customer agreed.'), 'the recorded explanation is reproduced exactly');
+  assert.ok(mail.body.includes('₹1,500') && mail.body.includes('₹1,000'), 'amounts come from the case');
+  drsStub = 'digit';
+  const mailRefused = (await call('POST', `/api/email/${txId}/draft`, { body: { kind: 'drs_status', name: 'refining' } })).b;
+  assert.equal(mailRefused.aiStatus, 'refused', 'an email with a figure of its own is refused');
+  drsStub = 'good';
+  assert.equal((await call('POST', `/api/email/${txId}/draft`, { body: { kind: 'unknown' } })).s, 400, 'only known kinds are drafted');
+  step('customer email draft: built from the record, nothing sent, a figure of its own refused');
+
   assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'corrected' } })).s, 400); // customer has not disputed
   assert.equal((await call('POST', `/api/tx/${txId}/events`, { token: cToken, body: { type: 'DRSCustomerDecision', payload: { name: 'refining', decision: 'accepted' } } })).s, 200);
   step('DRS: explanation, then the customer accepts');

@@ -239,3 +239,37 @@ Do not say or imply fraud, theft or cheating.`;
   const text = t.replace(/\{\{([a-z0-9_]+)\}\}/g, (_, n) => (n === 'reason' ? REASON_GAP : slots[n]));
   return { draft: text.trim(), needsReason: text.includes(REASON_GAP), model: aiModel() };
 }
+
+// ---- Customer email draft: the assistant drafts the message; a person adds the address and sends it. ----
+// SWARNA does not hold the customer's email, and it never sends. Facts reach the draft only as placeholders,
+// so the draft cannot carry a figure, a name or a reason of its own.
+const EMAIL_SCHEMA = { type: 'OBJECT', properties: { subject: { type: 'STRING' }, body: { type: 'STRING' } }, required: ['subject', 'body'] };
+const EMAIL_KINDS = {
+  drs_status: {
+    slots: ['shop', 'item', 'posted', 'entered', 'excess', 'explanation'],
+    brief: 'Write to a customer about a deduction she asked the shop to review. Say the shop has explained it, the explanation is below, and she can accept or dispute it on her phone. Use only these placeholders: {{shop}} (the shop), {{item}} (the deduction), {{posted}} (the posted charge), {{entered}} (the charge applied), {{excess}} (the difference), {{explanation}} (the shop\'s recorded explanation, reproduced exactly).',
+  },
+  receipt_ready: {
+    slots: ['shop', 'receipt', 'offer'],
+    brief: 'Write to a customer to say her receipt is ready and she can keep it in her Swarna Passport. Use only these placeholders: {{shop}} (the shop), {{receipt}} (the receipt number), {{offer}} (the amount she accepted).',
+  },
+};
+export const EMAIL_KIND_LIST = Object.keys(EMAIL_KINDS);
+export async function draftEmail(kind, facts) {
+  const spec = EMAIL_KINDS[kind];
+  if (!spec) throw new AiError('Unknown kind of email.', 400);
+  const prompt = `TASK:EMAIL. ${spec.brief}
+Keep it polite, plain and short, in English. Never write a digit, a name or an amount yourself. Do not say or imply fraud, theft or cheating.
+Do not promise anything the shop has not recorded. Do not ask for bank details, passwords or identity numbers.`;
+  const raw = await generate([{ text: prompt }], EMAIL_SCHEMA);
+  const fill = (text) => {
+    const t = String(text || '').slice(0, 3000);
+    const names = [...t.matchAll(/\{\{([a-z0-9_]+)\}\}/g)].map((m) => m[1]);
+    if (names.some((n) => !spec.slots.includes(n))) throw new AiError('The draft used a value that is not in the record, so it was not shown.', 502);
+    if (/\d/.test(t.replace(/\{\{[a-z0-9_]+\}\}/g, ''))) throw new AiError('The draft wrote a number itself, so it was not shown.', 502);
+    if (BANNED.test(t)) throw new AiError('The draft used accusing words, so it was not shown.', 502);
+    return t.replace(/\{\{([a-z0-9_]+)\}\}/g, (_, n) => (facts[n] === undefined || facts[n] === null ? '[missing]' : String(facts[n])));
+  };
+  const subject = fill(raw.subject).slice(0, 200), body = fill(raw.body).trim();
+  return { subject, body, notSent: true, needsRecipient: true, model: aiModel() };
+}

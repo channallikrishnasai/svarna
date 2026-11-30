@@ -242,6 +242,10 @@ function renderCase(c) {
       <textarea id="explain" rows="3" maxlength="500" placeholder="For example: the posted refining charge was applied to the gross weight as agreed."></textarea>
       <p><button id="saveExplain">Save explanation</button> <button class="ghost" id="draftExplain">Draft with AI</button></p>
       <p id="draftNote" class="small mute">The AI draft uses only the amounts on this case. It cannot give the reason: you must write it, then save.</p>` : ''}
+    ${c.explanation ? `<h3>Email to the customer</h3>
+      <p class="small mute">The assistant drafts the message. Nothing is sent: add the customer's email address yourself, check the wording, and send it from your own mail. SWARNA does not keep customer email addresses.</p>
+      <p><button class="ghost" id="draftMail">Draft the email with AI</button></p>
+      <div id="mailOut"></div>` : ''}
     <h3>Final resolution</h3>
     ${done ? `<p><b>${esc(outcomeText(c.outcome))}</b>${c.note ? ` — ${esc(c.note)}` : ''}</p><p class="mute small">Recorded ${esc(when(c.resolvedAt))}</p>` : ''}
     ${c.status === 'awaiting_customer' ? '<p class="small mute">Waiting for the customer to accept or dispute this explanation on her phone. Nothing else is needed from you yet.</p>' : ''}
@@ -267,6 +271,16 @@ function renderCase(c) {
       else $('#draftNote').textContent = r.error || 'The AI draft is not available on this counter. Write the explanation by hand.';
     } catch (e) { toast(e.message, 'err'); }
     finally { dr.disabled = false; }
+  };
+  const dm = $('#draftMail');
+  if (dm) dm.onclick = async () => {
+    dm.disabled = true;
+    try {
+      const r = await api(`email/${c.txId}/draft`, { body: { kind: 'drs_status', name: c.name } });
+      if (r.aiStatus === 'ok') $('#mailOut').innerHTML = `<label for="mailSubject">Subject</label><input id="mailSubject" value="${esc(r.subject)}"><label for="mailBody">Message</label><textarea id="mailBody" rows="8">${esc(r.body)}</textarea><p class="small mute">Not sent. Add the customer's address in your own mail program.</p>`;
+      else $('#mailOut').innerHTML = `<p class="small mute">${esc(r.error || 'The AI draft is not available on this counter. Write the message by hand.')}</p>`;
+    } catch (e) { toast(e.message, 'err'); }
+    finally { dm.disabled = false; }
   };
   const rv = $('#saveResolve'); if (rv) rv.onclick = () => post('resolve', { outcome: $('#outcome').value, note: $('#note').value });
 }

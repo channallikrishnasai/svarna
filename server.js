@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
-import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, REASON_GAP, AiError } from './ai.mjs';
+import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, REASON_GAP, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
 import { openStore, acquireLock } from './storage.mjs';
 import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
@@ -404,6 +404,28 @@ async function bizRoute(req, res, url, parts, who) {
     const f = url.searchParams.get('status');
     return json(res, 200, { cases: f ? cases.filter((c) => c.status === f) : cases });
   }
+  const rupeesText = (paise) => (typeof paise === 'number' ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'not recorded');
+  if (m === 'POST' && sub === 'email' && parts.length === 4 && parts[3] === 'draft') {
+    // Drafts a message to the customer. Nothing is sent, and no customer address is stored or used.
+    if (!takeToken(who, 'ai')) return json(res, 429, { error: 'Too many AI requests. Wait a few minutes.' });
+    const t = shopTx(parts[2]); need(t, 'not found');
+    const p = await body(req);
+    const kind = String(p.kind || '');
+    const cases = drsCases(t.evs, t.s);
+    let facts;
+    if (kind === 'drs_status') {
+      const c = [...cases].reverse().find((x) => x.name === String(p.name || ''));
+      need(c, 'no Gold DRS request for this deduction');
+      need(c.explanation, 'the shop has not recorded an explanation for this case yet');
+      facts = { shop: t.s.shop || 'the shop', item: c.name, posted: rupeesText(c.posted), entered: rupeesText(c.entered), excess: rupeesText(c.differencePaise), explanation: c.explanation };
+    } else if (kind === 'receipt_ready') {
+      need(t.s.receipt && t.s.receipt.outcome === 'accepted', 'a receipt is ready only for an accepted offer');
+      facts = { shop: t.s.shop || 'the shop', receipt: t.s.receipt.receiptNo || '', offer: rupeesText(t.s.receipt.offerPaise) };
+    } else need(false, 'kind: drs_status or receipt_ready');
+    if (!aiEnabled()) return json(res, 200, { draft: null, aiStatus: 'off' });
+    try { return json(res, 200, { ...(await draftEmail(kind, facts)), aiStatus: 'ok' }); }
+    catch (e) { if (e instanceof AiError) return json(res, 200, { draft: null, aiStatus: 'refused', error: e.message }); throw e; }
+  }
   if (m === 'POST' && sub === 'drs' && parts.length === 4 && parts[3] === 'draft') {
     if (!takeToken(who, 'ai')) return json(res, 429, { error: 'Too many AI requests. Wait a few minutes.' });
     const t = shopTx(parts[2]); need(t, 'not found');
@@ -504,7 +526,7 @@ async function bizRoute(req, res, url, parts, who) {
   }
   return json(res, 404, { error: 'unknown' });
 }
-const BIZ = new Set(['dashboard', 'transactions', 'drs', 'analytics', 'notifications', 'intelligence', 'reports']);
+const BIZ = new Set(['dashboard', 'transactions', 'drs', 'email', 'analytics', 'notifications', 'intelligence', 'reports']);
 
 // Agent tools: read-only, run with the asking user's permissions. Anything else is refused.
 function runAgentTool(name, args, who) {
