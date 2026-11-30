@@ -476,7 +476,15 @@ async function bizRoute(req, res, url, parts, who) {
     const totals = { exchanges: all.length, grossMg: sum(all, 'grams'), netMg: sum(all, 'netMg'), offersPaise: sum(liveOffers(all), 'offerPaise'),
       accepted: byStatus.Completed || 0, declined: byStatus.Declined || 0, avgDeductionPct: avg,
       drsReviewRatePct: all.length ? Math.round((withDrs * 10000) / all.length) / 100 : null };
-    return json(res, 200, { days, buckets, avgDeductionPct: avg, byStatus, totals });
+    // Deductions and disputes, all time: counted from the signed ledger, not from the summary fields above.
+    const txsNow = shopTxs(), outcomes = {};
+    let requested = 0, resolved = 0;
+    for (const t of txsNow) for (const e of t.evs) {
+      if (e.type === 'DRSRequested') requested++;
+      if (e.type === 'DRSResolved') { resolved++; const o = String(e.payload.outcome || 'unspecified'); outcomes[o] = (outcomes[o] || 0) + 1; }
+    }
+    const disputes = { flaggedExchanges: txsNow.filter((t) => t.evs.some((e) => e.type === 'DeductionFlagged')).length, requested, resolved, outcomes };
+    return json(res, 200, { days, buckets, avgDeductionPct: avg, byStatus, totals, disputes });
   }
   if (m === 'GET' && sub === 'notifications') {
     const out = [];

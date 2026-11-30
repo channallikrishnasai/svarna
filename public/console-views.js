@@ -28,6 +28,14 @@ export async function viewOverview() {
         </div>
         <p class="small mute">Average deduction: <b>${pct(an.avgDeductionPct)}</b> of gold value across all exchanges.</p></section>
       <section class="panel"><h2>Recent transactions</h2>${txTable(d.recent)}<p><a href="#transactions">All transactions →</a></p></section>
+    </div>
+    <section class="panel"><h2>Deductions and disputes, all time</h2>
+      <div class="kpis">
+        <div class="kpi"><span class="k">Exchanges with a flagged deduction</span><span class="v">${an.disputes.flaggedExchanges}</span></div>
+        <div class="kpi"><span class="k">Reviews requested</span><span class="v">${an.disputes.requested}</span></div>
+        <div class="kpi"><span class="k">Reviews closed</span><span class="v">${an.disputes.resolved}</span></div>
+      </div>
+      <p class="small mute">Closed reviews by outcome: ${Object.keys(an.disputes.outcomes).length ? Object.entries(an.disputes.outcomes).map(([o, n]) => esc(o) + ' ' + n).join(', ') : 'none yet'}.</p></section>
     </div>`;
   $('#ovNew').onclick = newExchange;
   // Ask SWARNA: the AI answers from this shop's records through read-only tools, and shows each tool it used.
@@ -336,7 +344,7 @@ export async function viewRegister() {
         </tbody></table></div>` : '<p class="mute">No items yet.</p>'}
       <div class="split">
         <div><h3>Add item</h3>
-          <label for="hu">HUID</label><input id="hu" maxlength="6" placeholder="6 letters or digits">
+          <label for="hu">HUID</label><input id="hu" maxlength="6" pattern="[A-Za-z0-9]{6}" title="The HUID is 6 letters or digits" placeholder="6 letters or digits">
           <label for="it">Item</label><input id="it" maxlength="60" placeholder="Necklace, 22K">
           <div class="row"><div><label for="gr">Weight (g)</label><input id="gr" type="number" step="0.001" min="0.001"></div>
           <div><label for="fn">Fineness</label><select id="fn"><option>916</option><option>750</option><option>585</option><option>999</option><option>875</option></select></div></div>

@@ -46,7 +46,7 @@ function prefetchSpeech(lines) {
 
 document.querySelectorAll('.langs button').forEach((b) => {
   b.setAttribute('aria-pressed', b.dataset.l === lang);
-  b.onclick = () => { lang = b.dataset.l; localStorage.setItem('swarna.lang', lang); document.querySelectorAll('.langs button').forEach((x) => x.setAttribute('aria-pressed', x === b)); };
+  b.onclick = () => { lang = b.dataset.l; localStorage.setItem('swarna.lang', lang); document.querySelectorAll('.langs button').forEach((x) => x.setAttribute('aria-pressed', x === b)); paintExplanations(); };
 });
 $('#lines').onclick = (e) => {
   const b = e.target.closest('.why'); if (!b) return;
@@ -61,6 +61,7 @@ function render(evs) {
   $('#shop').textContent = state.shop || '';
   if (state.posted) $('#frozen').innerHTML = `Shop charges frozen at <b>${new Date(state.frozenAt).toLocaleTimeString()}</b>: refining ${fmt(state.posted.refining, 'paise')}, testing ${fmt(state.posted.testing, 'paise')}.`;
   renderLines($('#lines'), state.lines);
+  paintExplanations();
   prefetchSpeech(state.lines);
   loadFrames($('#lines'));
   const newest = evs.at(-1);
@@ -180,4 +181,17 @@ function renderConsent() {
     <div class="row"><button id="cYes">I consent: create my receipt</button><button class="ghost" id="cNo">No thanks</button></div>`;
   $('#cYes').onclick = () => post('ConsentGiven', { version: CONSENT.version, textHash: consentHash() });
   $('#cNo').onclick = () => post('ConsentDeclined');
+}
+
+// Each line's explanation is shown on the page in the language the customer chose, as well as spoken.
+// The wording comes from the explanation table in ui.js; the Kannada and Hindi wording still needs a native-speaker review.
+function paintExplanations() {
+  const items = [...$('#lines').children];
+  items.forEach((li, i) => {
+    const line = state.lines[i];
+    if (!line) return;
+    let p = li.querySelector('.explain');
+    if (!p) { p = document.createElement('small'); p.className = 'explain'; li.appendChild(p); }
+    try { p.textContent = explain(line, lang); } catch { p.textContent = ''; }
+  });
 }

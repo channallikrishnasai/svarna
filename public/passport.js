@@ -13,6 +13,7 @@ const LABEL = {
   OfferDeclined: 'You declined the offer', ConsentGiven: 'You agreed to keep the receipt', ConsentDeclined: 'You declined to keep the receipt',
   ReceiptIssued: 'Receipt signed',
 };
+const detail = (e) => e.type === 'DRSResolved' ? ' · ' + esc(String(e.payload.outcome || '')) : e.type === 'MeasurementRecorded' && e.payload.frameHash ? ' · photo kept' : '';
 const fingerprint = (pub) => sha(pub).slice(0, 16).match(/.{4}/g).join('-');
 const pp = () => JSON.parse(localStorage.getItem(KEY) || '{}');
 const save = (p) => localStorage.setItem(KEY, JSON.stringify(p));
@@ -41,6 +42,13 @@ const evidenceRows = (bundle, receiptOk) => {
     const rc = check ? (check.withinBand ? `within ${RATE_BAND_PCT}% of the rate used (${check.differencePct > 0 ? '+' : ''}${check.differencePct}%)` : `differs from the rate used by ${check.differencePct > 0 ? '+' : ''}${check.differencePct}%: check before relying on it`) : '';
     rows.push(`<div class="pp-line"><span>Published reference</span><span>${esc(fmt(ref.payload.ratePaise, 'paise'))} per gram, ${esc(ref.payload.publishedBy)}, published ${esc(ref.payload.publishedDate)}<small>${esc(rc)}</small></span></div>`);
   }
+  // A review's outcome and note, and each photo the shop kept with a reading, shown on the page.
+  for (const e of bundle.events.filter((x) => x.type === 'DRSResolved')) {
+    rows.push('<div class="pp-line"><span>Review decision</span><span>' + esc(String(e.payload.outcome || '')) + '<small>' + esc(e.payload.note || 'No note recorded.') + ' Recorded ' + esc(day(e.ts)) + '.</small></span></div>');
+  }
+  for (const e of bundle.events.filter((x) => x.type === 'MeasurementRecorded' && x.payload.frameHash)) {
+    rows.push('<div class="pp-line"><span>Photo kept</span><span>' + esc(FIELD[e.payload.field] || e.payload.field) + ' photo<small>Held by the shop, reference ' + esc(e.payload.frameHash.slice(0, 12)) + '.</small></span></div>');
+  }
   return rows.join('');
 };
 const page = (id, bundle, wording, n, total) => {
@@ -61,12 +69,14 @@ const page = (id, bundle, wording, n, total) => {
     <p class="small">${issued ? `Signed ${esc(day(issued.ts))}` : 'Not yet signed'} · Kept on this phone since ${esc(day(bundle.savedAt))}</p>
     <div class="pp-lines">
       ${evidenceRows(bundle, ok)}
+      <div class="pp-line"><span>Transaction ID</span><span><code>${esc(id)}</code><small>Compare with the shop's register.</small></span></div>
+      <div class="pp-qr"><img src="/api/qr?d=${encodeURIComponent('SWARNA|' + (r?.receiptNo || '') + '|' + id + '|' + (bundle.pub ? fingerprint(bundle.pub) : ''))}" width="120" height="120" alt="QR code with the receipt number, transaction ID and key fingerprint"><small>Scan to read the receipt number, transaction ID and key fingerprint.</small></div>
       <div class="pp-line"><span>Issuer key</span><span><code>${bundle.pub ? esc(fingerprint(bundle.pub)) : '—'}</code><small>Compare with the shop's Administration page.</small></span></div>
       <div class="pp-line"><span>Consent</span><span>${esc(wordingLine)}</span></div>
     </div>
     <details class="pp-tl">
       <summary>Entries in this receipt · ${bundle.events.length}</summary>
-      <ol class="chain">${bundle.events.map((e) => `<li><span class="seq">#${e.seq}</span><div>${esc(LABEL[e.type] || e.type)} <span class="mute">${esc(new Date(e.ts).toLocaleString('en-IN'))}</span></div></li>`).join('')}</ol>
+      <ol class="chain">${bundle.events.map((e) => `<li><span class="seq">#${e.seq}</span><div>${esc(LABEL[e.type] || e.type)}${detail(e)} <span class="mute">${esc(new Date(e.ts).toLocaleString('en-IN'))}</span></div></li>`).join('')}</ol>
     </details>
     <footer class="pp-foot">
       <span>Signed by the shop. Checked by this phone.</span>
