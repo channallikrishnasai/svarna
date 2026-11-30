@@ -20,7 +20,8 @@
     "agent-check": "node scripts/agent-check.mjs",
     "live-check": "node scripts/live-check.mjs",
     "agent-eval": "node scripts/agent-eval.mjs",
-    "speech-check": "node scripts/speech-check.mjs"
+    "speech-check": "node scripts/speech-check.mjs",
+    "demo-valuation": "node scripts/demo-valuation.mjs"
   },
   "keywords": [],
   "type": "module",
