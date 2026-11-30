@@ -41,8 +41,14 @@ test("P0 flow: counter → flagged deduction → customer review → consent →
   await expect(open).toBeVisible({ timeout: 20_000 });
   await open.click();
   await expect(customer.getByText("Verified on this device.")).toBeVisible({ timeout: 20_000 });
-  await expect(customer.getByText(/Valid · \d+ events/)).toBeVisible();
-  await expect(customer.getByText("Valid (Ed25519)")).toBeVisible();
+  await expect(customer.getByText(/Valid · the record has not changed/)).toBeVisible();
+  await expect(customer.getByText("Receipt integrity")).toBeVisible();
+  await expect(customer.getByText("Digital signature")).toBeVisible();
+
+  // The Passport keeps the same receipt, with each figure labelled by its source and what is verified.
+  await customer.goto("/passport.html");
+  await expect(customer.getByText("Purity", { exact: true })).toBeVisible({ timeout: 10_000 });
+  await expect(customer.getByText("HUID not independently verified").first()).toBeVisible();
 
   await staffCtx.close();
   await customerCtx.close();

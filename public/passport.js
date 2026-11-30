@@ -1,6 +1,6 @@
 // Swarna Passport: a book of the receipts this phone holds. Everything shown is checked here, on this phone.
 import { mountScene } from '/scene.js';
-import { valuate, verifyChain, fmt, sha, canon } from '/shared/core.js';
+import { valuate, verifyChain, fmt, sha, canon, sourceLabel } from '/shared/core.js';
 import { esc } from '/ui.js';
 
 mountScene(document.getElementById('bg'), { mini: true });
@@ -19,6 +19,24 @@ const save = (p) => localStorage.setItem(KEY, JSON.stringify(p));
 const day = (ts) => new Date(ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
 // One page of the book: the receipt, its seal, its facts, and what the customer can do with it.
+// Each figure shows where it came from, and only the receipt's own checks are ever called verified.
+const FIELD = { gross: 'Gross weight', stones: 'Non-gold weight', fineness: 'Purity', rate: 'Gold rate' };
+const evidenceRows = (bundle, receiptOk) => {
+  const rows = [];
+  const last = new Map();
+  for (const e of bundle.events) {
+    if (e.type === 'MeasurementRecorded') last.set(e.payload.field, e);
+    if (e.type === 'RateRecorded') last.set('rate', e);
+  }
+  for (const [key, e] of last) {
+    const label = FIELD[key] || key;
+    const src = key === 'rate' ? sourceLabel({ source: e.payload.source, publishedDate: e.payload.publishedDate }) : sourceLabel(e.payload);
+    const hallmark = e.payload.source === 'hallmark';
+    const check = hallmark ? 'HUID not independently verified' : receiptOk ? 'the receipt signature covers this record' : 'not independently verified';
+    rows.push(`<div class="pp-line"><span>${esc(label)}</span><span>${esc(src)}<small>${esc(check)}</small></span></div>`);
+  }
+  return rows.join('');
+};
 const page = (id, bundle, wording, n, total) => {
   const s = valuate(bundle.events), r = s.receipt, v = bundle.pub ? verifyChain(bundle.events, bundle.pub) : null;
   const consent = [...bundle.events].reverse().find((e) => e.type === 'ConsentGiven');
@@ -36,6 +54,7 @@ const page = (id, bundle, wording, n, total) => {
     <div class="pp-amt">${accepted ? esc(fmt(r.offerPaise, 'paise')) : '<span class="mute">Declined</span>'}</div>
     <p class="small">${issued ? `Signed ${esc(day(issued.ts))}` : 'Not yet signed'} · Kept on this phone since ${esc(day(bundle.savedAt))}</p>
     <div class="pp-lines">
+      ${evidenceRows(bundle, ok)}
       <div class="pp-line"><span>Issuer key</span><span><code>${bundle.pub ? esc(fingerprint(bundle.pub)) : '—'}</code><small>Compare with the shop's Administration page.</small></span></div>
       <div class="pp-line"><span>Consent</span><span>${esc(wordingLine)}</span></div>
     </div>

@@ -95,12 +95,13 @@ function verify() {
     : `<div class="verdict bad"><b>Not verified.</b> ${v.chainOk ? '' : `The record changed at event ${v.brokenAt}. `}${v.sigOk ? '' : `The signature fails at event ${v.badSigAt}.`}</div>`;
   const rows = [
     ['Transaction ID', v.found ? `<code>${esc(v.txId)}</code>` : yes(false, '', 'Not found'), ''],
-    ['Chain integrity (hashes link)', yes(v.chainOk, `Valid · ${bundle.events.length} events`, `Broken at event ${v.brokenAt}`), ''],
-    ['Issuer signature (against the key in this receipt)', yes(v.sigOk, 'Valid (Ed25519)', `Invalid at event ${v.badSigAt}`), ''],
+    ['Receipt integrity', yes(v.chainOk, `Valid · the record has not changed since it was signed (${bundle.events.length} events)`, `Changed at event ${v.brokenAt}`), ''],
+    ['Event history', yes(v.chainOk, 'Valid · every event links to the one before', `Broken at event ${v.brokenAt}`), ''],
+    ['Digital signature', yes(v.sigOk, 'Valid · made by the shop\'s key inside this receipt', `Invalid at event ${v.badSigAt}`), ''],
     ['Issuer key fingerprint', `<code>${esc(fingerprint(bundle.pub))}</code><br><span class="small mute">Should match the fingerprint on the shop's Administration page.</span>`, ''],
     ['Customer consent', (v.consent ? yes(true, `Recorded · text ${esc(v.consent)}`) : yes(false, '', 'Not recorded')) + `<br><span class="small">${consentState}</span>`, ''],
     ['Transaction timestamp', v.ts ? new Date(v.ts).toLocaleString() : '—', ''],
-    ['Measurement source', v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—', ''],
+    ['Measurement source', (v.sources.map((x) => `${esc(x.field)}: ${esc(x.source)}`).join('<br>') || '—') + '<br><span class="small mute">Recorded as shown. A verified signature does not confirm that a measurement was accurate.</span>', ''],
     ['Shop logo', `<span class="${logoState === 'Matches the receipt' || logoState === 'None on this receipt' ? 'ok' : logoState.startsWith('Does') ? 'bad' : 'mute'}">${esc(logoState)}</span>`, ''],
     ['Issuer copy', '<span class="mute">Needs a connection: use Online check</span>', 'rowOnline'],
   ];
