@@ -760,7 +760,7 @@ async function api(req, res, url) {
       const q = String(question || '').trim().slice(0, 500);
       need(q.length >= 3, 'ask a question of at least 3 characters');
       if (!aiEnabled()) return json(res, 200, { answer: null, status: 'off', calls: [] });
-      try { return json(res, 200, { ...(await answerWithTools(q, (n, a) => runAgentTool(n, a, who))), status: 'ok', model: aiModel() }); }
+      try { const r = await answerWithTools(q, (n, a) => runAgentTool(n, a, who)); return json(res, 200, { ...r, status: r.unverified ? 'unverified' : 'ok', model: aiModel() }); }
       catch (e) { if (e instanceof AiError) return json(res, 200, { answer: null, status: 'refused', error: e.message, calls: [] }); throw e; }
     }
     if (req.method === 'POST' && parts[2] === 'reconcile') {

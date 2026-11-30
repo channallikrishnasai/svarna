@@ -1,7 +1,7 @@
 // Gemini helpers for SWARNA. AI only reads evidence and explains it. Values are never calculated by the model,
 // and every answer is checked before it is shown. The API key is read from the environment on the server only.
 //   GEMINI_API_KEY  required to enable AI (without it every AI feature is off)
-//   GEMINI_MODEL    optional, defaults to gemini-2.5-flash
+//   GEMINI_MODEL    optional, defaults to gemini-3.5-flash-lite
 //   GEMINI_BASE_URL optional, used by tests to point at a local stand-in
 
 const BASE = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
@@ -204,7 +204,10 @@ export async function answerWithTools(question, runTool) {
       const answer = parts.map((p) => p.text || '').join('').trim();
       if (!answer) throw new AiError('The assistant returned no answer.', 502);
       if (BANNED.test(answer)) throw new AiError('The answer used accusing words, so it was not shown.', 502);
-      return { answer: answer.slice(0, 2000), calls, check: checkGrounding(answer, results) };
+      // A figure of 10 or more that no tool returned is never shown as a verified answer: the answer is withheld.
+      const check = checkGrounding(answer, results);
+      if (check.status === 'check') return { answer: null, unverified: true, unmatched: check.unmatched, calls, check };
+      return { answer: answer.slice(0, 2000), calls, check };
     }
     const checked = validateToolArgs(fc.name, fc.args || {});
     const result = checked.ok ? runTool(fc.name, fc.args || {}) : { error: checked.error };

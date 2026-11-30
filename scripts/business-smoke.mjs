@@ -37,6 +37,7 @@ const aiStub = http.createServer((req, res) => {
       if (raw.includes('RECEIPTS_TEST')) return reply([{ functionCall: { name: 'list_receipts', args: {} } }]);
       if (raw.includes('FLAGS_TEST')) return reply([{ functionCall: { name: 'list_flags', args: {} } }]);
       if (raw.includes('RULES_TEST')) return reply([{ functionCall: { name: 'get_deduction_rules', args: {} } }]);
+      if (raw.includes('UNVERIFIED_TEST')) return reply([{ text: 'The total is 987,654 rupees.' }]);
       if (raw.includes('RATES_TEST')) return reply([{ functionCall: { name: 'get_rates', args: {} } }]);
       if (raw.includes('WRITE_TEST')) return reply([{ functionCall: { name: 'record_drs_resolution', args: { txId: 'x' } } }]);
       if (raw.includes('OWNER_TEST')) return reply([{ functionCall: { name: 'get_karigar_balances', args: {} } }]);
@@ -460,6 +461,10 @@ try {
   const a3 = (await ask('OWNER_TEST what do karigars owe?')).b;
   assert.equal(a3.calls[0].name, 'get_karigar_balances'); assert.equal(a3.calls[0].ok, true); // owner signed in
   assert.equal((await call('POST', '/api/ai/ask', { body: { question: 'hi' } })).s, 400); // too short
+  // A figure no tool returned is withheld, not shown as a verified answer.
+  const unv = (await ask('UNVERIFIED_TEST what is the total?')).b;
+  assert.equal(unv.status, 'unverified'); assert.equal(unv.answer, null);
+  assert.ok(unv.unmatched.includes('987654'), 'the unmatched figure is listed');
   const a5 = (await ask('RATES_TEST what rate is recorded?')).b;
   assert.equal(a5.calls[0].name, 'get_rates'); assert.equal(a5.calls[0].ok, true); // the rates tool runs and returns figures
   const a6 = (await ask('FLAGS_TEST which deductions are flagged?')).b;
