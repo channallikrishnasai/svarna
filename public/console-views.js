@@ -40,7 +40,41 @@ export async function viewOverview() {
   // Speaking the question uses the browser's own speech recognition, where the browser has it (Chrome and Edge).
   // The words are only typed into the question box; the person checks them and presses Ask.
   const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Rec) { $('#askMic').disabled = true; $('#askMicNote').textContent = 'This browser cannot take spoken questions. Type the question instead.'; }
+  if (!Rec) {
+    // No browser speech recognition: record the question and let the counter transcribe it (Gemini speech).
+    const btn = $('#askMic');
+    if (!navigator.mediaDevices || !window.MediaRecorder) { btn.disabled = true; $('#askMicNote').textContent = 'This browser cannot record a question. Type it instead.'; }
+    else {
+      let recorder = null, chunks = [];
+      btn.onclick = async () => {
+        if (recorder) { recorder.stop(); return; }
+        let stream;
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+        catch { $('#askMicNote').textContent = 'Microphone access was refused. Type the question instead.'; return; }
+        chunks = [];
+        recorder = new MediaRecorder(stream);
+        btn.setAttribute('aria-pressed', 'true'); btn.textContent = 'Recording… (press to stop)';
+        $('#askMicNote').textContent = '';
+        recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((t) => t.stop());
+          const mime = (recorder.mimeType || 'audio/webm').split(';')[0];
+          const blob = new Blob(chunks, { type: mime });
+          recorder = null;
+          btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Speak the question';
+          if (blob.size > 2_000_000) { $('#askMicNote').textContent = 'That recording is too long. Ask in a shorter question.'; return; }
+          $('#askMicNote').textContent = 'Transcribing…';
+          try {
+            const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = bad; r.readAsDataURL(blob); });
+            const r = await api('speech/transcribe', { body: { audio: data, mime, lang: $('#askLang').value.split('-')[0] } });
+            if (r.text) { $('#askQ').value = r.text; $('#askMicNote').textContent = 'Check the question, then press Ask.'; }
+            else $('#askMicNote').textContent = r.error || 'The question was not transcribed. Type it instead.';
+          } catch (e) { $('#askMicNote').textContent = e.message; }
+        };
+        recorder.start();
+      };
+    }
+  }
   else {
     let rec = null;
     $('#askMic').onclick = () => {

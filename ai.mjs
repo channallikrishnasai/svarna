@@ -138,12 +138,12 @@ export const AGENT_TOOLS = [{ functionDeclarations: [
   { name: 'get_karigar_balances', description: 'Gold issued, returned, scrap, loss and balance per karigar. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
 ] }];
 
-export async function callModel(body) {
+export async function callModel(body, model = aiModel()) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new AiError('AI is not set up on this counter.', 503);
   let r;
   try {
-    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify(body));
+    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify(body));
   } catch { throw new AiError('The AI service could not be reached. Try again.', 502); }
   if (!r.ok) throw new AiError(`The AI service refused the request (${r.status}).`, 502);
   return r.json().catch(() => ({}));
@@ -302,4 +302,30 @@ Do not promise anything the shop has not recorded. Do not ask for bank details, 
   };
   const subject = fill(raw.subject).slice(0, 200), body = fill(raw.body).trim();
   return { subject, body, notSent: true, needsRecipient: true, model: aiModel() };
+}
+
+// ---- Speech: Gemini speaks the text aloud and transcribes a recording. Used where the browser has no voice for a language. ----
+// The languages below are the ones this counter is set up for. Only English and Kannada have been checked by listening to
+// and transcribing real output; the rest are untested until a native speaker checks them.
+export const SPEECH_LANGS = { en: 'English', kn: 'Kannada', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', or: 'Odia', ur: 'Urdu' };
+export const speechModel = () => process.env.GEMINI_SPEECH_MODEL || 'gemini-3.8-flash-lite-tts';
+const AUDIO_TYPES = new Set(['audio/webm', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/mpeg']);
+export async function speakText(text, lang) {
+  if (!SPEECH_LANGS[lang]) throw new AiError('That language is not set up for speech on this counter.', 400);
+  const t = String(text || '').replace(/s+/g, ' ').trim().slice(0, 600);
+  if (!t) throw new AiError('There is nothing to say.', 400);
+  const j = await callModel({ contents: [{ parts: [{ text: t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }, speechModel());
+  const part = (j?.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData)?.inlineData;
+  if (!part || !part.data) throw new AiError('The speech service returned no audio.', 502);
+  return { audio: part.data, mime: part.mimeType || 'audio/wav', lang, model: speechModel() };
+}
+export async function transcribeAudio(base64, mime, lang) {
+  if (!SPEECH_LANGS[lang]) throw new AiError('That language is not set up for speech on this counter.', 400);
+  if (!AUDIO_TYPES.has(mime)) throw new AiError('The recording is not in a format the counter accepts.', 400);
+  const name = SPEECH_LANGS[lang];
+  const prompt = `Transcribe this ${name} recording exactly, in its own script. Return only the transcript, with nothing added.`;
+  const j = await callModel({ contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }] });
+  const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+  if (!text) throw new AiError('No speech was heard in the recording.', 502);
+  return { text: text.slice(0, 500), lang, model: aiModel() };
 }

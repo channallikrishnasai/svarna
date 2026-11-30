@@ -13,7 +13,22 @@ let lang = localStorage.getItem('swarna.lang') || 'kn';
 let state = null, events = [], alerted = new Set(), lastSeq = -1;
 
 const post = (type, payload = {}) => api(`tx/${txId}/events`, { token, body: { type, payload } }).catch((e) => toast(e.message, 'err'));
-function say(text) { $('#speech').textContent = text; const warn = speak(text, lang); if (warn) toast(warn); }
+async function say(text) {
+  $('#speech').textContent = text;
+  const warn = speak(text, lang);
+  if (!warn) return;
+  // No voice on this device for this language: the counter speaks it (Gemini speech), on this exchange's own token.
+  if (await serverSpeak(text, lang)) return;
+  toast(warn);
+}
+async function serverSpeak(text, lang) {
+  try {
+    const r = await api('speech/speak', { token, body: { txId, lang, text } });
+    if (!r.audio) return false;
+    await new Audio(`data:${r.mime};base64,${r.audio}`).play();
+    return true;
+  } catch { return false; }
+}
 
 document.querySelectorAll('.langs button').forEach((b) => {
   b.setAttribute('aria-pressed', b.dataset.l === lang);

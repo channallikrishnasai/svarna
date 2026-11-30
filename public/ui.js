@@ -76,14 +76,16 @@ export const flagText = (lang) => T[lang].flag;
 
 export function speak(text, lang) {
   if (!('speechSynthesis' in window)) return 'This browser has no speech output.';
+  // Without a voice for this language on the device, nothing is spoken with the wrong voice: the caller falls back to the counter's speech.
+  const v = speechSynthesis.getVoices().find((x) => x.lang.replace('_', '-').startsWith(LANG[lang].slice(0, 2)));
+  if (!v) return `No ${lang === 'kn' ? 'Kannada' : lang === 'hi' ? 'Hindi' : 'English'} voice installed on this device.`;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = LANG[lang];
-  const v = speechSynthesis.getVoices().find((x) => x.lang.replace('_', '-').startsWith(LANG[lang].slice(0, 2)));
-  if (v) u.voice = v;
+  u.voice = v;
   u.rate = 0.92;
   speechSynthesis.speak(u);
-  return v ? '' : `No ${lang === 'kn' ? 'Kannada' : lang === 'hi' ? 'Hindi' : 'English'} voice installed on this device; showing text instead.`;
+  return '';
 }
 
 export function lineHTML(l, { why = true } = {}) {

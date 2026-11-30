@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
-import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, REASON_GAP, AiError } from './ai.mjs';
+import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, speakText, transcribeAudio, REASON_GAP, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
 import { openStore, acquireLock } from './storage.mjs';
 import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
@@ -749,6 +749,30 @@ async function api(req, res, url) {
       const j = await r.json();
       return json(res, 200, { huid: h, status: 'checked', found: !!j.found, matches: j.found ? !!j.matches : null, message: 'Result from the connected service. Record it in the Gold Register to keep it.' });
     } catch { return json(res, 200, { huid: h, status: 'unavailable', message: 'The HUID service did not answer. Check by hand and record the result.' }); }
+  }
+  // Speech. Speaking is allowed to the customer on their own exchange (with its token) and to signed-in shop users.
+  // Transcribing is for signed-in shop users only: a recording is never kept, and the text is shown for the person to check.
+  if (parts[1] === 'speech' && req.method === 'POST') {
+    const p = await body(req);
+    if (!aiEnabled()) return json(res, 200, { aiStatus: 'off' });
+    const who = authUser(req);
+    if (parts[2] === 'speak') {
+      let key;
+      if (p.txId) { need(txs.has(String(p.txId)), 'not found'); need(role(String(p.txId), req.headers['x-token']), 'invalid token'); key = String(p.txId); }
+      else { if (!who) return json(res, 401, { error: 'sign in first' }); key = who; }
+      if (!takeToken(key, 'speech')) return json(res, 429, { error: 'Too many speech requests. Wait a few minutes.' });
+      try { return json(res, 200, { ...(await speakText(p.text, String(p.lang || '')) ), aiStatus: 'ok' }); }
+      catch (e) { if (e instanceof AiError) return json(res, 200, { audio: null, aiStatus: 'refused', error: e.message }); throw e; }
+    }
+    if (parts[2] === 'transcribe') {
+      if (!who) return json(res, 401, { error: 'sign in first' });
+      if (!takeToken(who, 'speech')) return json(res, 429, { error: 'Too many speech requests. Wait a few minutes.' });
+      const audio = String(p.audio || '');
+      need(audio.length > 0 && audio.length <= 3_000_000, 'the recording is empty or too large (up to about 2 MB)');
+      try { return json(res, 200, { ...(await transcribeAudio(audio, String(p.mime || ''), String(p.lang || ''))), aiStatus: 'ok' }); }
+      catch (e) { if (e instanceof AiError) return json(res, 200, { text: null, aiStatus: 'refused', error: e.message }); throw e; }
+    }
+    return json(res, 404, { error: 'unknown speech request' });
   }
   if (parts[1] === 'ai') {
     const who = authUser(req);

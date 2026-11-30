@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verifyAnswer, draftEmail, aiModel, verifyModel } from '../ai.mjs';
+import { verifyAnswer, draftEmail, speakText, transcribeAudio, aiModel, verifyModel, speechModel } from '../ai.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 if (!process.env.GEMINI_API_KEY) {
@@ -55,5 +55,15 @@ try {
 } catch (e) {
   out(`The draft could not be made: ${e.message}`);
 }
+out('\n## Speech: spoken output and the transcript of it\n');
+out('| Language | Said | Transcript back | Result |\n|---|---|---|---|');
+for (const [lang, said] of [['en', 'The gross weight is twenty grams.'], ['kn', 'ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ. ಇದನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಲಾಗಿದೆ.']]) {
+  try {
+    const sp = await speakText(said, lang);
+    const tr = await transcribeAudio(sp.audio, sp.mime, lang);
+    out('| ' + lang + ' | ' + said + ' | ' + tr.text + ' | heard back; check it matches |');
+  } catch (e) { out('| ' + lang + ' | ' + said + ' | error: ' + e.message + ' | not run |'); }
+}
+out('\nSpeech model `' + speechModel() + '`. The transcript is the model reading its own speech: a rough check only, not a measure of how a listener hears it.\n');
 fs.writeFileSync(path.join(ROOT, 'docs', 'live-check-results.md'), lines.join('\n') + '\n');
 console.log('\nWritten to docs/live-check-results.md');

@@ -27,6 +27,9 @@ const aiStub = http.createServer((req, res) => {
   req.on('end', () => {
     aiKeysSeen.push(req.headers['x-goog-api-key']);
     const reply = (parts) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ candidates: [{ content: { parts } }] })); };
+    // Speech stand-ins: a spoken clip for text-to-speech, and a transcript for a recording.
+    if (raw.includes('responseModalities')) return reply([{ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } }]);
+    if (raw.includes('Transcribe this')) return reply([{ text: 'twenty grams' }]);
     if (raw.includes('TASK:AGENT')) {
       // Agent stand-in: asks for one tool, then answers from the tool result it is given back.
       if (raw.includes('functionResponse')) {
@@ -497,6 +500,17 @@ try {
   const upAgain = (await ask('VERIFYDOWN_TEST how many today?')).b;
   assert.equal(upAgain.semantic, 'supported');
   step('second check: unsupported answers withheld; an unavailable check is labelled, not hidden');
+  // Speech: the shop speaks and transcribes; the customer may hear their own exchange; bad input is refused.
+  const spShop = (await call('POST', '/api/speech/speak', { body: { lang: 'kn', text: 'ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ.' } })).b;
+  assert.equal(spShop.aiStatus, 'ok'); assert.ok(spShop.audio, 'the shop hears the Kannada line');
+  const spCust = (await call('POST', '/api/speech/speak', { token: cToken, body: { txId, lang: 'kn', text: 'ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ.' } })).b;
+  assert.equal(spCust.aiStatus, 'ok'); assert.ok(spCust.audio, 'the customer hears their own exchange with its token');
+  assert.equal((await call('POST', '/api/speech/speak', { token: 'not-a-token', body: { txId, lang: 'kn', text: 'x' } })).s, 400, 'a wrong token is refused');
+  assert.equal((await call('POST', '/api/speech/speak', { body: { lang: 'xx', text: 'x' } })).b.aiStatus, 'refused', 'a language not set up is refused');
+  const tr = (await call('POST', '/api/speech/transcribe', { body: { audio: 'UklGRg==', mime: 'audio/wav', lang: 'en' } })).b;
+  assert.equal(tr.aiStatus, 'ok'); assert.equal(tr.text, 'twenty grams');
+  assert.equal((await call('POST', '/api/speech/transcribe', { body: { audio: 'UklGRg==', mime: 'text/plain', lang: 'en' } })).b.aiStatus, 'refused', 'a non-audio file is refused');
+  step('speech: the shop and the customer can hear; transcription returns text; wrong tokens and bad files are refused');
   const a5 = (await ask('RATES_TEST what rate is recorded?')).b;
   assert.equal(a5.calls[0].name, 'get_rates'); assert.equal(a5.calls[0].ok, true); // the rates tool runs and returns figures
   const a6 = (await ask('FLAGS_TEST which deductions are flagged?')).b;
