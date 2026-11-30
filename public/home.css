@@ -6,8 +6,9 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 /* Navigation: transparent over the hero, solid once the page scrolls. */
 .home-nav { position: fixed; inset: 0 0 auto 0; z-index: 50; display: flex; align-items: center; gap: 1.2rem; padding: 0.9rem clamp(1rem, 4vw, 3rem); transition: background-color 0.3s, box-shadow 0.3s; }
 .home-nav.solid { background: rgba(11, 9, 6, 0.94); box-shadow: 0 10px 30px -18px #000; }
-.home-nav .brand { display: block; line-height: 0; text-decoration: none; }
-.home-nav .brand img { height: 56px; width: auto; display: block; }
+.home-nav .brand { display: flex; align-items: center; gap: 0.6rem; text-decoration: none; }
+.home-nav .brand-word { font-family: Georgia, serif; font-size: 1.2rem; letter-spacing: 0.2em; color: #e8b04a; }
+.home-nav .brand img { height: 44px; width: auto; display: block; }
 .home-links { display: flex; gap: 1rem; margin-left: auto; }
 .home-links a { color: #f6ead2; text-decoration: none; font-size: 0.92rem; padding: 0.3rem 0.1rem; border-bottom: 1px solid transparent; }
 .home-links a:hover, .home-links a:focus-visible { border-bottom-color: #e8b04a; outline: none; }
