@@ -14,7 +14,25 @@ async function postOnce(url, headers, body) {
   }
   throw last;
 }
-export const aiEnabled = () => !!process.env.GEMINI_API_KEY;
+// Every Gemini key on this counter: GEMINI_API_KEY and GEMINI_API_KEY_1 .. GEMINI_API_KEY_7, without duplicates.
+export const apiKeys = () => {
+  const names = ['GEMINI_API_KEY', ...Array.from({ length: 7 }, (_, i) => 'GEMINI_API_KEY_' + (i + 1))];
+  return [...new Set(names.map((n) => process.env[n]).filter(Boolean))];
+};
+export const aiEnabled = () => apiKeys().length > 0;
+// Each job starts on its own key, so the jobs do not all use up the same quota.
+const START = { answer: 0, verify: 1, speech: 2, document: 3 };
+// Send with the job's key; when that key is out of quota or unavailable, move to the next one.
+async function withKey(role, send) {
+  const keys = apiKeys();
+  if (!keys.length) throw new AiError('AI is not set up on this counter. Ask the owner to add GEMINI_API_KEY.', 503);
+  let r;
+  for (let i = 0; i < keys.length; i++) {
+    r = await send(keys[((START[role] ?? 0) + i) % keys.length]);
+    if (r.status !== 429 && r.status !== 503) return r;
+  }
+  return r;
+}
 export const aiModel = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 export class AiError extends Error {
@@ -22,12 +40,10 @@ export class AiError extends Error {
 }
 
 // One structured call. The answer must be JSON matching the schema; anything else is refused.
-async function generate(parts, schema, model = aiModel()) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new AiError('AI is not set up on this counter. Ask the owner to add GEMINI_API_KEY.', 503);
+async function generate(parts, schema, model = aiModel(), role = 'answer') {
   let r;
   try {
-    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } }));
+    r = await withKey(role, (key) => postOnce(`${BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } })));
   } catch { throw new AiError('The AI service could not be reached. Try again, or enter the values by hand.', 502); }
   if (!r.ok) throw new AiError(`The AI service refused the request (${r.status}). Enter the values by hand.`, 502);
   const j = await r.json().catch(() => ({}));
@@ -59,7 +75,7 @@ export async function extractDocument(buf, mime, allowedFineness) {
   const raw = await generate([
     { text: DOC_PROMPT },
     { inline_data: { mime_type: mime, data: buf.toString('base64') } },
-  ], DOC_SCHEMA);
+  ], DOC_SCHEMA, aiModel(), 'document');
   // Validate every value before it can be offered: out-of-range or malformed values are dropped, not corrected.
   const fields = {};
   const g = Number(raw.grossGrams);
@@ -138,12 +154,10 @@ export const AGENT_TOOLS = [{ functionDeclarations: [
   { name: 'get_karigar_balances', description: 'Gold issued, returned, scrap, loss and balance per karigar. Owners only.', parameters: { type: 'OBJECT', properties: {} } },
 ] }];
 
-export async function callModel(body, model = aiModel()) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new AiError('AI is not set up on this counter.', 503);
+export async function callModel(body, model = aiModel(), role = 'answer') {
   let r;
   try {
-    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify(body));
+    r = await withKey(role, (key) => postOnce(`${BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify(body)));
   } catch { throw new AiError('The AI service could not be reached. Try again.', 502); }
   if (!r.ok) throw new AiError(`The AI service refused the request (${r.status}).`, 502);
   return r.json().catch(() => ({}));
@@ -205,7 +219,7 @@ If any claim is not supported, set supported to false and list each unsupported 
 QUESTION: ${question}
 RECORDS: ${JSON.stringify(results).slice(0, 8000)}
 ANSWER: ${answer}`;
-  const raw = await generate([{ text: prompt }], VERIFY_SCHEMA, verifyModel());
+  const raw = await generate([{ text: prompt }], VERIFY_SCHEMA, verifyModel(), 'verify');
   return { supported: raw.supported === true, claims: Array.isArray(raw.unsupportedClaims) ? raw.unsupportedClaims.slice(0, 5).map(String) : [] };
 }
 // Runs the model in a loop: it may ask for a tool, gets the result back, and then answers.
@@ -329,7 +343,7 @@ export async function speakText(text, lang) {
   if (!SPEECH_LANGS[lang]) throw new AiError('That language is not set up for speech on this counter.', 400);
   const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
   if (!t) throw new AiError('There is nothing to say.', 400);
-  const j = await callModel({ contents: [{ parts: [{ text: t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { languageCode: LANG_TAG[lang], voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }, speechModel());
+  const j = await callModel({ contents: [{ parts: [{ text: t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { languageCode: LANG_TAG[lang], voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }, speechModel(), 'speech');
   const part = (j?.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData)?.inlineData;
   if (!part || !part.data) throw new AiError('The speech service returned no audio.', 502);
   const type = part.mimeType || 'audio/wav';
@@ -341,7 +355,7 @@ export async function transcribeAudio(base64, mime, lang) {
   if (!AUDIO_TYPES.has(mime)) throw new AiError('The recording is not in a format the counter accepts.', 400);
   const name = SPEECH_LANGS[lang];
   const prompt = `Transcribe this ${name} recording exactly, in its own script. Return only the transcript, with nothing added.`;
-  const j = await callModel({ contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }] });
+  const j = await callModel({ contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: base64 } }] }] }, aiModel(), 'speech');
   const text = (j?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
   if (!text) throw new AiError('No speech was heard in the recording.', 502);
   return { text: text.slice(0, 500), lang, model: aiModel() };

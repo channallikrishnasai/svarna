@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = {};
 for (const line of fs.existsSync(path.join(ROOT, '.env')) ? fs.readFileSync(path.join(ROOT, '.env'), 'utf8').split('\n') : []) {
-  const m = /^([A-Z_]+)=(.*)$/.exec(line.trim()); if (m) env[m[1]] = m[2];
+  const m = /^([A-Z_0-9]+)=(.*)$/.exec(line.trim()); if (m) env[m[1]] = m[2];
 }
 const KEY = process.env.GEMINI_API_KEY || env.GEMINI_API_KEY;
 if (!KEY) { console.error('No GEMINI_API_KEY in the environment or .env. Nothing was run.'); process.exit(1); }

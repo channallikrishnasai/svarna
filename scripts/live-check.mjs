@@ -11,7 +11,7 @@ import { verifyAnswer, draftEmail, speakText, transcribeAudio, aiModel, verifyMo
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 if (!process.env.GEMINI_API_KEY) {
   for (const line of fs.readFileSync(path.join(ROOT, '.env'), 'utf8').split('\n')) {
-    const m = /^([A-Z_]+)=(.*)$/.exec(line.trim());
+    const m = /^([A-Z_0-9]+)=(.*)$/.exec(line.trim());
     if (m && !process.env[m[1]]) process.env[m[1]] = m[2];
   }
 }
