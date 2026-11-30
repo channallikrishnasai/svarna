@@ -172,3 +172,11 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
   .vault-copy { margin-left: 0; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .vault-media video { display: none; } }
+
+/* Counter figures in one row on wide screens; photo cards with buttons below them. */
+.stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gallery-cards { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.card-photo { width: 100%; align-self: start; height: auto; aspect-ratio: 16 / 10; object-fit: cover; object-position: 60% 50%; border-radius: 12px; display: block; background: #0b0906; border: 1px solid rgba(255, 220, 150, 0.12); }
+.card-photo.card-logo { object-fit: contain; padding: 1rem; box-sizing: border-box; }
+.card .btn { justify-self: start; margin-top: 0.2rem; }
+@media (max-width: 760px) { .stats { grid-template-columns: 1fr; } }
