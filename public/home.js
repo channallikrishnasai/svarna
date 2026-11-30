@@ -108,22 +108,29 @@ fetch('/api/stats').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) =
 });
 
 
-// ---- The jewel after the film: it turns with the scroll, leans toward the pointer, and its four beads light in turn ----
-const vaultEl = $('vault'), jewel = $('jewel');
-if (vaultEl && jewel) {
-  const beads = [...vaultEl.querySelectorAll('.bead')];
-  const paintJewel = () => {
+// ---- The ring film after the hero: loads when the section nears the screen, then scrubs with the scroll ----
+const vaultEl = $('vault'), jewelVideo = $('jewelVideo');
+if (vaultEl && jewelVideo && !reduced) {
+  let ready = false;
+  const paintRing = () => {
+    if (!ready || !jewelVideo.duration) return;
     const r = vaultEl.getBoundingClientRect();
     const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
-    jewel.style.setProperty('--p', p.toFixed(4));
-    beads.forEach((b, i) => b.style.setProperty('--lit', Math.min(1, Math.max(0, p * 4 - i)).toFixed(3)));
+    const t = Math.min(jewelVideo.duration - 0.04, p * jewelVideo.duration);
+    if (Math.abs(jewelVideo.currentTime - t) > 0.03) jewelVideo.currentTime = t;
   };
-  addEventListener('scroll', paintJewel, { passive: true });
-  addEventListener('resize', paintJewel);
-  paintJewel();
-  vaultEl.addEventListener('pointermove', (e) => {
-    const r = vaultEl.getBoundingClientRect();
-    vaultEl.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 2 - 1).toFixed(3));
-    vaultEl.style.setProperty('--my', ((e.clientY - r.top) / r.height * 2 - 1).toFixed(3));
-  }, { passive: true });
+  const near = new IntersectionObserver(async (entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    near.disconnect();
+    try {
+      const res = await fetch('/jewel-scrub.mp4');
+      if (!res.ok) return;
+      jewelVideo.addEventListener('loadeddata', () => { ready = true; jewelVideo.classList.add('ready'); paintRing(); }, { once: true });
+      jewelVideo.src = URL.createObjectURL(await res.blob());
+      jewelVideo.load();
+    } catch { /* the poster stays; the page works without the film */ }
+  }, { rootMargin: '400px 0px' });
+  near.observe(vaultEl);
+  addEventListener('scroll', paintRing, { passive: true });
+  addEventListener('resize', paintRing);
 }

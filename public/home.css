@@ -158,64 +158,17 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
   .card, .stat { opacity: 1; transform: none; transition: none; }
 }
 
-/* The jewel: built from CSS 3D transforms (no WebGL). Faces, band and halo sit in one preserve-3d space. */
-@property --a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
-.jewel-wrap { position: absolute; right: clamp(1.5rem, 8vw, 9rem); top: 50%; width: 460px; height: 460px; margin-top: -230px; pointer-events: none; transition: opacity 1.4s ease, scale 1.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
-.vault:not(.in) .jewel-wrap { opacity: 0; scale: 0.85; }
-.jewel-float { position: absolute; inset: 0; perspective: 900px; animation: float 7s ease-in-out infinite; }
-.jewel { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(calc(-14deg + var(--my, 0) * 12deg)) rotateY(calc(var(--p, 0) * 400deg + var(--mx, 0) * 22deg)); }
-.jewel-glow { position: absolute; inset: -18%; border-radius: 50%; background: radial-gradient(circle, rgba(138, 20, 48, 0.55) 0%, rgba(60, 8, 20, 0.35) 40%, transparent 68%); filter: blur(18px); animation: breathe 6s ease-in-out infinite; }
-
-.gem { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform-style: preserve-3d; animation: gemspin 24s linear infinite; }
-.face { position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; clip-path: polygon(26% 0, 74% 0, 100% 26%, 100% 74%, 74% 100%, 26% 100%, 0 74%, 0 26%); }
-.f-front  { transform: translateZ(90px); background: linear-gradient(150deg, #c02a52 0%, #6a0e24 50%, #2a0610 100%); }
-.f-back   { transform: rotateY(180deg) translateZ(90px); background: linear-gradient(160deg, #3a0816, #1c040c); }
-.f-right  { transform: rotateY(90deg) translateZ(90px);  background: linear-gradient(200deg, #7a1630, #3d0a15); }
-.f-left   { transform: rotateY(-90deg) translateZ(90px); background: linear-gradient(20deg, #b5345a 0%, #4a0816 70%); }
-.f-top    { transform: rotateX(90deg) translateZ(90px);  background: linear-gradient(120deg, #e0557a 0%, #8a1a33 50%, #4a0816 100%); }
-.f-bottom { transform: rotateX(-90deg) translateZ(90px); background: linear-gradient(90deg, #1a040a, #0b0206); }
-
-.band { position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; transform-style: preserve-3d; transform: rotateX(72deg); animation: orbit 16s linear infinite; }
-.band::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from var(--a), #7a5216, #ffe29a, #f2b84b, #8a5d1a, #ffe29a, #7a5216); -webkit-mask: radial-gradient(closest-side, transparent 89%, #000 96%); mask: radial-gradient(closest-side, transparent 89%, #000 96%); animation: shimmer 5s linear infinite; }
-.bead { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; transform: rotate(calc(var(--i) * 90deg)) translateX(150px); background: radial-gradient(circle at 35% 30%, #fff6d6, #f2b84b 40%, #7a5216 92%); opacity: calc(0.7 + var(--lit, 0) * 0.3); box-shadow: 0 0 0 3px #3d0a15, 0 0 calc(8px + var(--lit, 0) * 34px) rgba(255, 200, 90, calc(0.2 + var(--lit, 0) * 0.8)); transition: opacity 0.3s, box-shadow 0.3s; }
-.halo { position: absolute; left: 50%; top: 50%; width: 430px; height: 430px; margin: -215px 0 0 -215px; border-radius: 50%; border: 1px solid rgba(242, 184, 75, 0.45); transform: rotateX(80deg); animation: halospin 30s linear infinite; }
-
-.spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #ffe29a; box-shadow: 0 0 12px #ffd98a; animation: twinkle 3.4s ease-in-out infinite; }
-.s1 { left: 8%; top: 18%; } .s2 { left: 88%; top: 30%; animation-delay: 0.6s; } .s3 { left: 20%; top: 78%; animation-delay: 1.2s; }
-.s4 { left: 80%; top: 82%; animation-delay: 1.8s; } .s5 { left: 50%; top: 4%; animation-delay: 0.3s; } .s6 { left: 4%; top: 52%; animation-delay: 2.4s; }
-
-/* Animations. */
-@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-16px); } }
-@keyframes gemspin { to { transform: rotateY(360deg); } }
-@keyframes orbit { to { transform: rotateX(72deg) rotateZ(360deg); } }
-@keyframes halospin { to { transform: rotateX(80deg) rotateZ(-360deg); } }
-@keyframes shimmer { to { --a: 360deg; } }
-@keyframes breathe { 0%, 100% { opacity: 0.7; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
-@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(0.4); } 50% { opacity: 1; transform: scale(1); } }
-
-/* The jewel sits on the right; on phones it moves above the text. */
+/* The ring film behind the section: scrubbed by the scroll, shaded so the copy reads on the left. */
+.vault { height: 100vh; min-height: 560px; background: #0b0906; }
+.vault-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.vault-media video, .vault-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 50%; display: block; }
+.vault-media video { opacity: 0; transition: opacity 0.8s ease; }
+.vault-media video.ready { opacity: 1; }
+.vault-shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 6, 4, 0.88) 0%, rgba(8, 6, 4, 0.5) 38%, rgba(8, 6, 4, 0.05) 68%), linear-gradient(0deg, rgba(8, 6, 4, 0.55) 0%, transparent 30%); pointer-events: none; }
+.vault-copy { position: relative; z-index: 1; }
 @media (max-width: 760px) {
-  .vault { flex-direction: column; justify-content: center; height: auto; min-height: 100vh; padding: 2.5rem 0; }
-  .jewel-wrap { position: relative; right: auto; top: auto; margin: 0 auto; width: 300px; height: 300px; }
-  .band { width: 210px; height: 210px; margin: -105px 0 0 -105px; }
-  .bead { transform: rotate(calc(var(--i) * 90deg)) translateX(105px); }
-  .halo { width: 300px; height: 300px; margin: -150px 0 0 -150px; }
-  .face { left: -63px; top: -63px; width: 126px; height: 126px; }
-  .f-front { transform: translateZ(63px); } .f-back { transform: rotateY(180deg) translateZ(63px); }
-  .f-right { transform: rotateY(90deg) translateZ(63px); } .f-left { transform: rotateY(-90deg) translateZ(63px); }
-  .f-top { transform: rotateX(90deg) translateZ(63px); } .f-bottom { transform: rotateX(-90deg) translateZ(63px); }
+  .vault { height: auto; min-height: 100vh; padding: 3rem 1.25rem; }
+  .vault-shade { background: linear-gradient(180deg, rgba(8, 6, 4, 0.7) 0%, rgba(8, 6, 4, 0.55) 60%, rgba(8, 6, 4, 0.9) 100%); }
+  .vault-copy { margin-left: 0; width: auto; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .jewel-float, .gem, .band, .band::before, .halo, .jewel-glow, .spark { animation: none; }
-  .jewel-wrap { transition: none; }
-}
-
-/* Layout: the copy and the jewel share one row, sized to their content, so there is no empty band below. */
-.vault { height: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2rem; padding: clamp(4rem, 10vh, 6.5rem) clamp(1.25rem, 6vw, 6rem); }
-.vault-copy { margin-left: 0; width: auto; max-width: 30rem; }
-.jewel-wrap { position: relative; right: auto; top: auto; margin: 0 auto; width: min(440px, 100%); height: auto; aspect-ratio: 1; justify-self: center; }
-@media (max-width: 760px) {
-  .vault { grid-template-columns: 1fr; min-height: 0; padding: 2.5rem 1.25rem; }
-  .jewel-wrap { width: 300px; height: 300px; }
-  .vault-copy { max-width: none; }
-}
+@media (prefers-reduced-motion: reduce) { .vault-media video { display: none; } }

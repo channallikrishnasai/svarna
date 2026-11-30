@@ -97,30 +97,17 @@
   </section>
 
   <!-- Sections below the hero: revealed as they come into view. -->
-  <!-- After the film: a jewel built from CSS 3D transforms. Decorative; the text carries the meaning. -->
+  <!-- After the film: a ring filmed in macro, scrubbed by the scroll like the hero. Decorative; the text carries the meaning. -->
   <section class="vault" id="vault" aria-labelledby="vaultTitle">
-    <div class="jewel-wrap" aria-hidden="true">
-      <div class="jewel-glow"></div>
-      <div class="jewel-float">
-        <div class="jewel" id="jewel">
-          <div class="gem">
-            <i class="face f-front"></i><i class="face f-back"></i><i class="face f-left"></i>
-            <i class="face f-right"></i><i class="face f-top"></i><i class="face f-bottom"></i>
-          </div>
-          <div class="band">
-            <span class="bead" style="--i:0"></span><span class="bead" style="--i:1"></span>
-            <span class="bead" style="--i:2"></span><span class="bead" style="--i:3"></span>
-          </div>
-          <div class="halo"></div>
-        </div>
-      </div>
-      <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span>
-      <span class="spark s4"></span><span class="spark s5"></span><span class="spark s6"></span>
+    <div class="vault-media" aria-hidden="true">
+      <img class="vault-poster" src="/jewel-poster.jpg" alt="" width="1280" height="720" decoding="async">
+      <video id="jewelVideo" muted playsinline preload="none" disablepictureinpicture tabindex="-1" aria-hidden="true" width="1280" height="720"></video>
+      <div class="vault-shade"></div>
     </div>
     <div class="vault-copy">
       <p class="kicker">The counter</p>
       <h2 id="vaultTitle">One jewel. Four stages.</h2>
-      <p>Each gold bead is one stage of an exchange. Scroll to light them in turn. Every stage is written down in order, and the record is signed.</p>
+      <p>Every stage of an exchange is written down in order, and the record is signed. Scroll to turn the ring.</p>
       <ol class="vault-stages">
         <li><b>Register</b> the charges before the customer joins</li>
         <li><b>Evaluate</b> weight, purity and rate, each with its source</li>
