@@ -190,8 +190,8 @@ function paintExplanations() {
   items.forEach((li, i) => {
     const line = state.lines[i];
     if (!line) return;
-    let p = li.querySelector('.explain');
-    if (!p) { p = document.createElement('small'); p.className = 'explain'; li.appendChild(p); }
+    let p = li.querySelector('.line-explain');
+    if (!p) { p = document.createElement('small'); p.className = 'line-explain'; li.appendChild(p); }
     try { p.textContent = explain(line, lang); } catch { p.textContent = ''; }
   });
 }

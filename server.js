@@ -483,6 +483,14 @@ async function bizRoute(req, res, url, parts, who) {
       if (e.type === 'DRSRequested') requested++;
       if (e.type === 'DRSResolved') { resolved++; const o = String(e.payload.outcome || 'unspecified'); outcomes[o] = (outcomes[o] || 0) + 1; }
     }
+    // Day by day for the same window as the buckets: deductions flagged and reviews opened, from each event's own time.
+    const dayFlags = {}, dayReviews = {};
+    for (const t of txsNow) for (const e of t.evs) {
+      const k = dayKey(e.ts);
+      if (e.type === 'DeductionFlagged') dayFlags[k] = (dayFlags[k] || 0) + 1;
+      if (e.type === 'DRSRequested') dayReviews[k] = (dayReviews[k] || 0) + 1;
+    }
+    for (const b of buckets) { b.flagged = dayFlags[b.date] || 0; b.reviews = dayReviews[b.date] || 0; }
     const disputes = { flaggedExchanges: txsNow.filter((t) => t.evs.some((e) => e.type === 'DeductionFlagged')).length, requested, resolved, outcomes };
     return json(res, 200, { days, buckets, avgDeductionPct: avg, byStatus, totals, disputes });
   }

@@ -42,6 +42,21 @@ const evidenceRows = (bundle, receiptOk) => {
     const rc = check ? (check.withinBand ? `within ${RATE_BAND_PCT}% of the rate used (${check.differencePct > 0 ? '+' : ''}${check.differencePct}%)` : `differs from the rate used by ${check.differencePct > 0 ? '+' : ''}${check.differencePct}%: check before relying on it`) : '';
     rows.push(`<div class="pp-line"><span>Published reference</span><span>${esc(fmt(ref.payload.ratePaise, 'paise'))} per gram, ${esc(ref.payload.publishedBy)}, published ${esc(ref.payload.publishedDate)}<small>${esc(rc)}</small></span></div>`);
   }
+  // Each review as its full sequence: the request and its amounts, the shop's explanation, your answer, and the close.
+  const reqs = bundle.events.filter((x) => x.type === 'DRSRequested');
+  for (const req of reqs) {
+    const steps = [];
+    const after = bundle.events.filter((x) => x.seq >= req.seq && x.payload && x.payload.name === req.payload.name);
+    const nextReq = after.find((x) => x.type === 'DRSRequested' && x.seq > req.seq);
+    for (const e of after) {
+      if (nextReq && e.seq >= nextReq.seq) break;
+      if (e.type === 'DRSRequested') steps.push('Asked for a review: posted ' + esc(fmt(e.payload.posted ?? 0, 'paise')) + ', entered ' + esc(fmt(e.payload.entered ?? 0, 'paise')) + '.');
+      if (e.type === 'DRSResponded') steps.push('Shop explanation: ' + esc(e.payload.text || ''));
+      if (e.type === 'DRSCustomerDecision') steps.push('You ' + esc(e.payload.decision) + ' the explanation.');
+      if (e.type === 'DRSResolved') steps.push('Closed as ' + esc(String(e.payload.outcome || '')) + (e.payload.note ? ': ' + esc(e.payload.note) : '') + '.');
+    }
+    rows.push('<div class="pp-line pp-review"><span>Review of ' + esc(req.payload.name) + '</span><span>' + steps.map((t) => '<small>' + t + '</small>').join('<br>') + '</span></div>');
+  }
   // A review's outcome and note, and each photo the shop kept with a reading, shown on the page.
   for (const e of bundle.events.filter((x) => x.type === 'DRSResolved')) {
     rows.push('<div class="pp-line"><span>Review decision</span><span>' + esc(String(e.payload.outcome || '')) + '<small>' + esc(e.payload.note || 'No note recorded.') + ' Recorded ' + esc(day(e.ts)) + '.</small></span></div>');

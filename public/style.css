@@ -373,3 +373,6 @@ button.row-btn:hover { transform: none; }
   table.grid-t td:nth-child(2), table.grid-t td:nth-child(3) { white-space: nowrap; }
   table.grid-t .pill { font-size: 0.68rem; padding: 0.1rem 0.4rem; }
 }
+
+/* The explanation under each customer line, in the chosen language. */
+.line-explain { display: block; margin-top: 0.35rem; color: var(--mute); font-size: 0.85rem; line-height: 1.45; }

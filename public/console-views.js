@@ -35,6 +35,7 @@ export async function viewOverview() {
         <div class="kpi"><span class="k">Reviews requested</span><span class="v">${an.disputes.requested}</span></div>
         <div class="kpi"><span class="k">Reviews closed</span><span class="v">${an.disputes.resolved}</span></div>
       </div>
+      <p class="small mute">Last 14 days: <b>${an.buckets.reduce((n, b) => n + (b.flagged || 0), 0)}</b> deduction(s) flagged, <b>${an.buckets.reduce((n, b) => n + (b.reviews || 0), 0)}</b> review(s) opened.</p>
       <p class="small mute">Closed reviews by outcome: ${Object.keys(an.disputes.outcomes).length ? Object.entries(an.disputes.outcomes).map(([o, n]) => esc(o) + ' ' + n).join(', ') : 'none yet'}.</p></section>
     </div>`;
   $('#ovNew').onclick = newExchange;
