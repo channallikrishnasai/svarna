@@ -36,6 +36,25 @@ for (const f of oldCompanions) fs.rmSync(path.join(backups, f), { recursive: tru
 console.log(`backup: ${file} (${events} events)`);
 console.log(`companion files: ${companion}`);
 console.log(`pruned: ${removed.length} older backup(s), keeping the newest ${keep}`);
+// Off-device copy: the backup and its companion files are also copied to a second place (a drive or a synced folder
+// that is not this computer's disk). Without one, the job says so, because a failure of this computer would lose both.
+const mirrorDir = arg('--mirror', process.env.BACKUP_MIRROR_DIR || null);
+if (!mirrorDir) {
+  console.warn('WARNING: no off-device copy. Set BACKUP_MIRROR_DIR (or pass --mirror) to a folder on another disk. Until then a failure of this computer loses its local records.');
+} else {
+  const dest = path.resolve(mirrorDir);
+  fs.mkdirSync(dest, { recursive: true });
+  const copied = path.join(dest, path.basename(file));
+  fs.copyFileSync(file, copied);
+  if (fs.statSync(copied).size !== fs.statSync(file).size) { console.error('off-device copy failed: sizes differ'); process.exit(1); }
+  const dirCopy = path.join(dest, path.basename(companion));
+  fs.cpSync(companion, dirCopy, { recursive: true });
+  for (const name of fs.readdirSync(companion)) {
+    const src = path.join(companion, name);
+    if (fs.statSync(src).isFile() && fs.statSync(path.join(dirCopy, name)).size !== fs.statSync(src).size) { console.error('off-device copy failed: ' + name); process.exit(1); }
+  }
+  console.log('off-device copy: ' + dest);
+}
 // The witness file for today, from the same data. The shop's calendar day (local time), matching witness.mjs.
 const now = new Date();
 const witnessDay = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);

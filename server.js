@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
-import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, speakText, transcribeAudio, REASON_GAP, AiError } from './ai.mjs';
+import { aiEnabled, aiModel, verifyModel, verifierIndependent, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, speakText, transcribeAudio, REASON_GAP, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT, lifecycleOf, TRANSITIONS } from './shared/core.js';
 import { openStore, acquireLock } from './storage.mjs';
 import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
@@ -18,7 +18,8 @@ const USERS_FILE = path.join(process.env.DATA_DIR || path.join(path.dirname(file
 const webSessions = new Map(); // cookie token -> { user, exp }
 const SESSION_MS = 12 * 3600_000;
 // Set SECURE_COOKIES=1 when the site is served over HTTPS: the browser then sends the session cookie only over HTTPS.
-const COOKIE_SECURE = process.env.SECURE_COOKIES === '1' ? '; Secure' : '';
+// In production the cookie is Secure unless SECURE_COOKIES=0; elsewhere it is Secure only when SECURE_COOKIES=1.
+const COOKIE_SECURE = (process.env.SECURE_COOKIES ? process.env.SECURE_COOKIES === '1' : process.env.NODE_ENV === 'production') ? '; Secure' : '';
 function authUser(req) {
   const m = /(?:^|;\s*)swarna=([0-9a-f]{64})/.exec(req.headers.cookie || '');
   const s = m && webSessions.get(m[1]);
@@ -807,7 +808,7 @@ async function api(req, res, url) {
       const q = String(question || '').trim().slice(0, 500);
       need(q.length >= 3, 'ask a question of at least 3 characters');
       if (!aiEnabled()) return json(res, 200, { answer: null, status: 'off', calls: [] });
-      try { const r = await answerWithTools(q, (n, a) => runAgentTool(n, a, who)); return json(res, 200, { ...r, status: r.unverified ? 'unverified' : 'ok', model: aiModel() }); }
+      try { const r = await answerWithTools(q, (n, a) => runAgentTool(n, a, who)); return json(res, 200, { ...r, status: r.unverified ? 'unverified' : 'ok', model: aiModel(), verifier: { model: verifyModel(), independent: verifierIndependent() } }); }
       catch (e) { if (e instanceof AiError) return json(res, 200, { answer: null, status: 'refused', error: e.message, calls: [] }); throw e; }
     }
     if (req.method === 'POST' && parts[2] === 'reconcile') {

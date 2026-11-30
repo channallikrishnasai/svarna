@@ -194,6 +194,8 @@ export function checkGrounding(answer, results) {
 // It has no tools and no other context. Set GEMINI_VERIFY_MODEL to use a different model from the one that answers.
 const VERIFY_SCHEMA = { type: 'OBJECT', properties: { supported: { type: 'BOOLEAN' }, unsupportedClaims: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['supported', 'unsupportedClaims'] };
 export const verifyModel = () => process.env.GEMINI_VERIFY_MODEL || aiModel();
+// True only when the second check uses a different model from the one that answers. By default it does not.
+export const verifierIndependent = () => verifyModel() !== aiModel();
 export async function verifyAnswer(question, results, answer) {
   const prompt = `TASK:VERIFY. You check another assistant's answer about one gold shop's records. You know nothing else.
 A claim in the ANSWER is supported only if the RECORDS state it, or it follows from them by counting or simple arithmetic.

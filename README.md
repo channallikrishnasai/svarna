@@ -54,6 +54,8 @@ npm run speech-check           # offline: the speech audio is a valid WAV file (
 
 To publish, give both the clone folder and the exact origin URL it must push to. The job refuses to publish if the clone's origin differs, or if the clone has changes outside `witness/`:
 
+Off-device copy: set `BACKUP_MIRROR_DIR` (or pass `--mirror`) to a folder on another disk. The daily job copies each backup there and checks the sizes match. Without it, the job prints a warning, because a failure of this computer would lose its local records.
+
 ```
 node scripts/daily.mjs --publish C:\Users\chann\svarna-witness --publish-remote https://github.com/channallikrishnasai/svarna-witness.git
 ```
@@ -129,7 +131,9 @@ Each exchange is in one named state, derived from its signed events: open, measu
 
 ## Known gaps
 
-- Production HTTPS: the counter runs on plain HTTP, so the session cookie is not marked Secure by default. Set `SECURE_COOKIES=1` when the site is served over HTTPS. Over plain HTTP on a LAN address, browsers then refuse the cookie, so do not set it there. Public deployment needs HTTPS in front of the server; passing CI does not show that the deployment is secure.
+- Off-device backup: only as good as the mirror folder you set; the job warns when none is set.
+- AI second check: by default it uses the same model as the answer, so it is not independent. The Ask answer says so. Set `GEMINI_VERIFY_MODEL` to a different model to change that.
+- Production HTTPS: the counter runs on plain HTTP, so the session cookie is not marked Secure by default. The cookie is marked Secure by default when `NODE_ENV=production`; `SECURE_COOKIES=1` forces it, `SECURE_COOKIES=0` turns it off. Serving the site over HTTPS is still a deployment step this code cannot do. Over plain HTTP on a LAN address, browsers then refuse the cookie, so do not set it there. Public deployment needs HTTPS in front of the server; passing CI does not show that the deployment is secure.
 - The daily witness is published to a public repository in the shop's own GitHub account. That is not independent control: independent publication needs a third party to hold the file.
 - Kannada voice templates need review by a native speaker before use.
 - Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
