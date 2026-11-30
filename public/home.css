@@ -201,3 +201,7 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 .foot-cols > div { display: flex; flex-direction: column; align-items: center; }
 .foot-cols nav { justify-content: center; }
 .legal { margin-left: auto; margin-right: auto; }
+
+/* Ask SWARNA: text only, centred, without a photo. */
+.ask-solo { max-width: 46rem; margin: 0 auto; text-align: center; }
+.ask-solo .btn { display: inline-block; }
