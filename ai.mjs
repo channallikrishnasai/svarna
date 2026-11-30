@@ -309,8 +309,19 @@ Do not promise anything the shop has not recorded. Do not ask for bank details, 
 // and transcribing real output; the rest are untested until a native speaker checks them.
 export const SPEECH_LANGS = { en: 'English', kn: 'Kannada', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', or: 'Odia', ur: 'Urdu' };
 const LANG_TAG = { en: 'en-IN', kn: 'kn-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', ml: 'ml-IN', mr: 'mr-IN', bn: 'bn-IN', gu: 'gu-IN', pa: 'pa-IN', or: 'or-IN', ur: 'ur-IN' };
-export const speechModel = () => process.env.GEMINI_SPEECH_MODEL || 'gemini-3.8-flash-lite-tts';
+export const speechModel = () => process.env.GEMINI_SPEECH_MODEL || 'gemini-2.5-flash-preview-tts';
 const AUDIO_TYPES = new Set(['audio/webm', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/mpeg']);
+// Some speech models return raw 16-bit PCM (audio/L16) rather than a WAV file; browsers only play WAV here, so the header is added.
+export function pcmToWav(base64, mimeType) {
+  const pcm = Buffer.from(base64, 'base64');
+  const rate = Number(/rate=(\d+)/.exec(mimeType || '')?.[1]) || 24000;
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0); header.writeUInt32LE(36 + pcm.length, 4); header.write('WAVE', 8);
+  header.write('fmt ', 12); header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24); header.writeUInt32LE(rate * 2, 28); header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34);
+  header.write('data', 36); header.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([header, pcm]).toString('base64');
+}
 export async function speakText(text, lang) {
   if (!SPEECH_LANGS[lang]) throw new AiError('That language is not set up for speech on this counter.', 400);
   const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
@@ -318,7 +329,9 @@ export async function speakText(text, lang) {
   const j = await callModel({ contents: [{ parts: [{ text: t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { languageCode: LANG_TAG[lang], voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }, speechModel());
   const part = (j?.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData)?.inlineData;
   if (!part || !part.data) throw new AiError('The speech service returned no audio.', 502);
-  return { audio: part.data, mime: part.mimeType || 'audio/wav', lang, model: speechModel() };
+  const type = part.mimeType || 'audio/wav';
+  if (/^audio\/L16/i.test(type)) return { audio: pcmToWav(part.data, type), mime: 'audio/wav', lang, model: speechModel() };
+  return { audio: part.data, mime: type, lang, model: speechModel() };
 }
 export async function transcribeAudio(base64, mime, lang) {
   if (!SPEECH_LANGS[lang]) throw new AiError('That language is not set up for speech on this counter.', 400);
