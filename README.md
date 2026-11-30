@@ -139,3 +139,5 @@ Each exchange is in one named state, derived from its signed events: open, measu
 - **A crash during a write.** Each event is written in its own SQLite transaction, so a half-written event is never stored. An event whose write did not finish is not on record: the shop re-enters it, or the offline queue resends it if the server did not confirm it, and a repeated send is recognised by its client id and written once. Backups are the recovery path for damage found later, by the startup check.
 
 `data/issuer.key` is the receipt signing key. Never commit or share it.
+
+<sub>The homepage hero video was generated with Google Gemini.</sub>
