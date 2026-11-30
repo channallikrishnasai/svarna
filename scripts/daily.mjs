@@ -4,6 +4,7 @@
 // The publish step refuses to run unless the clone's origin is exactly --publish-remote, and the clone has no
 // changes outside witness/. Schedule it with Windows Task Scheduler, once a day, for example:
 //   node C:\path\to\svarna\scripts\daily.mjs --publish C:\Users\chann\svarna-witness --publish-remote https://github.com/channallikrishnasai/svarna-witness.git
+import { mirrorBackup } from './mirror.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -36,24 +37,19 @@ for (const f of oldCompanions) fs.rmSync(path.join(backups, f), { recursive: tru
 console.log(`backup: ${file} (${events} events)`);
 console.log(`companion files: ${companion}`);
 console.log(`pruned: ${removed.length} older backup(s), keeping the newest ${keep}`);
-// Off-device copy: the backup and its companion files are also copied to a second place (a drive or a synced folder
-// that is not this computer's disk). Without one, the job says so, because a failure of this computer would lose both.
+// Off-device copy: the backup and its companion files are copied to a second place and every file is checked by SHA-256
+// (see scripts/mirror.mjs). Without a destination the job says so, because a failure of this computer would lose both.
 const mirrorDir = arg('--mirror', process.env.BACKUP_MIRROR_DIR || null);
 if (!mirrorDir) {
   console.warn('WARNING: no off-device copy. Set BACKUP_MIRROR_DIR (or pass --mirror) to a folder on another disk. Until then a failure of this computer loses its local records.');
 } else {
-  const dest = path.resolve(mirrorDir);
-  fs.mkdirSync(dest, { recursive: true });
-  const copied = path.join(dest, path.basename(file));
-  fs.copyFileSync(file, copied);
-  if (fs.statSync(copied).size !== fs.statSync(file).size) { console.error('off-device copy failed: sizes differ'); process.exit(1); }
-  const dirCopy = path.join(dest, path.basename(companion));
-  fs.cpSync(companion, dirCopy, { recursive: true });
-  for (const name of fs.readdirSync(companion)) {
-    const src = path.join(companion, name);
-    if (fs.statSync(src).isFile() && fs.statSync(path.join(dirCopy, name)).size !== fs.statSync(src).size) { console.error('off-device copy failed: ' + name); process.exit(1); }
+  try {
+    const m = mirrorBackup(mirrorDir, file, companion, data);
+    console.log('off-device copy verified (' + m.files + ' files, SHA-256): ' + m.folder);
+  } catch (e) {
+    console.error('off-device copy failed: ' + e.message);
+    process.exit(1);
   }
-  console.log('off-device copy: ' + dest);
 }
 // The witness file for today, from the same data. The shop's calendar day (local time), matching witness.mjs.
 const now = new Date();
