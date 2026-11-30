@@ -8,7 +8,6 @@
 <title>SWARNA · The Glass Counter</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/home.css">
-<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -98,9 +97,26 @@
   </section>
 
   <!-- Sections below the hero: revealed as they come into view. -->
-  <!-- After the film: a 3D section that loads three.js only when it nears the screen. Without three.js it keeps its CSS background and text. -->
+  <!-- After the film: a jewel built from CSS 3D transforms. Decorative; the text carries the meaning. -->
   <section class="vault" id="vault" aria-labelledby="vaultTitle">
-    <canvas class="vault-canvas" id="vaultCanvas" aria-hidden="true"></canvas>
+    <div class="jewel-wrap" aria-hidden="true">
+      <div class="jewel-glow"></div>
+      <div class="jewel-float">
+        <div class="jewel" id="jewel">
+          <div class="gem">
+            <i class="face f-front"></i><i class="face f-back"></i><i class="face f-left"></i>
+            <i class="face f-right"></i><i class="face f-top"></i><i class="face f-bottom"></i>
+          </div>
+          <div class="band">
+            <span class="bead" style="--i:0"></span><span class="bead" style="--i:1"></span>
+            <span class="bead" style="--i:2"></span><span class="bead" style="--i:3"></span>
+          </div>
+          <div class="halo"></div>
+        </div>
+      </div>
+      <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span>
+      <span class="spark s4"></span><span class="spark s5"></span><span class="spark s6"></span>
+    </div>
     <div class="vault-copy">
       <p class="kicker">The counter</p>
       <h2 id="vaultTitle">One jewel. Four stages.</h2>

@@ -86,7 +86,7 @@ paint(progress());
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
 }, { threshold: 0.12 });
-document.querySelectorAll('.block').forEach((el) => io.observe(el));
+document.querySelectorAll('.block, .vault').forEach((el) => io.observe(el));
 
 // ---- Live figures from the counter server ----
 fetch('/api/stats').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) => {
@@ -107,13 +107,23 @@ fetch('/api/stats').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) =
   $('stRate').textContent = 'Unavailable';
 });
 
-// ---- The 3D section after the film loads three.js only when it nears the screen; the page works without it ----
-const vault = $('vault');
-if (vault && !reduced) {
-  const near = new IntersectionObserver((entries) => {
-    if (!entries.some((e) => e.isIntersecting)) return;
-    near.disconnect();
-    import('/home-3d.js').then(({ mountVault }) => mountVault($('vaultCanvas'), vault)).catch(() => {});
-  }, { rootMargin: '400px 0px' });
-  near.observe(vault);
+
+// ---- The jewel after the film: it turns with the scroll, leans toward the pointer, and its four beads light in turn ----
+const vaultEl = $('vault'), jewel = $('jewel');
+if (vaultEl && jewel) {
+  const beads = [...vaultEl.querySelectorAll('.bead')];
+  const paintJewel = () => {
+    const r = vaultEl.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
+    jewel.style.setProperty('--p', p.toFixed(4));
+    beads.forEach((b, i) => b.style.setProperty('--lit', Math.min(1, Math.max(0, p * 4 - i)).toFixed(3)));
+  };
+  addEventListener('scroll', paintJewel, { passive: true });
+  addEventListener('resize', paintJewel);
+  paintJewel();
+  vaultEl.addEventListener('pointermove', (e) => {
+    const r = vaultEl.getBoundingClientRect();
+    vaultEl.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 2 - 1).toFixed(3));
+    vaultEl.style.setProperty('--my', ((e.clientY - r.top) / r.height * 2 - 1).toFixed(3));
+  }, { passive: true });
 }
