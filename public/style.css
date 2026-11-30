@@ -376,3 +376,8 @@ button.row-btn:hover { transform: none; }
 
 /* The explanation under each customer line, in the chosen language. */
 .line-explain { display: block; margin-top: 0.35rem; color: var(--mute); font-size: 0.85rem; line-height: 1.45; }
+
+/* Overview trend chart. */
+.trend { margin: 0 0 1rem; }
+.trend-svg { width: 100%; height: auto; display: block; }
+.swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin: 0 0.3rem 0 0.6rem; vertical-align: middle; }

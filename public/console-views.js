@@ -35,6 +35,9 @@ export async function viewOverview() {
         <div class="kpi"><span class="k">Reviews requested</span><span class="v">${an.disputes.requested}</span></div>
         <div class="kpi"><span class="k">Reviews closed</span><span class="v">${an.disputes.resolved}</span></div>
       </div>
+      <figure class="trend"><figcaption class="small mute">Last 14 days: flagged deductions and reviews opened, per day</figcaption>
+        ${trendSvg(an.buckets)}
+      </figure>
       <p class="small mute">Last 14 days: <b>${an.buckets.reduce((n, b) => n + (b.flagged || 0), 0)}</b> deduction(s) flagged, <b>${an.buckets.reduce((n, b) => n + (b.reviews || 0), 0)}</b> review(s) opened.</p>
       <p class="small mute">Closed reviews by outcome: ${Object.keys(an.disputes.outcomes).length ? Object.entries(an.disputes.outcomes).map(([o, n]) => esc(o) + ' ' + n).join(', ') : 'none yet'}.</p></section>
     </div>`;
@@ -428,3 +431,22 @@ export function renderNotes(rows) {
   $('#notes').innerHTML = rows.length ? `<ul>${rows.slice(0, 15).map((r) => `<li><span class="mute small">${esc(when(r.ts))}</span><br>${esc(r.text)}</li>`).join('')}</ul>` : '<p class="mute">No notifications yet.</p>';
 }
 export { failMessage };
+
+// A two-series bar chart in plain SVG: flagged deductions (gold) and reviews opened (burgundy), per day.
+function trendSvg(buckets) {
+  const W = 640, H = 200, P = 26, B = buckets.length;
+  const top = Math.max(1, ...buckets.map((b) => Math.max(b.flagged || 0, b.reviews || 0)));
+  const slot = (W - P * 2) / B, bw = Math.max(4, slot * 0.34);
+  const base = H - 34;
+  const y = (v) => base - ((H - 56) * v) / top;
+  const bars = buckets.map((b, i) => {
+    const x = P + i * slot + slot / 2;
+    const f = b.flagged || 0, r = b.reviews || 0;
+    return '<rect x="' + (x - bw - 1).toFixed(1) + '" y="' + y(f).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (base - y(f)).toFixed(1) + '" fill="#e8b04a"><title>' + esc(b.date) + ': ' + f + ' flagged</title></rect>'
+      + '<rect x="' + (x + 1).toFixed(1) + '" y="' + y(r).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (base - y(r)).toFixed(1) + '" fill="#8a1a33"><title>' + esc(b.date) + ': ' + r + ' review(s)</title></rect>'
+      + '<text x="' + x.toFixed(1) + '" y="' + (H - 14) + '" text-anchor="middle" font-size="10" fill="#b5a68a">' + esc(b.date.slice(8)) + '</text>';
+  }).join('');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Flagged deductions and reviews opened per day, last 14 days" class="trend-svg">'
+    + '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + base + '" y2="' + base + '" stroke="#3a2f1f"/>' + bars + '</svg>'
+    + '<p class="small mute"><span class="swatch" style="background:#e8b04a"></span> flagged deduction <span class="swatch" style="background:#8a1a33"></span> review opened</p>';
+}
