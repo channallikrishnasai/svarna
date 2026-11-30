@@ -180,3 +180,17 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 .card-photo.card-logo { object-fit: contain; padding: 1rem; box-sizing: border-box; }
 .card .btn { justify-self: start; margin-top: 0.2rem; }
 @media (max-width: 760px) { .stats { grid-template-columns: 1fr; } }
+
+/* Layout pass: notes aligned with the text, tighter gaps between sections, photos beside the text-only sections. */
+.home .note { padding: 0; margin: 0.6rem 0 1.2rem; max-width: 62ch; }
+.block { padding: clamp(2.5rem, 5vw, 4rem) clamp(1.25rem, 6vw, 6rem); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+.split-photo { margin: 0; }
+.split-photo img { width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; object-position: 60% 50%; border-radius: 16px; border: 1px solid rgba(255, 220, 150, 0.14); background: #0b0906; display: block; }
+.split-photo img.contain { object-fit: contain; padding: clamp(1.5rem, 4vw, 3rem); box-sizing: border-box; aspect-ratio: 1 / 1; }
+.final { text-align: center; }
+.final .cta-row { justify-content: center; }
+@media (max-width: 760px) {
+  .split { grid-template-columns: 1fr; }
+  .vault-shade { background: linear-gradient(180deg, rgba(8, 6, 4, 0.35) 0%, rgba(8, 6, 4, 0.4) 35%, rgba(8, 6, 4, 0.92) 100%); }
+}
