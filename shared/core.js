@@ -223,3 +223,32 @@ export function karigarView(events, bandPct = KARIGAR_BAND_PCT) {
     return { ...r, lossMg, lossPct, flag: r.pieces > 0 && lossPct > bandPct };
   });
 }
+
+// ---- Lifecycle: named states of one exchange, derived from its event log, and the events each state accepts. ----
+// The server checks every new event against this table before it writes it, so the rules live in one place.
+// A change to an input after an offer is accepted or declined makes that decision stale: the state moves to 'stale'
+// and the customer must decide on a new offer.
+export const LIFECYCLE = ['open', 'measuring', 'valued', 'stale', 'accepted', 'declined', 'consent_declined', 'receipt'];
+export function lifecycleOf(events) {
+  const s = valuate(events);
+  if (s.receipt) return 'receipt';
+  if (s.consent?.type === 'ConsentDeclined' && s.decision?.type === 'OfferAccepted' && !s.stale) return 'consent_declined';
+  if (s.offer && s.stale) return 'stale';
+  if (s.decision?.type === 'OfferAccepted' && !s.stale) return 'accepted';
+  if (s.decision?.type === 'OfferDeclined' && !s.stale) return 'declined';
+  if (s.offer) return 'valued';
+  if (s.lastInputSeq >= 0 || s.posted) return 'measuring';
+  return 'open';
+}
+const INPUTS = ['ChargesFrozen', 'MeasurementRecorded', 'RateRecorded', 'DeductionEntered'];
+const REVIEW = ['DRSRequested', 'DRSCustomerDecision'];
+export const TRANSITIONS = {
+  open: [...INPUTS, ...REVIEW],
+  measuring: [...INPUTS, ...REVIEW, 'ValuationGenerated'],
+  valued: [...INPUTS, ...REVIEW, 'ValuationGenerated', 'OfferAccepted', 'OfferDeclined'],
+  stale: [...INPUTS, ...REVIEW, 'ValuationGenerated'],
+  accepted: [...INPUTS, ...REVIEW, 'ConsentGiven', 'ConsentDeclined'],
+  declined: [...INPUTS, ...REVIEW, 'ValuationGenerated'],
+  consent_declined: [...INPUTS, ...REVIEW],
+  receipt: [],
+};

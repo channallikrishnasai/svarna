@@ -88,6 +88,10 @@ Restoring removes the events recorded after that backup from the live database. 
 
 Backups are not copied off the computer automatically. Copy the `data/backups` folder, which includes the key, to another drive or a secure store after each daily run. Anyone with the key and the event backup can read and re-sign the records, so treat that store as sensitive.
 
+## Exchange lifecycle
+
+Each exchange is in one named state, derived from its signed events: open, measuring, valued, stale (inputs changed after the offer), accepted, declined, consent declined, or receipt. The server checks every new event against the table of allowed events for the current state (`LIFECYCLE`, `TRANSITIONS` in `shared/core.js`) and refuses anything else with a 400 error that names the state. The current state is returned with each exchange. `npm test` covers the states and the refusals (`tests/lifecycle.test.mjs`).
+
 ## What's where
 
 - `shared/core.js`: valuation engine (integer paise and milligrams, no AI), fairness rules, canonical JSON, SHA-256 + Ed25519 signed chain, verification. Runs in Node and in the browser.

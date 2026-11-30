@@ -9,7 +9,7 @@ import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
 import { aiEnabled, aiModel, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, speakText, transcribeAudio, REASON_GAP, AiError } from './ai.mjs';
-import { stockView, karigarView, KARIGAR_BAND_PCT } from './shared/core.js';
+import { stockView, karigarView, KARIGAR_BAND_PCT, lifecycleOf, TRANSITIONS } from './shared/core.js';
 import { openStore, acquireLock } from './storage.mjs';
 import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
 
@@ -1025,10 +1025,13 @@ async function api(req, res, url) {
   }
   const r = role(txId, t);
   if (!r) return json(res, 403, { error: 'invalid token' });
-  if (req.method === 'GET' && parts.length === 3) return json(res, 200, { events: evs, pub: PUB, role: r });
+  if (req.method === 'GET' && parts.length === 3) return json(res, 200, { events: evs, pub: PUB, role: r, state: lifecycleOf(evs) });
   if (req.method === 'POST' && parts[3] === 'events') {
     const { type, payload = {}, cid } = await body(req);
     if (typeof cid === 'string' && cid.length <= 64 && evs.some((e) => e.cid === cid)) return json(res, 200, { ok: true, duplicate: true, seq: null });
+    // The lifecycle rule: an event is refused unless the exchange's current state accepts it (see shared/core.js).
+    const state = lifecycleOf(evs);
+    if (!TRANSITIONS[state].includes(type)) return json(res, 400, { error: `${type} is not allowed now: this exchange is ${state.replace('_', ' ')}.` });
     pendingCid = typeof cid === 'string' && cid.length <= 64 ? cid : null;
     try {
       const ev = r === 'jeweller' ? jewellerEvent(txId, type, payload) : customerEvent(txId, type, payload);
