@@ -15,15 +15,20 @@ async function postOnce(url, headers, body) {
   throw last;
 }
 // Every Gemini key on this counter: GEMINI_API_KEY and GEMINI_API_KEY_1 .. GEMINI_API_KEY_7, without duplicates.
+// The speech key is kept out of this pool: speech uses it alone (see withKey).
+export const speechKey = () => process.env.GEMINI_SPEECH_API_KEY || null;
 export const apiKeys = () => {
   const names = ['GEMINI_API_KEY', ...Array.from({ length: 7 }, (_, i) => 'GEMINI_API_KEY_' + (i + 1))];
-  return [...new Set(names.map((n) => process.env[n]).filter(Boolean))];
+  const pool = [...new Set(names.map((n) => process.env[n]).filter(Boolean))];
+  return pool.filter((k) => k !== speechKey());
 };
-export const aiEnabled = () => apiKeys().length > 0;
+export const aiEnabled = () => apiKeys().length > 0 || !!speechKey();
 // Each job starts on its own key, so the jobs do not all use up the same quota.
 const START = { answer: 0, verify: 1, speech: 2, document: 3 };
 // Send with the job's key; when that key is out of quota or unavailable, move to the next one.
 async function withKey(role, send) {
+  // Speech with its own key uses that key only: no other key is tried, so speech has its own quota.
+  if (role === 'speech' && speechKey()) return send(speechKey());
   const keys = apiKeys();
   if (!keys.length) throw new AiError('AI is not set up on this counter. Ask the owner to add GEMINI_API_KEY.', 503);
   let r;
