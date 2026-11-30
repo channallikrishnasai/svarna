@@ -630,9 +630,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const STATIC = [['/vendor/three/', 'node_modules/three/'], ['/vendor/@noble/', 'node_modules/@noble/'], ['/shared/', 'shared/'], ['/', 'public/']];
 
 function serveStatic(req, res, url) {
-  // The homepage has been removed: the root address goes to sign-in.
-  if (url.pathname === '/') { res.writeHead(302, { location: '/login.html' }); return res.end(); }
-  let p = url.pathname;
+  let p = url.pathname === '/' ? '/index.html' : url.pathname;
   if (SHOP_PAGES.has(p) && !authUser(req)) { res.writeHead(302, { location: '/login.html?next=' + encodeURIComponent(p) }); return res.end(); }
   for (const [prefix, dir] of STATIC) if (p.startsWith(prefix)) {
     const base = path.join(ROOT, dir), file = path.join(base, decodeURIComponent(p.slice(prefix.length)));
