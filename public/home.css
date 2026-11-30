@@ -135,7 +135,7 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 #valuation .demo-table td { padding: 0.2rem 0.3rem; }
 @media (max-width: 900px) { #valuation, #journey { top: 4.8rem; left: 1rem; right: 1rem; max-width: none; } }
 
-/* 3D section after the film: black, burgundy and gold. Its CSS background stays if three.js does not load. */
+/* 3D section after the film: black, burgundy and gold. Built with CSS only. */
 .vault { position: relative; height: 100vh; min-height: 560px; overflow: hidden; background: radial-gradient(ellipse at 70% 45%, #4a0c18 0%, #1a0810 45%, #0b0906 100%); display: flex; align-items: center; }
 .vault-copy { position: relative; z-index: 1; width: min(30rem, 88vw); margin-left: clamp(1.25rem, 6vw, 6rem); padding: clamp(1rem, 2vw, 1.6rem); border-radius: 18px; background: rgba(8, 6, 4, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 220, 150, 0.14); }
 .vault-copy h2 { font-family: Georgia, serif; font-weight: 600; font-size: clamp(1.8rem, 3.4vw, 2.8rem); margin: 0 0 0.6rem; line-height: 1.1; }
