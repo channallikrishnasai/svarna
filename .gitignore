@@ -6,3 +6,6 @@ data/
 
 # Local settings and secrets: never commit
 .env
+e2e/.data/
+test-results/
+playwright-report/
