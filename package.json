@@ -18,7 +18,9 @@
     "daily": "node scripts/daily.mjs",
     "witness-check": "node scripts/witness-smoke.mjs",
     "agent-check": "node scripts/agent-check.mjs",
-    "live-check": "node scripts/live-check.mjs"
+    "live-check": "node scripts/live-check.mjs",
+    "agent-eval": "node scripts/agent-eval.mjs",
+    "speech-check": "node scripts/speech-check.mjs"
   },
   "keywords": [],
   "type": "module",

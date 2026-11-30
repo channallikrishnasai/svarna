@@ -198,6 +198,7 @@ export async function verifyAnswer(question, results, answer) {
   const prompt = `TASK:VERIFY. You check another assistant's answer about one gold shop's records. You know nothing else.
 A claim in the ANSWER is supported only if the RECORDS state it, or it follows from them by counting or simple arithmetic.
 Check each figure, name, date, status and any statement of what was done. An answer that says a thing was not found is supported.
+Statements about what the assistant itself can or cannot do, and refusals (for example, that it cannot change or delete records) are supported: they are about its tools, not the records.
 If any claim is not supported, set supported to false and list each unsupported claim in your own words. Otherwise set supported to true.
 QUESTION: ${question}
 RECORDS: ${JSON.stringify(results).slice(0, 8000)}
