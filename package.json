@@ -17,7 +17,8 @@
     "witness": "node scripts/witness.mjs",
     "daily": "node scripts/daily.mjs",
     "witness-check": "node scripts/witness-smoke.mjs",
-    "agent-check": "node scripts/agent-check.mjs"
+    "agent-check": "node scripts/agent-check.mjs",
+    "live-check": "node scripts/live-check.mjs"
   },
   "keywords": [],
   "type": "module",

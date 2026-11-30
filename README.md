@@ -34,7 +34,9 @@ If the hall Wi-Fi drops, the console keeps entries on the laptop ("N waiting to 
 npm test                       # valuation, fairness rule, chain, signatures, register, passwords, roles
 npm run smoke                  # whole flow over HTTP on a throwaway data folder, incl. lender access
 npm run business               # Partner Console: weights, deductions, HUID and karigar rules, Gold DRS lifecycle, analytics, receipts, logo, AI (against a local stand-in)
-npm run eval:ocr -- --synthetic   # OCR pipeline smoke test; pass a folder with labels.json for real photos
+npm run eval:ocr -- --synthetic
+npm run agent-eval            # live: eight fixed questions to the model (uses quota; writes docs/agent-eval-results.md)
+npm run live-check            # live: planted wrong answers for the second check, and a customer email draft (writes docs/live-check-results.md)   # OCR pipeline smoke test; pass a folder with labels.json for real photos
 ```
 
 `eval:ocr` reports per-field precision and recall, the share of readings sent to the operator, and any confident wrong reading (exit code 2), which is the failure that matters most.

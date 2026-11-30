@@ -297,7 +297,8 @@ Do not promise anything the shop has not recorded. Do not ask for bank details, 
     if (BANNED.test(t)) throw new AiError('The draft used accusing words, so it was not shown.', 502);
     // A customer message must not carry links, addresses, phone numbers or requests for money or secrets.
     if (UNSAFE_IN_MESSAGE.test(t)) throw new AiError('The draft asked for or contained something a customer message must not carry, so it was not shown.', 502);
-    return t.replace(/\{\{([a-z0-9_]+)\}\}/g, (_, n) => (facts[n] === undefined || facts[n] === null ? '[missing]' : String(facts[n])));
+    // A recorded explanation may already end in a full stop: do not leave two.
+    return t.replace(/\{\{([a-z0-9_]+)\}\}/g, (_, n) => (facts[n] === undefined || facts[n] === null ? '[missing]' : String(facts[n]))).replace(/\.\./g, '.');
   };
   const subject = fill(raw.subject).slice(0, 200), body = fill(raw.body).trim();
   return { subject, body, notSent: true, needsRecipient: true, model: aiModel() };
