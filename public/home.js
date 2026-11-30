@@ -106,3 +106,14 @@ fetch('/api/stats').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) =
   $('stRc').textContent = 'Unavailable';
   $('stRate').textContent = 'Unavailable';
 });
+
+// ---- The 3D section after the film loads three.js only when it nears the screen; the page works without it ----
+const vault = $('vault');
+if (vault && !reduced) {
+  const near = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    near.disconnect();
+    import('/home-3d.js').then(({ mountVault }) => mountVault($('vaultCanvas'), vault)).catch(() => {});
+  }, { rootMargin: '400px 0px' });
+  near.observe(vault);
+}

@@ -134,3 +134,27 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 #valuation h2, #journey h2 { font-size: clamp(1.5rem, 2.8vw, 2.4rem); }
 #valuation .demo-table td { padding: 0.2rem 0.3rem; }
 @media (max-width: 900px) { #valuation, #journey { top: 4.8rem; left: 1rem; right: 1rem; max-width: none; } }
+
+/* 3D section after the film: black, burgundy and gold. Its CSS background stays if three.js does not load. */
+.vault { position: relative; height: 100vh; min-height: 560px; overflow: hidden; background: radial-gradient(ellipse at 70% 45%, #4a0c18 0%, #1a0810 45%, #0b0906 100%); display: flex; align-items: center; }
+.vault-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vault-copy { position: relative; z-index: 1; width: min(30rem, 88vw); margin-left: clamp(1.25rem, 6vw, 6rem); padding: clamp(1rem, 2vw, 1.6rem); border-radius: 18px; background: rgba(8, 6, 4, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 220, 150, 0.14); }
+.vault-copy h2 { font-family: Georgia, serif; font-weight: 600; font-size: clamp(1.8rem, 3.4vw, 2.8rem); margin: 0 0 0.6rem; line-height: 1.1; }
+.vault-copy p { color: #d8cba9; }
+.vault-stages { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.45rem; }
+.vault-stages li { color: #d8cba9; font-size: 0.94rem; padding-left: 0.9rem; border-left: 2px solid #e8b04a; }
+.vault-stages b { color: #ffd98a; font-weight: 600; }
+
+/* Passport brief at the end of the page. */
+.passport { border-top: 1px solid rgba(255, 220, 150, 0.12); }
+
+/* Animations: cards and figures rise in one after another; cards glow gold when touched. */
+.card, .stat { opacity: 0; transform: translateY(18px); transition: opacity 0.7s ease, transform 0.7s ease, border-color 0.3s, box-shadow 0.3s; }
+.block.in .card, .block.in .stat { opacity: 1; transform: none; }
+.block.in .card:nth-child(2), .block.in .stat:nth-child(2) { transition-delay: 0.12s; }
+.block.in .card:nth-child(3), .block.in .stat:nth-child(3) { transition-delay: 0.24s; }
+.block.in .card:nth-child(4) { transition-delay: 0.36s; }
+.card:hover, .stat:hover { border-color: rgba(232, 176, 74, 0.55); box-shadow: 0 0 34px -14px rgba(232, 176, 74, 0.45); }
+@media (prefers-reduced-motion: reduce) {
+  .card, .stat { opacity: 1; transform: none; transition: none; }
+}

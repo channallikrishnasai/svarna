@@ -8,6 +8,7 @@
 <title>SWARNA · The Glass Counter</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/home.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -97,6 +98,22 @@
   </section>
 
   <!-- Sections below the hero: revealed as they come into view. -->
+  <!-- After the film: a 3D section that loads three.js only when it nears the screen. Without three.js it keeps its CSS background and text. -->
+  <section class="vault" id="vault" aria-labelledby="vaultTitle">
+    <canvas class="vault-canvas" id="vaultCanvas" aria-hidden="true"></canvas>
+    <div class="vault-copy">
+      <p class="kicker">The counter</p>
+      <h2 id="vaultTitle">Four rings. One record.</h2>
+      <p>Each ring is one stage of an exchange. Scroll to turn them. Every stage is written down in order, and the record is signed.</p>
+      <ol class="vault-stages">
+        <li><b>Register</b> the charges before the customer joins</li>
+        <li><b>Evaluate</b> weight, purity and rate, each with its source</li>
+        <li><b>Exchange</b> the customer sees every line and accepts or declines</li>
+        <li><b>Verify</b> the signed receipt, checked on her own phone</li>
+      </ol>
+    </div>
+  </section>
+
   <section class="block" aria-label="Counter figures">
     <p class="kicker">Live from this counter</p>
     <div class="stats" id="stats">
@@ -168,6 +185,21 @@
     <div class="cta-row">
       <a class="btn" href="/console.html">Open the Partner Console</a>
       <a class="btn ghost" href="/login.html">Shop sign-in</a>
+      <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
+    </div>
+  </section>
+  <section class="block passport" id="passport" aria-labelledby="passportTitle">
+    <p class="kicker">Swarna Passport</p>
+    <h2 id="passportTitle">Keep your receipts on your phone</h2>
+    <p>With your agreement, the receipts from each exchange are kept in a passport on your phone. It opens like a book, with one page for each receipt.</p>
+    <ul class="list">
+      <li>Each page checks the receipt's signature on this phone.</li>
+      <li>Each figure shows where it came from, and what has and has not been verified.</li>
+      <li>Export one receipt, or the whole passport as a file. Remove any page you no longer want.</li>
+    </ul>
+    <p class="note">The passport stays on your phone. The shop keeps its own signed record.</p>
+    <div class="cta-row">
+      <a class="btn" href="/passport.html">Open the Passport</a>
       <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
     </div>
   </section>
