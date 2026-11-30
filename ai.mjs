@@ -15,7 +15,7 @@ async function postOnce(url, headers, body) {
   throw last;
 }
 export const aiEnabled = () => !!process.env.GEMINI_API_KEY;
-export const aiModel = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+export const aiModel = () => process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
 export class AiError extends Error {
   constructor(message, status = 502) { super(message); this.status = status; }
