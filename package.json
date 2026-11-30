@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node test.js",
+    "test": "node test.js && node --test \"tests/*.test.mjs\"",
     "add-user": "node scripts/add-user.mjs",
     "reset-demo": "node scripts/reset-demo.mjs",
     "eval:ocr": "node scripts/eval-ocr.mjs",
@@ -21,7 +21,8 @@
     "live-check": "node scripts/live-check.mjs",
     "agent-eval": "node scripts/agent-eval.mjs",
     "speech-check": "node scripts/speech-check.mjs",
-    "demo-valuation": "node scripts/demo-valuation.mjs"
+    "demo-valuation": "node scripts/demo-valuation.mjs",
+    "test:e2e": "node -e \"require('fs').rmSync('e2e/.data',{recursive:true,force:true})\" && playwright test"
   },
   "keywords": [],
   "type": "module",
@@ -36,5 +37,8 @@
     "tesseract.js": "^7.0.0",
     "three": "^0.187.0",
     "ws": "^8.23.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }
