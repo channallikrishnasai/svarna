@@ -365,3 +365,11 @@ button.row-btn:hover { transform: none; }
   .film-demo video { aspect-ratio: 16 / 9; }
   .film-demo figcaption { display: none; }
 }
+
+/* Phones: transaction tables are tighter, so the status fits without scrolling. */
+@media (max-width: 600px) {
+  table.grid-t { font-size: 0.82rem; }
+  table.grid-t th, table.grid-t td { padding: 0.4rem 0.25rem; }
+  table.grid-t td:nth-child(2), table.grid-t td:nth-child(3) { white-space: nowrap; }
+  table.grid-t .pill { font-size: 0.68rem; padding: 0.1rem 0.4rem; }
+}
