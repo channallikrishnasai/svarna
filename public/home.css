@@ -110,3 +110,9 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
   .scrub-bar, .scroll-hint { display: none; }
   #heroVideo { display: none; }
 }
+
+/* Long overlays (valuation, journey) sit under the navigation and scroll inside themselves if the window is short. */
+#valuation, #journey { top: 5.5rem; bottom: auto; max-height: calc(100vh - 6.5rem); overflow: auto; max-width: min(40rem, 88vw); }
+#valuation h2, #journey h2 { font-size: clamp(1.5rem, 2.8vw, 2.4rem); }
+#valuation .demo-table td { padding: 0.2rem 0.3rem; }
+@media (max-width: 900px) { #valuation, #journey { top: 4.8rem; left: 1rem; right: 1rem; max-width: none; } }
