@@ -166,8 +166,7 @@ export function valuate(events) {
         let total = 0;
         for (const [name, d] of Object.entries(s.ded)) {
           // A deduction entered before any charge is posted has nothing to be checked against, so it is flagged for review.
-          const flag = checkDeduction(s.posted || {}, name, d.amountPaise);
-          if (flag) s.flags.push({ name, ...flag, ev: d.ev });
+          const flag = checkDeduction(s.posted || {}, name, d.amountPaise); // flagged in the flags list below
           total += d.amountPaise;
           L('ded:' + name, DEDUCTIONS[name] || name, -d.amountPaise, 'paise', sourceLabel(d), d.ev, { flag, posted: s.posted?.[name] ?? null, name });
         }
@@ -175,6 +174,12 @@ export function valuate(events) {
         L('offer', 'Final offer', s.offerPaise, 'paise', 'calculated: value − deductions');
       }
     }
+  }
+  // Flags are worked out for every deduction, so a flagged deduction can be reviewed before the offer can be calculated.
+  s.flags = [];
+  for (const [name, d] of Object.entries(s.ded)) {
+    const flag = checkDeduction(s.posted || {}, name, d.amountPaise);
+    if (flag) s.flags.push({ name, ...flag, ev: d.ev });
   }
   s.rateCheck = rateCheck(s);
   return s;

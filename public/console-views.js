@@ -92,15 +92,16 @@ export async function viewOverview() {
     $('#askMic').onclick = () => {
       if (rec) { rec.stop(); return; }
       rec = new Rec();
+      let heard = false;
       rec.lang = $('#askLang').value;
       rec.interimResults = false;
       rec.maxAlternatives = 1;
       const btn = $('#askMic');
       btn.setAttribute('aria-pressed', 'true'); btn.textContent = 'Listening… (press to stop)';
       $('#askMicNote').textContent = '';
-      rec.onresult = (e) => { $('#askQ').value = e.results[0][0].transcript; $('#askMicNote').textContent = 'Check the question, then press Ask.'; };
+      rec.onresult = (e) => { heard = true; $('#askQ').value = e.results[0][0].transcript; $('#askMicNote').textContent = 'Check the question, then press Ask.'; };
       rec.onerror = (e) => { $('#askMicNote').textContent = e.error === 'not-allowed' ? 'Microphone access was refused. Type the question instead.' : 'The question was not heard. Try again, or type it.'; };
-      rec.onend = () => { rec = null; btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Speak the question'; };
+      rec.onend = () => { if (!heard && !$('#askMicNote').textContent) $('#askMicNote').textContent = 'Nothing was heard. Try again, or type the question.'; rec = null; btn.setAttribute('aria-pressed', 'false'); btn.textContent = 'Speak the question'; };
       rec.start();
     };
   }

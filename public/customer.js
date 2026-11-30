@@ -23,11 +23,24 @@ async function say(text) {
   toast('This device has no voice for this language, and the counter could not speak it. The text is shown.');
 }
 const audioFor = new Map(); // lang|text -> promise of the spoken clip
+// Spoken clips are cached on this phone, so a clip is made once. The speech service has a small daily quota; after a
+// quota error, the counter does not ask again for an hour, so visits cannot use the quota up.
+const SPEECH_PAUSE_KEY = 'swarna.speechPausedUntil';
+const speechPaused = () => Number(localStorage.getItem(SPEECH_PAUSE_KEY) || 0) > Date.now();
 function fetchClip(text, lang) {
   const key = lang + '|' + text;
-  if (!audioFor.has(key)) {
-    audioFor.set(key, api('speech/speak', { token, body: { txId, lang, text } }).then((r) => (r.audio ? r : null)).catch(() => null));
-  }
+  if (audioFor.has(key)) return audioFor.get(key);
+  const saved = localStorage.getItem('swarna.clip:' + key);
+  if (saved) { audioFor.set(key, Promise.resolve(JSON.parse(saved))); return audioFor.get(key); }
+  if (speechPaused()) return Promise.resolve(null);
+  audioFor.set(key, api('speech/speak', { token, body: { txId, lang, text } }).then((r) => {
+    if (!r.audio) return null;
+    try { localStorage.setItem('swarna.clip:' + key, JSON.stringify(r)); } catch { /* the phone is full: the clip plays this time only */ }
+    return r;
+  }).catch((e) => {
+    if (/429/.test(e.message)) localStorage.setItem(SPEECH_PAUSE_KEY, String(Date.now() + 60 * 60 * 1000));
+    return null;
+  }));
   return audioFor.get(key);
 }
 async function serverSpeak(text, lang) {
@@ -73,7 +86,7 @@ function render(evs) {
     if (alerted.has(k)) continue;
     alerted.add(k);
     if (state.drs.some((d) => d.seq > k)) continue; // already reviewed
-    navigator.vibrate?.([220, 120, 220]); scene.pulse('flag');
+    if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([220, 120, 220]); scene.pulse('flag');
     $('#fBody').innerHTML = `${esc(DEDUCTIONS[f.name] || f.name)}: entered <b>${fmt(f.entered, 'paise')}</b>, posted <b>${fmt(f.posted, 'paise')}</b>.`;
     $('#fYes').onclick = async () => { $('#flagModal').hidden = true; await post('DRSRequested', { name: f.name }); replay(f); };
     $('#flagModal').hidden = false;

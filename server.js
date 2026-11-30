@@ -280,11 +280,14 @@ function customerEvent(txId, type, p) {
       return append(txId, type, 'customer', { name: p.name, decision: p.decision });
     }
     case 'OfferAccepted':
+      need(!reviewOpen(txs.get(txId), s), REVIEW_FIRST);
       need(s.offer && !s.stale, 'no current offer'); need(p.valuationHash === s.offer.ev.hash, 'offer changed, review again');
       return append(txId, type, 'customer', { valuationHash: p.valuationHash });
     case 'OfferDeclined':
+      need(!reviewOpen(txs.get(txId), s), REVIEW_FIRST);
       return append(txId, type, 'customer', { valuationHash: s.offer?.ev.hash ?? null });
     case 'ConsentGiven': {
+      need(!reviewOpen(txs.get(txId), s), REVIEW_FIRST);
       need(s.decision, 'decide on the offer first');
       // The receipt must carry the offer the customer accepted. Any change to the valuation since then needs a new acceptance.
       need(s.decision.type !== 'OfferAccepted' || (!s.stale && s.offer && s.decision.ev.payload.valuationHash === s.offer.ev.hash),
@@ -296,6 +299,7 @@ function customerEvent(txId, type, p) {
       return ev;
     }
     case 'ConsentDeclined':
+      need(!reviewOpen(txs.get(txId), s), REVIEW_FIRST);
       return append(txId, type, 'customer', {});
   }
   need(false, 'type not allowed');
@@ -317,6 +321,10 @@ function shopTxs() {
 const shopTx = (id) => shopTxs().find((t) => t.txId === id) || null;
 
 // Gold DRS case = one DeductionFlagged-style customer request. Response and resolution must follow it in order.
+// A review is open until it is resolved. While one is open, the offer and the consent wait for it.
+const reviewOpen = (evs, s) => drsCases(evs || [], s).some((c) => c.status !== 'resolved');
+const REVIEW_FIRST = 'a Gold DRS review is open: answer its explanation on this phone first';
+
 function drsCases(evs, s) {
   const cases = [];
   evs.forEach((ev, i) => {

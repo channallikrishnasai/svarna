@@ -28,6 +28,13 @@ test("P0 flow: counter → flagged deduction → customer review → consent →
   for (let i = 0; i < 6 && (await customer.locator("#drsModal").isVisible()); i++) await customer.click("#dNext");
   await expect(customer.locator("#drsModal")).toBeHidden();
 
+  // The offer waits for the review: the counter answers it, and she accepts that explanation first.
+  await staff.goto("http://127.0.0.1:3900/console.html#drs");
+  await staff.fill("#explain", "The testing charge is the posted amount plus the re-test fee on the lab receipt.");
+  await staff.click("#saveExplain");
+  await expect(customer.locator("#drsAccept")).toBeVisible({ timeout: 20_000 });
+  await customer.click("#drsAccept");
+
   // She accepts the offer shown on her phone.
   await expect(customer.locator("#acc")).toBeVisible({ timeout: 20_000 });
   await customer.click("#acc");
