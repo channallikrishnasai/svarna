@@ -140,4 +140,3 @@ Each exchange is in one named state, derived from its signed events: open, measu
 
 `data/issuer.key` is the receipt signing key. Never commit or share it.
 
-<sub>The homepage hero video was generated with Google Gemini.</sub>
