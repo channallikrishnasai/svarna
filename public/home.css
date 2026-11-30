@@ -35,6 +35,21 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 /* Overlays fade and lift with transform and opacity only. */
 .hero-copy { position: absolute; left: clamp(1.25rem, 6vw, 6rem); bottom: clamp(3.5rem, 12vh, 7rem); max-width: min(38rem, 90vw); opacity: 0; transform: translateY(14px); transition: opacity 0.5s, transform 0.5s; pointer-events: none; }
 .hero-copy.is-on { opacity: 1; transform: none; pointer-events: auto; }
+/* Each slide has its own place on the screen; a dark panel keeps the text readable over the film. */
+.hero-copy { padding: clamp(1rem, 2vw, 1.6rem) clamp(1.1rem, 2.2vw, 2rem); border-radius: 18px; background: rgba(8, 6, 4, 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 220, 150, 0.12); }
+.pos-intro { inset: 0; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: min(52rem, 88vw); height: max-content; max-width: none; text-align: center; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; padding: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75); }
+.pos-intro .lead { margin-left: auto; margin-right: auto; }
+.pos-intro .cta-row { justify-content: center; }
+.pos-valuation { top: clamp(5.5rem, 14vh, 8rem); bottom: auto; left: auto; right: clamp(1.25rem, 5vw, 5rem); width: min(33rem, 42vw); max-width: none; }
+.pos-journey { top: clamp(5.5rem, 16vh, 9rem); bottom: auto; left: clamp(1.25rem, 5vw, 5rem); width: min(44rem, 90vw); max-width: none; }
+.pos-journey .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) {
+  .hero-copy, .pos-valuation, .pos-journey { left: 1rem; right: 1rem; top: auto; bottom: 3.6rem; width: auto; max-width: none; }
+  .pos-intro { inset: 0; margin: auto; width: auto; height: max-content; text-align: left; }
+  .pos-intro .cta-row { justify-content: flex-start; }
+  .pos-intro .lead { margin-left: 0; }
+  .pos-journey .stages { grid-template-columns: 1fr; }
+}
 .hero-copy h1 { font-size: clamp(2.4rem, 5.6vw, 5.2rem); line-height: 1.02; margin: 0 0 0.6rem; font-family: Georgia, serif; font-weight: 600; }
 .hero-copy h2 { font-size: clamp(1.8rem, 3.6vw, 3rem); line-height: 1.1; margin: 0 0 0.6rem; font-family: Georgia, serif; font-weight: 600; }
 .eyebrow { font-size: 0.74rem; letter-spacing: 0.2em; text-transform: uppercase; color: #e8b04a; margin: 0 0 0.6rem; }

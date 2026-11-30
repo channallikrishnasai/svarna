@@ -47,11 +47,11 @@
         <div class="hero-shade"></div>
       </div>
 
-      <div class="hero-copy stage is-on" data-stage="intro" data-from="0" data-to="0.24">
-        <p class="eyebrow">The Glass Counter · PROTOTYPE · DEMO DATA</p>
-        <h1 id="heroTitle">Your Gold. Your Story. Your Proof.</h1>
-        <p class="tagline">Every Gram Has a Story. Every Gram Deserves Trust.</p>
-        <p class="lead">An old-gold exchange, worked out line by line on the counter and shown on the customer's own phone, with a signed receipt she keeps.</p>
+      <div class="hero-copy pos-intro stage is-on" data-stage="intro" data-from="0" data-to="0.24">
+        <p class="eyebrow">The Glass Counter · Prototype · Demo data</p>
+        <h1 id="heroTitle">Your gold. Your story. Your proof.</h1>
+        <p class="tagline">Every gram has a story. Every gram deserves trust.</p>
+        <p class="lead">An old-gold exchange, weighed line by line at the counter and shown on the customer's own phone, with a signed receipt she keeps.</p>
         <div class="cta-row">
           <a class="btn" href="/console.html">Open the Partner Console</a>
           <a class="btn ghost" href="/c.html">Customer view (needs the counter QR)</a>
@@ -60,10 +60,10 @@
       </div>
 
       <!-- Valuation overlay: shown while the scrub is between about 3.5 s and 7.5 s. -->
-      <div class="hero-copy stage" id="valuation" data-stage="valuation" data-from="0.30" data-to="0.52" aria-labelledby="valTitle">
-        <p class="eyebrow">Valuation explained</p>
-        <h2 id="valTitle">How the estimate is worked out</h2>
-        <p>The counter adds up the weight, takes away non-gold parts, applies the purity, multiplies by the rate per gram, and takes away the posted shop charges. Every line shows where its figure came from.</p>
+      <div class="hero-copy pos-valuation stage" id="valuation" data-stage="valuation" data-from="0.30" data-to="0.52" aria-labelledby="valTitle">
+        <p class="eyebrow">Valuation</p>
+        <h2 id="valTitle">How the offer is worked out</h2>
+        <p>Net weight times purity, times the day's rate per gram, less the shop's posted charges. Every line shows where its figure came from.</p>
         <table class="kv demo-table">
           <caption>DEMO example from valuate() in shared/core.js (run: npm run demo-valuation). Sample figures and a DEMO rate, not a live rate.</caption>
 <!-- demo-valuation:start -->
@@ -80,13 +80,13 @@
       </div>
 
       <!-- Journey overlay: shown from about 10.7 s to 12.8 s, after the nugget and lab scene has passed. Nothing shows about 3.5 to 4.5 s (passport and scale blend) or 7.8 to 10.7 s (nugget and lab setting). -->
-      <div class="hero-copy stage" id="journey" data-stage="journey" data-from="0.72" data-to="0.86" aria-labelledby="journeyTitle">
+      <div class="hero-copy pos-journey stage" id="journey" data-stage="journey" data-from="0.72" data-to="0.86" aria-labelledby="journeyTitle">
         <p class="eyebrow">The journey</p>
-        <h2 id="journeyTitle">Four stages, each recorded</h2>
+        <h2 id="journeyTitle">Four steps, each on record</h2>
         <ol class="stages">
-          <li><b>Register</b><span>The shop records the charges before the customer joins.</span></li>
-          <li><b>Evaluate</b><span>Weight, purity and rate are recorded with where each came from.</span></li>
-          <li><b>Exchange</b><span>The customer sees each line on her phone and accepts or declines.</span></li>
+          <li><b>Register</b><span>Charges are posted before the customer joins.</span></li>
+          <li><b>Evaluate</b><span>Weight, purity and rate are recorded, each with its source.</span></li>
+          <li><b>Exchange</b><span>The customer sees every line on her phone, then accepts or declines.</span></li>
           <li><b>Verify</b><span>The receipt is signed. Her phone checks the signature on its own copy.</span></li>
         </ol>
       </div>
