@@ -1,4 +1,3 @@
-import { mountScene } from '/scene.js';
 import { $, api, live, toast, renderLines, explain, flagText, speak, hasVoice, esc, loadFrames } from '/ui.js';
 import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS, DEDUCTION_RULES } from '/shared/core.js';
 
@@ -8,7 +7,9 @@ addEventListener('hashchange', () => location.reload());
 const txId = h.get('tx'), token = h.get('t');
 // Photos on the customer's phone are fetched with this exchange's token in a header; the server shares nothing else.
 window.frameAuth = { 'x-tx': txId || '', 'x-token': token || '' };
-const scene = mountScene($('#mini'), { mini: true });
+// The 3D scene is optional: if its library cannot load, the page still works without it.
+let scene = { pulse() {} };
+import('/scene.js').then(({ mountScene }) => { scene = mountScene($('#mini'), { mini: true }); }).catch(() => {});
 let lang = localStorage.getItem('swarna.lang') || 'kn';
 let state = null, events = [], alerted = new Set(), lastSeq = -1;
 

@@ -163,7 +163,8 @@ export function valuate(events) {
         L('value', 'Gold value', s.goldPaise, 'paise', 'calculated: fine gold × rate');
         let total = 0;
         for (const [name, d] of Object.entries(s.ded)) {
-          const flag = s.posted ? checkDeduction(s.posted, name, d.amountPaise) : null;
+          // A deduction entered before any charge is posted has nothing to be checked against, so it is flagged for review.
+          const flag = checkDeduction(s.posted || {}, name, d.amountPaise);
           if (flag) s.flags.push({ name, ...flag, ev: d.ev });
           total += d.amountPaise;
           L('ded:' + name, DEDUCTIONS[name] || name, -d.amountPaise, 'paise', sourceLabel(d), d.ev, { flag, posted: s.posted?.[name] ?? null, name });
