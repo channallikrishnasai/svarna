@@ -59,3 +59,10 @@ startLiveIfOpen();
 showQueue();
 if (location.hash) route(); else location.hash = workspaceOpen() ? '#workspace' : '#overview'; // hashchange runs the route
 setInterval(refreshCounts, 20000);
+// The review list is refreshed while the Gold DRS section is open, so a customer's answer shows without a reload.
+// It is not refreshed while the shop is typing an explanation or an outcome note, so nothing typed is lost.
+setInterval(() => {
+  if (location.hash !== '#drs') return;
+  if (document.getElementById('explain')?.value || document.getElementById('note')?.value) return;
+  VIEWS.drs();
+}, 20000);

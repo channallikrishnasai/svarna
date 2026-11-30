@@ -176,6 +176,8 @@ function renderConsent() {
   const el = $('#consentPanel');
   el.hidden = !state.decision || state.stale;
   if (!state.decision || state.stale) return;
+  // Consent is asked only after an accepted offer: a declined offer has no receipt to keep.
+  if (state.decision.type !== 'OfferAccepted' && !state.receipt) { el.innerHTML = '<h2>No receipt for a declined offer</h2><p class="mute">Nothing is kept on this phone for an offer you declined.</p>'; return; }
   if (state.receipt) {
     const pp = JSON.parse(localStorage.getItem('swarna.passport') || '{}');
     pp[txId] = { events, pub: null, token, savedAt: pp[txId]?.savedAt || new Date().toISOString() };

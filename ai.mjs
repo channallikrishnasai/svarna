@@ -277,6 +277,7 @@ export async function draftDrsExplanation(c) {
   const prompt = `TASK:DRS_DRAFT. Draft a plain explanation, at most three sentences, that a gold shop sends a customer about a deduction that was above the posted charge.
 Write every name and amount ONLY as one of these placeholders: {{item}} (the deduction), {{posted}} (the posted charge), {{entered}} (the charge applied), {{excess}} (the difference).
 Write {{reason}} exactly where the shop must state the real reason. Never invent a reason. Do not write any digit yourself.
+Call the amount a charge or a deduction, never a rate. Do not say what the shop normally charges.
 Do not say or imply fraud, theft or cheating.`;
   const raw = await generate([{ text: prompt }], DRS_DRAFT_SCHEMA);
   const t = String(raw.explanation || '').slice(0, 800);
