@@ -209,3 +209,13 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
   .jewel-float, .gem, .band, .band::before, .halo, .jewel-glow, .spark { animation: none; }
   .jewel-wrap { transition: none; }
 }
+
+/* Layout: the copy and the jewel share one row, sized to their content, so there is no empty band below. */
+.vault { height: auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 2rem; padding: clamp(4rem, 10vh, 6.5rem) clamp(1.25rem, 6vw, 6rem); }
+.vault-copy { margin-left: 0; width: auto; max-width: 30rem; }
+.jewel-wrap { position: relative; right: auto; top: auto; margin: 0 auto; width: min(440px, 100%); height: auto; aspect-ratio: 1; justify-self: center; }
+@media (max-width: 760px) {
+  .vault { grid-template-columns: 1fr; min-height: 0; padding: 2.5rem 1.25rem; }
+  .jewel-wrap { width: 300px; height: 300px; }
+  .vault-copy { max-width: none; }
+}
