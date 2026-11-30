@@ -331,12 +331,14 @@ function stepValuation(b) {
   b.innerHTML = `<h2>05 · Valuation</h2>
     <div class="row"><div><label for="rate">IBJA fine gold (999) rate, ₹/g, from ibja.co</label><input id="rate" type="number" min="1" step="0.01"></div><div><label for="rateDate">Date IBJA published it</label><input id="rateDate" type="date"></div><div><button id="recRate">Record IBJA rate</button></div></div>
     <p class="small mute">Copy the day's fine gold (999) figure from <a href="https://ibja.co/" target="_blank" rel="noopener">ibja.co</a>. It is recorded with the date IBJA published it, and the customer sees the source.</p>
+    <div class="row"><div><label for="refRate">Published reference rate, ₹/g (second source, recorded separately)</label><input id="refRate" type="number" min="1" step="0.01"></div><div><label for="refBy">Published by</label><input id="refBy" maxlength="40" placeholder="e.g. IBJA"></div><div><label for="refDate">Date published</label><input id="refDate" type="date"></div><div><button id="recRef2">Record reference</button></div></div>
     <p class="small mute"><a href="#" id="rateManual">Enter a rate that is not published (recorded as the shop's own)</a></p>
     <h3>Deductions</h3>
     <div class="row"><div><label for="dRef">Refining (₹)</label><input id="dRef" type="number" min="0"></div><div><button id="recRef">Enter</button></div></div>
     <div class="row"><div><label for="dTest">Testing (₹)</label><input id="dTest" type="number" min="0"></div><div><button id="recTest">Enter</button></div></div>
     <p class="mute small">Deductions above the posted charge are flagged. A person decides what happens next.</p>
     <p class="rec" id="rec"></p>`;
+  $('#recRef2').onclick = () => num('#refRate', 'Reference rate', { min: 1 }) !== null && send('ReferenceRateRecorded', { ratePaise: rupees('#refRate'), publishedBy: $('#refBy').value, publishedDate: $('#refDate').value });
   $('#recRate').onclick = () => num('#rate', 'IBJA rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate'), source: 'ibja', publishedDate: $('#rateDate').value });
   $('#rateManual').onclick = (ev) => { ev.preventDefault(); num('#rate', 'Rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate') }); };
   $('#recRef').onclick = () => num('#dRef', 'Refining charge') !== null && send('DeductionEntered', { name: 'refining', amountPaise: rupees('#dRef') });

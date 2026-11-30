@@ -1,9 +1,9 @@
 // Swarna Passport: a book of the receipts this phone holds. Everything shown is checked here, on this phone.
-import { mountScene } from '/scene.js';
-import { valuate, verifyChain, fmt, sha, canon, sourceLabel } from '/shared/core.js';
+import { valuate, verifyChain, fmt, sha, canon, sourceLabel, RATE_BAND_PCT } from '/shared/core.js';
 import { esc } from '/ui.js';
 
-mountScene(document.getElementById('bg'), { mini: true });
+// The 3D scene is optional: if its library cannot load, the page still works without it.
+import('/scene.js').then(({ mountScene }) => mountScene(document.getElementById('bg'), { mini: true })).catch(() => {});
 const KEY = 'swarna.passport';
 const LABEL = {
   TransactionCreated: 'Exchange opened', ChargesFrozen: 'Shop charges frozen', MeasurementRecorded: 'Measurement recorded',
@@ -28,12 +28,18 @@ const evidenceRows = (bundle, receiptOk) => {
     if (e.type === 'MeasurementRecorded') last.set(e.payload.field, e);
     if (e.type === 'RateRecorded') last.set('rate', e);
   }
+  const ref = bundle.events.filter((e) => e.type === 'ReferenceRateRecorded').at(-1);
+  const check = valuate(bundle.events).rateCheck;
   for (const [key, e] of last) {
     const label = FIELD[key] || key;
     const src = key === 'rate' ? sourceLabel({ source: e.payload.source, publishedDate: e.payload.publishedDate }) : sourceLabel(e.payload);
     const hallmark = e.payload.source === 'hallmark';
     const check = hallmark ? 'HUID not independently verified' : receiptOk ? 'the receipt signature covers this record' : 'not independently verified';
     rows.push(`<div class="pp-line"><span>${esc(label)}</span><span>${esc(src)}<small>${esc(check)}</small></span></div>`);
+  }
+  if (ref) {
+    const rc = check ? (check.withinBand ? `within ${RATE_BAND_PCT}% of the rate used (${check.differencePct > 0 ? '+' : ''}${check.differencePct}%)` : `differs from the rate used by ${check.differencePct > 0 ? '+' : ''}${check.differencePct}%: check before relying on it`) : '';
+    rows.push(`<div class="pp-line"><span>Published reference</span><span>${esc(fmt(ref.payload.ratePaise, 'paise'))} per gram, ${esc(ref.payload.publishedBy)}, published ${esc(ref.payload.publishedDate)}<small>${esc(rc)}</small></span></div>`);
   }
   return rows.join('');
 };

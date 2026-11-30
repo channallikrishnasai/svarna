@@ -177,6 +177,13 @@ function jewellerEvent(txId, type, p) {
       if (p.source === 'scale') { out.frameHash = saveFrame(p.frame); out.byHand = !!p.byHand; if (isInt(p.confidencePct, 0, 100)) out.confidencePct = p.confidencePct; }
       return append(txId, type, 'jeweller', out);
     }
+    case 'ReferenceRateRecorded': {
+      // A published reference, recorded separately from the rate used: it lets the record show how far the two differ.
+      need(isInt(p.ratePaise, 100_000, 5_000_000), 'the reference rate is per gram: enter between ₹1,000 and ₹50,000 per gram');
+      need(typeof p.publishedBy === 'string' && p.publishedBy.trim().length > 0 && p.publishedBy.length <= 40, 'name the publisher (up to 40 characters)');
+      need(/^\d{4}-\d{2}-\d{2}$/.test(String(p.publishedDate || '')) && String(p.publishedDate) <= new Date().toISOString().slice(0, 10), 'enter the date it was published (YYYY-MM-DD, not in the future)');
+      return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, publishedBy: p.publishedBy.trim().slice(0, 40), publishedDate: p.publishedDate, product: 'fine gold, per gram, as published', source: 'published' });
+    }
     case 'RateRecorded': {
       // The rate is per gram. A per-10-gram figure would be about ten times too high, so the range refuses it.
       need(isInt(p.ratePaise, 100_000, 5_000_000), 'the rate is per gram: enter between ₹1,000 and ₹50,000 per gram (check it is not a per-10-gram figure)');

@@ -24,3 +24,21 @@ test("optional 3D: the customer page works when the 3D library cannot load", asy
   expect(errors.filter((e) => !/three|THREE|scene/i.test(e))).toEqual([]);
   await ctx.close();
 });
+
+// The Passport and the receipt page also work with the 3D library blocked: their own scripts still run.
+test("optional 3D: the Passport and receipt pages work when the 3D library cannot load", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: "http://127.0.0.1:3900" });
+  const page = await ctx.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(/\/vendor\/three\//, (route) => route.abort());
+
+  await page.goto("/passport.html");
+  await expect(page.getByText("The first page is empty")).toBeVisible({ timeout: 20_000 });
+
+  await page.goto("/receipt.html");
+  await expect(page.locator("#file")).toBeAttached({ timeout: 20_000 });
+
+  expect(errors.filter((e) => !/three|THREE|scene/i.test(e))).toEqual([]);
+  await ctx.close();
+});

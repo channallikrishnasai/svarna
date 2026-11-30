@@ -1,8 +1,9 @@
-import { mountScene } from '/scene.js';
 import { $, api, toast, esc } from '/ui.js';
 import { valuate, verifyChain, fmt, sha, canon } from '/shared/core.js';
 
-const scene = mountScene($('#bg'), { mini: true });
+// The 3D scene is optional: if its library cannot load, the page still works without it.
+let scene = { pulse() {} };
+import('/scene.js').then(({ mountScene }) => { scene = mountScene($('#bg'), { mini: true }); }).catch(() => {});
 const h = new URLSearchParams(location.hash.slice(1));
 // A new QR scanned into an open tab only changes the hash; start over on the new session.
 addEventListener('hashchange', () => location.reload());

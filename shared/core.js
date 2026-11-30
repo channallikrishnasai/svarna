@@ -136,6 +136,8 @@ export function valuate(events) {
         break;
       case 'MeasurementRecorded': s.m[p.field] = { ...p, ev }; s.lastInputSeq = ev.seq; break;
       case 'RateRecorded': s.rate = { ...p, ev }; s.lastInputSeq = ev.seq; break;
+      // A published reference is shown beside the rate; it does not change the offer, so it does not make the offer stale.
+      case 'ReferenceRateRecorded': s.reference = { ...p, ev }; break;
       case 'DeductionEntered': s.ded[p.name] = { ...p, ev }; s.lastInputSeq = ev.seq; break;
       case 'ValuationGenerated': s.offer = { ...p, ev }; s.decision = null; break;
       case 'DRSRequested': s.drs.push(ev); break;
@@ -174,7 +176,17 @@ export function valuate(events) {
       }
     }
   }
+  s.rateCheck = rateCheck(s);
   return s;
+}
+
+// The shop's rate against a separately recorded published reference. Shown to the customer; it does not change the offer.
+export const RATE_BAND_PCT = 2; // DEMO threshold: a difference above this is shown for a person to check
+export function rateCheck(s) {
+  if (!s.rate || !s.reference) return null;
+  const shop = s.rate.ratePaise, ref = s.reference.ratePaise;
+  const pct = Math.round(((shop - ref) / ref) * 1000) / 10; // one decimal place
+  return { shopPaise: shop, referencePaise: ref, differencePct: pct, withinBand: Math.abs(pct) <= RATE_BAND_PCT, publishedBy: s.reference.publishedBy, publishedDate: s.reference.publishedDate };
 }
 
 // Round half up for non-negative BigInt.
@@ -240,7 +252,7 @@ export function lifecycleOf(events) {
   if (s.lastInputSeq >= 0 || s.posted) return 'measuring';
   return 'open';
 }
-const INPUTS = ['ChargesFrozen', 'MeasurementRecorded', 'RateRecorded', 'DeductionEntered'];
+const INPUTS = ['ChargesFrozen', 'MeasurementRecorded', 'RateRecorded', 'ReferenceRateRecorded', 'DeductionEntered'];
 const REVIEW = ['DRSRequested', 'DRSCustomerDecision'];
 export const TRANSITIONS = {
   open: [...INPUTS, ...REVIEW],
