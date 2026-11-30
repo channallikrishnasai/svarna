@@ -20,7 +20,8 @@ const aiKeysSeen = [];
 let reconcileAnswer = null;
 let drsStub = 'good';
 let emailStub = 'good';
-let verifyMode = 'normal'; // 'down' makes the second check unavailable, to test that its absence is labelled // which adversarial draft the stand-in writes for the email tests // 'digit' makes the stand-in write a figure of its own, to test the refusal
+let verifyMode = 'normal';
+let lastSpeechBody = ''; // 'down' makes the second check unavailable, to test that its absence is labelled // which adversarial draft the stand-in writes for the email tests // 'digit' makes the stand-in write a figure of its own, to test the refusal
 const aiStub = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (d) => (raw += d));
@@ -28,7 +29,7 @@ const aiStub = http.createServer((req, res) => {
     aiKeysSeen.push(req.headers['x-goog-api-key']);
     const reply = (parts) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ candidates: [{ content: { parts } }] })); };
     // Speech stand-ins: a spoken clip for text-to-speech, and a transcript for a recording.
-    if (raw.includes('responseModalities')) return reply([{ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } }]);
+    if (raw.includes('responseModalities')) { lastSpeechBody = raw; return reply([{ inlineData: { mimeType: 'audio/wav', data: 'UklGRg==' } }]); }
     if (raw.includes('Transcribe this')) return reply([{ text: 'twenty grams' }]);
     if (raw.includes('TASK:AGENT')) {
       // Agent stand-in: asks for one tool, then answers from the tool result it is given back.
@@ -503,6 +504,10 @@ try {
   // Speech: the shop speaks and transcribes; the customer may hear their own exchange; bad input is refused.
   const spShop = (await call('POST', '/api/speech/speak', { body: { lang: 'kn', text: 'ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ.' } })).b;
   assert.equal(spShop.aiStatus, 'ok'); assert.ok(spShop.audio, 'the shop hears the Kannada line');
+  // Text is sent as written (letters such as s are not stripped), and the language code is sent with it.
+  await call('POST', '/api/speech/speak', { body: { lang: 'en', text: 'gross status scale' } });
+  assert.ok(lastSpeechBody.includes('gross status scale'), 'the spoken text reaches the model unchanged');
+  assert.ok(lastSpeechBody.includes('en-IN'), 'the language code is sent with the speech request');
   const spCust = (await call('POST', '/api/speech/speak', { token: cToken, body: { txId, lang: 'kn', text: 'ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ.' } })).b;
   assert.equal(spCust.aiStatus, 'ok'); assert.ok(spCust.audio, 'the customer hears their own exchange with its token');
   assert.equal((await call('POST', '/api/speech/speak', { token: 'not-a-token', body: { txId, lang: 'kn', text: 'x' } })).s, 400, 'a wrong token is refused');

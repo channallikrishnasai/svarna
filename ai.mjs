@@ -308,13 +308,14 @@ Do not promise anything the shop has not recorded. Do not ask for bank details, 
 // The languages below are the ones this counter is set up for. Only English and Kannada have been checked by listening to
 // and transcribing real output; the rest are untested until a native speaker checks them.
 export const SPEECH_LANGS = { en: 'English', kn: 'Kannada', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', or: 'Odia', ur: 'Urdu' };
+const LANG_TAG = { en: 'en-IN', kn: 'kn-IN', hi: 'hi-IN', ta: 'ta-IN', te: 'te-IN', ml: 'ml-IN', mr: 'mr-IN', bn: 'bn-IN', gu: 'gu-IN', pa: 'pa-IN', or: 'or-IN', ur: 'ur-IN' };
 export const speechModel = () => process.env.GEMINI_SPEECH_MODEL || 'gemini-3.8-flash-lite-tts';
 const AUDIO_TYPES = new Set(['audio/webm', 'audio/wav', 'audio/ogg', 'audio/mp4', 'audio/mpeg']);
 export async function speakText(text, lang) {
   if (!SPEECH_LANGS[lang]) throw new AiError('That language is not set up for speech on this counter.', 400);
-  const t = String(text || '').replace(/s+/g, ' ').trim().slice(0, 600);
+  const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 600);
   if (!t) throw new AiError('There is nothing to say.', 400);
-  const j = await callModel({ contents: [{ parts: [{ text: t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }, speechModel());
+  const j = await callModel({ contents: [{ parts: [{ text: t }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { languageCode: LANG_TAG[lang], voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } } }, speechModel());
   const part = (j?.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData)?.inlineData;
   if (!part || !part.data) throw new AiError('The speech service returned no audio.', 502);
   return { audio: part.data, mime: part.mimeType || 'audio/wav', lang, model: speechModel() };
