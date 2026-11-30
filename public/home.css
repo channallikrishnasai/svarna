@@ -205,3 +205,18 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 /* Ask SWARNA: text only, centred, without a photo. */
 .ask-solo { max-width: 46rem; margin: 0 auto; text-align: center; }
 .ask-solo .btn { display: inline-block; }
+
+/* Valuation panel: wider, with a compact table whose figures sit on the right. */
+.pos-valuation { width: min(44rem, 50vw); top: clamp(5.5rem, 12vh, 7rem); padding: clamp(1.1rem, 2vw, 1.6rem) clamp(1.3rem, 2.4vw, 2.2rem); }
+.pos-valuation h2 { font-size: clamp(1.6rem, 2.5vw, 2.1rem); margin-bottom: 0.4rem; }
+.pos-valuation > p:not(.eyebrow):not(.disclaimer) { font-size: 0.95rem; }
+.pos-valuation .demo-table { max-width: none; width: 100%; font-size: 0.88rem; margin: 0.5rem 0; }
+.pos-valuation .demo-table td { padding: 0.3rem 0.4rem; }
+.pos-valuation .demo-table td:first-child { width: 62%; }
+.pos-valuation .demo-table td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos-valuation .demo-table caption { font-size: 0.76rem; }
+.pos-valuation .disclaimer { font-size: 0.78rem; margin-top: 0.5rem; }
+@media (max-width: 760px) {
+  .pos-valuation { width: auto; max-height: 72vh; overflow-y: auto; }
+  .pos-valuation .demo-table td:first-child { width: auto; }
+}
