@@ -194,3 +194,10 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
   .split { grid-template-columns: 1fr; }
   .vault-shade { background: linear-gradient(180deg, rgba(8, 6, 4, 0.35) 0%, rgba(8, 6, 4, 0.4) 35%, rgba(8, 6, 4, 0.92) 100%); }
 }
+
+/* Footer centred. */
+.home-footer { text-align: center; }
+.foot-cols { flex-direction: column; align-items: center; justify-content: center; }
+.foot-cols > div { display: flex; flex-direction: column; align-items: center; }
+.foot-cols nav { justify-content: center; }
+.legal { margin-left: auto; margin-right: auto; }
