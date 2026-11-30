@@ -551,6 +551,28 @@ function runAgentTool(name, args, who) {
     }
     case 'get_deduction_rules':
       return { version: DEDUCTION_RULES.version, refining: DEDUCTION_RULES.refining.text, testing: DEDUCTION_RULES.testing.text, howValueIsCalculated: DEDUCTION_RULES.howValueIsCalculated };
+    case 'get_stock_summary': {
+      if (!owner) return { error: 'Only an owner can see the register.' };
+      const items = stockView(txs.get('register') || []), inStock = items.filter((i) => i.status === 'in stock');
+      const grams = (xs) => Math.round(xs.reduce((a, i) => a + i.mg, 0)) / 1000;
+      return { itemsInStock: inStock.length, gramsInStock: grams(inStock), itemsSold: items.length - inStock.length, gramsSold: grams(items.filter((i) => i.status !== 'in stock')) };
+    }
+    case 'list_stock': {
+      if (!owner) return { error: 'Only an owner can see the register.' };
+      const items = stockView(txs.get('register') || []).filter((i) => i.status === 'in stock');
+      return { items: items.slice(0, 50).map(({ ...i }) => ({ huid: i.huid, item: i.item, grams: i.mg / 1000, fineness: i.fineness, addedAt: i.ts })) };
+    }
+    case 'list_receipts': {
+      const issued = rows.filter((r) => r.status === 'Completed' || r.status === 'Declined');
+      return { receiptsIssued: issued.length, receipts: issued.slice(0, 50).map((r) => ({ txId: r.txId, shop: r.shop, status: r.status, startedAt: r.startedAt })) };
+    }
+    case 'get_access_log': {
+      if (!owner) return { error: 'Only an owner can see the access log.' };
+      const entries = fs.existsSync(ACCESS) ? fs.readFileSync(ACCESS, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
+      const byRoute = {};
+      for (const e of entries) byRoute[e.route || 'other'] = (byRoute[e.route || 'other'] || 0) + 1;
+      return { entries: entries.length, byRoute, latest: entries.slice(-10).reverse().map(({ ts, route, action }) => ({ ts, route, action: action || null })) };
+    }
     case 'get_health':
       return { ok: true, uptimeSeconds: Math.round(process.uptime()), exchanges: rows.length };
     case 'list_backups': {

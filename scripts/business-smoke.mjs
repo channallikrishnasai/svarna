@@ -33,6 +33,8 @@ const aiStub = http.createServer((req, res) => {
         if (todayCount) return reply([{ text: `There ${todayCount[1] === '1' ? 'is' : 'are'} ${todayCount[1]} exchange${todayCount[1] === '1' ? '' : 's'} today.` }]);
         return reply([{ text: `I could not do that: ${err ? err[1] : 'no answer'}.` }]);
       }
+      if (raw.includes('STOCK_TEST')) return reply([{ functionCall: { name: 'get_stock_summary', args: {} } }]);
+      if (raw.includes('RECEIPTS_TEST')) return reply([{ functionCall: { name: 'list_receipts', args: {} } }]);
       if (raw.includes('FLAGS_TEST')) return reply([{ functionCall: { name: 'list_flags', args: {} } }]);
       if (raw.includes('RULES_TEST')) return reply([{ functionCall: { name: 'get_deduction_rules', args: {} } }]);
       if (raw.includes('RATES_TEST')) return reply([{ functionCall: { name: 'get_rates', args: {} } }]);
@@ -451,6 +453,10 @@ try {
   assert.equal(a6.calls[0].name, 'list_flags'); assert.equal(a6.calls[0].ok, true);
   const a7 = (await ask('RULES_TEST what are the deduction rules?')).b;
   assert.equal(a7.calls[0].name, 'get_deduction_rules'); assert.equal(a7.calls[0].ok, true);
+  const a8 = (await ask('STOCK_TEST how much gold is in stock?')).b;
+  assert.equal(a8.calls[0].name, 'get_stock_summary'); assert.equal(a8.calls[0].ok, true);
+  const a9 = (await ask('RECEIPTS_TEST how many receipts?')).b;
+  assert.equal(a9.calls[0].name, 'list_receipts'); assert.equal(a9.calls[0].ok, true);
   const a4 = (await ask('BACKUP_TEST which backups exist?')).b;
   assert.equal(a4.calls[0].name, 'list_backups'); assert.equal(a4.calls[0].ok, true); // the owner may see backups
   step('agent: read-only tools, a refused write tool, and a clear answer from tool results');
