@@ -17,18 +17,18 @@ Run 2026-11-30. Answer model `gemini-3.5-flash-lite`; checker `gemini-2.5-flash`
 
 ## Customer email draft from a case
 
-Subject: Review of your deduction regarding refining at Eval Jewellers
+Subject: Review of your deduction at Eval Jewellers
 
-> Hello. Eval Jewellers has reviewed your inquiry regarding the deduction for refining. The posted charge was ₹1,000, and the charge applied was ₹1,500, resulting in a difference of ₹500. Eval Jewellers has provided the following explanation: Refining rate per the bill, customer agreed. You may now accept or dispute this deduction directly on your phone.
+> Hello. Eval Jewellers has reviewed the deduction you asked about regarding refining. The posted charge was ₹1,000 and the charge applied was ₹1,500, leaving an excess of ₹500. Eval Jewellers has provided this explanation: Refining rate per the bill, customer agreed. You can accept or dispute this on your phone.
 
-Figures in the draft: 1,000,, 1,500,, 500. Not sent: true. Needs a recipient: true.
+Figures in the draft: 1,000, 1,500,, 500. Not sent: true. Needs a recipient: true.
 
 ## Speech: spoken output and the transcript of it
 
 | Language | Said | Transcript back | Result |
 |---|---|---|---|
-| en | The gross weight is twenty grams. | error: The AI service refused the request (429). | not run |
-| kn | ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ. ಇದನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಲಾಗಿದೆ. | error: The AI service refused the request (429). | not run |
+| en | The gross weight is twenty grams. | The gross weight is 20 grams. | heard back; check it matches |
+| kn | ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ. ಇದನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಲಾಗಿದೆ. | ಒಟ್ಟು ತೂಕ 20 ಗ್ರಾಂ ಇದನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಲಾಗಿದೆ. | heard back; check it matches |
 
 Speech model `gemini-2.5-flash-preview-tts`. The transcript is the model reading its own speech: a rough check only, not a measure of how a listener hears it.
 
