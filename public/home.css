@@ -205,3 +205,15 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 /* Ask SWARNA: text only, centred, without a photo. */
 .ask-solo { max-width: 46rem; margin: 0 auto; text-align: center; }
 .ask-solo .btn { display: inline-block; }
+
+/* The four journey steps: one card in each corner, each appearing in turn as the film scrubs. */
+.jcard { width: min(21rem, 30vw); max-width: 21rem; padding: clamp(0.9rem, 1.6vw, 1.2rem) clamp(1rem, 1.8vw, 1.4rem); }
+.jcard h2 { font-size: clamp(1.3rem, 2vw, 1.7rem); margin: 0.1rem 0 0.4rem; }
+.jcard p:not(.eyebrow) { font-size: 0.95rem; color: #d8cba9; margin: 0; }
+.jc-tl { left: clamp(1.25rem, 5vw, 5rem); top: clamp(5.5rem, 14vh, 7rem); bottom: auto; right: auto; }
+.jc-tr { right: clamp(1.25rem, 5vw, 5rem); top: clamp(5.5rem, 14vh, 7rem); bottom: auto; left: auto; }
+.jc-bl { left: clamp(1.25rem, 5vw, 5rem); bottom: clamp(3.5rem, 12vh, 7rem); top: auto; right: auto; }
+.jc-br { right: clamp(1.25rem, 5vw, 5rem); bottom: clamp(3.5rem, 12vh, 7rem); top: auto; left: auto; }
+@media (max-width: 760px) {
+  .jcard { width: auto; max-width: none; left: 1rem; right: 1rem; top: auto; bottom: 3.6rem; }
+}
