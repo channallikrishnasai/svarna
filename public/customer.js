@@ -19,7 +19,7 @@ async function say(text) {
   if (!warn) return;
   // No voice on this device for this language: the counter speaks it (Gemini speech), on this exchange's own token.
   if (await serverSpeak(text, lang)) return;
-  toast(warn);
+  toast('This device has no voice for this language, and the counter could not speak it. The text is shown.');
 }
 async function serverSpeak(text, lang) {
   try {
