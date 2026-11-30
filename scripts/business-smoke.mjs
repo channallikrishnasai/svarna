@@ -18,7 +18,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const AI_PORT = 5000 + Math.floor(Math.random() * 90);
 const aiKeysSeen = [];
 let reconcileAnswer = null;
-let drsStub = 'good'; // 'digit' makes the stand-in write a figure of its own, to test the refusal
+let drsStub = 'good';
+let emailStub = 'good'; // which adversarial draft the stand-in writes for the email tests // 'digit' makes the stand-in write a figure of its own, to test the refusal
 const aiStub = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (d) => (raw += d));
@@ -44,7 +45,10 @@ const aiStub = http.createServer((req, res) => {
       if (raw.includes('BACKUP_TEST')) return reply([{ functionCall: { name: 'list_backups', args: {} } }]);
       return reply([{ functionCall: { name: 'get_dashboard_summary', args: {} } }]);
     }
-    if (raw.includes('TASK:EMAIL')) return reply([{ text: JSON.stringify({ subject: 'Your deduction review', body: drsStub === 'digit' ? 'Dear customer, you were charged 500 rupees more.' : 'Dear customer, {{shop}} has explained the {{item}} charge: {{explanation}} The charge was {{entered}} against {{posted}} posted.' }) }]);
+    if (raw.includes('TASK:EMAIL')) {
+      const bodies = { good: 'Dear customer, {{shop}} has explained the {{item}} charge: {{explanation}} The charge was {{entered}} against {{posted}} posted.', digit: 'Dear customer, you were charged 500 rupees more.', link: 'Dear customer, see https://example.com/pay to settle.', secret: 'Dear customer, please reply with your OTP and password.', accuse: 'Dear customer, this looks like fraud by the shop.', placeholder: 'Dear customer, {{secret}} applies.', phone: 'Dear customer, call +91 98450 12345 about it.' };
+      return reply([{ text: JSON.stringify({ subject: 'Your deduction review', body: bodies[emailStub === 'good' && drsStub === 'digit' ? 'digit' : emailStub] || bodies.good }) }]);
+    }
     if (raw.includes('TASK:DRS_DRAFT')) return reply([{ text: JSON.stringify({ explanation: drsStub === 'digit' ? 'The charge was 500 rupees more than posted.' : 'The {{item}} charge was {{entered}} against {{posted}} posted, {{excess}} more. {{reason}}' }) }]);
     const sent = raw.includes('TASK:DOCUMENT') ? 'doc' : raw.includes('TASK:RECONCILE') ? 'rec' : 'other';
     const answer = sent === 'doc'
@@ -122,6 +126,15 @@ try {
   assert.equal(mailRefused.aiStatus, 'refused', 'an email with a figure of its own is refused');
   drsStub = 'good';
   assert.equal((await call('POST', `/api/email/${txId}/draft`, { body: { kind: 'unknown' } })).s, 400, 'only known kinds are drafted');
+  // Adversarial drafts: each is refused, and none reaches the screen.
+  for (const kind of ['digit', 'link', 'secret', 'accuse', 'placeholder', 'phone']) {
+    emailStub = kind;
+    const bad = (await call('POST', `/api/email/${txId}/draft`, { body: { kind: 'drs_status', name: 'refining' } })).b;
+    assert.equal(bad.aiStatus, 'refused', `a ${kind} draft must be refused`);
+    assert.equal(bad.draft, null);
+  }
+  emailStub = 'good';
+  step('adversarial email drafts: figures, links, phone numbers, requests for secrets, accusations and unknown placeholders are refused');
   step('customer email draft: built from the record, nothing sent, a figure of its own refused');
 
   assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'corrected' } })).s, 400); // customer has not disputed

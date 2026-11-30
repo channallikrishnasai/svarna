@@ -246,6 +246,7 @@ Do not say or imply fraud, theft or cheating.`;
 // ---- Customer email draft: the assistant drafts the message; a person adds the address and sends it. ----
 // SWARNA does not hold the customer's email, and it never sends. Facts reach the draft only as placeholders,
 // so the draft cannot carry a figure, a name or a reason of its own.
+const UNSAFE_IN_MESSAGE = /https?:\/\/|www\.|[\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d\s-]{8,}|password|passcode|\botp\b|one[- ]time|bank account|account number|card number|upi|aadhaar|aadhar|pan card|api key|send (?:us |me )?money|transfer|click here/i;
 const EMAIL_SCHEMA = { type: 'OBJECT', properties: { subject: { type: 'STRING' }, body: { type: 'STRING' } }, required: ['subject', 'body'] };
 const EMAIL_KINDS = {
   drs_status: {
@@ -271,6 +272,8 @@ Do not promise anything the shop has not recorded. Do not ask for bank details, 
     if (names.some((n) => !spec.slots.includes(n))) throw new AiError('The draft used a value that is not in the record, so it was not shown.', 502);
     if (/\d/.test(t.replace(/\{\{[a-z0-9_]+\}\}/g, ''))) throw new AiError('The draft wrote a number itself, so it was not shown.', 502);
     if (BANNED.test(t)) throw new AiError('The draft used accusing words, so it was not shown.', 502);
+    // A customer message must not carry links, addresses, phone numbers or requests for money or secrets.
+    if (UNSAFE_IN_MESSAGE.test(t)) throw new AiError('The draft asked for or contained something a customer message must not carry, so it was not shown.', 502);
     return t.replace(/\{\{([a-z0-9_]+)\}\}/g, (_, n) => (facts[n] === undefined || facts[n] === null ? '[missing]' : String(facts[n])));
   };
   const subject = fill(raw.subject).slice(0, 200), body = fill(raw.body).trim();
