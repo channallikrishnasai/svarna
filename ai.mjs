@@ -22,12 +22,12 @@ export class AiError extends Error {
 }
 
 // One structured call. The answer must be JSON matching the schema; anything else is refused.
-async function generate(parts, schema) {
+async function generate(parts, schema, model = aiModel()) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new AiError('AI is not set up on this counter. Ask the owner to add GEMINI_API_KEY.', 503);
   let r;
   try {
-    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } }));
+    r = await postOnce(`${BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`, { 'content-type': 'application/json', 'x-goog-api-key': key }, JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } }));
   } catch { throw new AiError('The AI service could not be reached. Try again, or enter the values by hand.', 502); }
   if (!r.ok) throw new AiError(`The AI service refused the request (${r.status}). Enter the values by hand.`, 502);
   const j = await r.json().catch(() => ({}));
@@ -190,6 +190,21 @@ export function checkGrounding(answer, results) {
   return { status: unmatched.length ? 'check' : 'verified', unmatched: unmatched.map(String) };
 }
 
+// ---- Second check: an independent model call reads the answer against the records it was built from. ----
+// It has no tools and no other context. Set GEMINI_VERIFY_MODEL to use a different model from the one that answers.
+const VERIFY_SCHEMA = { type: 'OBJECT', properties: { supported: { type: 'BOOLEAN' }, unsupportedClaims: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['supported', 'unsupportedClaims'] };
+export const verifyModel = () => process.env.GEMINI_VERIFY_MODEL || aiModel();
+export async function verifyAnswer(question, results, answer) {
+  const prompt = `TASK:VERIFY. You check another assistant's answer about one gold shop's records. You know nothing else.
+A claim in the ANSWER is supported only if the RECORDS state it, or it follows from them by counting or simple arithmetic.
+Check each figure, name, date, status and any statement of what was done. An answer that says a thing was not found is supported.
+If any claim is not supported, set supported to false and list each unsupported claim in your own words. Otherwise set supported to true.
+QUESTION: ${question}
+RECORDS: ${JSON.stringify(results).slice(0, 8000)}
+ANSWER: ${answer}`;
+  const raw = await generate([{ text: prompt }], VERIFY_SCHEMA, verifyModel());
+  return { supported: raw.supported === true, claims: Array.isArray(raw.unsupportedClaims) ? raw.unsupportedClaims.slice(0, 5).map(String) : [] };
+}
 // Runs the model in a loop: it may ask for a tool, gets the result back, and then answers.
 // runTool(name, args) returns a plain object; errors are given back to the model, not hidden.
 export async function answerWithTools(question, runTool) {
@@ -206,8 +221,16 @@ export async function answerWithTools(question, runTool) {
       if (BANNED.test(answer)) throw new AiError('The answer used accusing words, so it was not shown.', 502);
       // A figure of 10 or more that no tool returned is never shown as a verified answer: the answer is withheld.
       const check = checkGrounding(answer, results);
-      if (check.status === 'check') return { answer: null, unverified: true, unmatched: check.unmatched, calls, check };
-      return { answer: answer.slice(0, 2000), calls, check };
+      if (check.status === 'check') return { answer: null, unverified: true, unmatched: check.unmatched, calls, check, semantic: 'not run' };
+      // The second check. If it finds a claim the records do not support, the answer is withheld. If it cannot run,
+      // the answer is shown but labelled as not double-checked; it is never labelled as verified.
+      let semantic = 'not run', claims = [];
+      try {
+        const v = await verifyAnswer(question, results, answer);
+        if (!v.supported) return { answer: null, unverified: true, unmatched: [], claims: v.claims, calls, check, semantic: 'unsupported' };
+        semantic = 'supported';
+      } catch (e) { if (!(e instanceof AiError)) throw e; }
+      return { answer: answer.slice(0, 2000), calls, check, semantic, claims };
     }
     const checked = validateToolArgs(fc.name, fc.args || {});
     const result = checked.ok ? runTool(fc.name, fc.args || {}) : { error: checked.error };

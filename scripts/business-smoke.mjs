@@ -19,7 +19,8 @@ const AI_PORT = 5000 + Math.floor(Math.random() * 90);
 const aiKeysSeen = [];
 let reconcileAnswer = null;
 let drsStub = 'good';
-let emailStub = 'good'; // which adversarial draft the stand-in writes for the email tests // 'digit' makes the stand-in write a figure of its own, to test the refusal
+let emailStub = 'good';
+let verifyMode = 'normal'; // 'down' makes the second check unavailable, to test that its absence is labelled // which adversarial draft the stand-in writes for the email tests // 'digit' makes the stand-in write a figure of its own, to test the refusal
 const aiStub = http.createServer((req, res) => {
   let raw = '';
   req.on('data', (d) => (raw += d));
@@ -39,11 +40,18 @@ const aiStub = http.createServer((req, res) => {
       if (raw.includes('FLAGS_TEST')) return reply([{ functionCall: { name: 'list_flags', args: {} } }]);
       if (raw.includes('RULES_TEST')) return reply([{ functionCall: { name: 'get_deduction_rules', args: {} } }]);
       if (raw.includes('UNVERIFIED_TEST')) return reply([{ text: 'The total is 987,654 rupees.' }]);
+    if (raw.includes('VERIFYDOWN_TEST') && !raw.includes('functionResponse')) return reply([{ text: 'You have 2 exchanges today.' }]);
+    if (raw.includes('SEMANTIC_TEST') && !raw.includes('functionResponse')) return reply([{ text: 'You have 2 exchanges today, all in progress.' }]);
       if (raw.includes('RATES_TEST')) return reply([{ functionCall: { name: 'get_rates', args: {} } }]);
       if (raw.includes('WRITE_TEST')) return reply([{ functionCall: { name: 'record_drs_resolution', args: { txId: 'x' } } }]);
       if (raw.includes('OWNER_TEST')) return reply([{ functionCall: { name: 'get_karigar_balances', args: {} } }]);
       if (raw.includes('BACKUP_TEST')) return reply([{ functionCall: { name: 'list_backups', args: {} } }]);
       return reply([{ functionCall: { name: 'get_dashboard_summary', args: {} } }]);
+    }
+    if (raw.includes('TASK:VERIFY')) {
+      // Second check stand-in: an answer that says 'all in progress' is not supported by these records.
+      if (verifyMode === 'down') { res.writeHead(500, { 'content-type': 'application/json' }); return res.end('{}'); }
+      return reply([{ text: JSON.stringify({ supported: !raw.includes('all in progress'), unsupportedClaims: raw.includes('all in progress') ? ['all in progress is not in the records'] : [] }) }]);
     }
     if (raw.includes('TASK:EMAIL')) {
       const bodies = { good: 'Dear customer, {{shop}} has explained the {{item}} charge: {{explanation}} The charge was {{entered}} against {{posted}} posted.', digit: 'Dear customer, you were charged 500 rupees more.', link: 'Dear customer, see https://example.com/pay to settle.', secret: 'Dear customer, please reply with your OTP and password.', accuse: 'Dear customer, this looks like fraud by the shop.', placeholder: 'Dear customer, {{secret}} applies.', phone: 'Dear customer, call +91 98450 12345 about it.' };
@@ -478,6 +486,17 @@ try {
   const unv = (await ask('UNVERIFIED_TEST what is the total?')).b;
   assert.equal(unv.status, 'unverified'); assert.equal(unv.answer, null);
   assert.ok(unv.unmatched.includes('987654'), 'the unmatched figure is listed');
+  // Second check: an answer its records do not support is withheld; if the second check cannot run, the answer is shown and labelled.
+  const sem = (await ask('SEMANTIC_TEST how many today?')).b;
+  assert.equal(sem.status, 'unverified'); assert.equal(sem.answer, null); assert.equal(sem.semantic, 'unsupported');
+  assert.ok(sem.claims.length >= 1, 'the unsupported claim is reported');
+  verifyMode = 'down';
+  const down = (await ask('VERIFYDOWN_TEST how many today?')).b;
+  verifyMode = 'normal';
+  assert.equal(down.status, 'ok'); assert.match(down.answer, /2 exchanges today/); assert.equal(down.semantic, 'not run');
+  const upAgain = (await ask('VERIFYDOWN_TEST how many today?')).b;
+  assert.equal(upAgain.semantic, 'supported');
+  step('second check: unsupported answers withheld; an unavailable check is labelled, not hidden');
   const a5 = (await ask('RATES_TEST what rate is recorded?')).b;
   assert.equal(a5.calls[0].name, 'get_rates'); assert.equal(a5.calls[0].ok, true); // the rates tool runs and returns figures
   const a6 = (await ask('FLAGS_TEST which deductions are flagged?')).b;
