@@ -193,6 +193,13 @@ function jewellerEvent(txId, type, p) {
         need(/^\d{4}-\d{2}-\d{2}$/.test(String(p.publishedDate || '')) && String(p.publishedDate) <= new Date().toISOString().slice(0, 10), 'IBJA rate: enter the date IBJA published it (YYYY-MM-DD, not in the future)');
         return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'ibja', publishedBy: 'IBJA', publishedDate: p.publishedDate, product: '999 fine gold, indicative retail, per gram, without GST and making charges', url: 'https://ibja.co/', asOf: new Date().toISOString() });
       }
+      if (p.source === 'goldapi') {
+        // A live spot quote (XAU/INR) the counter fetched from GoldAPI: recorded with the time the quote was taken,
+        // so the customer sees a rate that can be fetched again and compared, not one typed in by hand.
+        const fetchedAt = String(p.fetchedAt || '');
+        need(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(fetchedAt) && Date.parse(fetchedAt) <= Date.now() + 60_000, 'the live rate needs the time GoldAPI returned it');
+        return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'goldapi', publishedBy: 'GoldAPI', publishedDate: fetchedAt.slice(0, 10), fetchedAt, product: '999 fine gold spot (XAU/INR), per gram', url: 'https://goldapi.io/', asOf: new Date().toISOString() });
+      }
       return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'reference', asOf: new Date().toISOString() });
     }
     case 'DeductionEntered': {
@@ -687,6 +694,22 @@ async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // api, tx, :id, ...
   const t = req.headers['x-token'];
   if (req.method === 'GET' && parts[1] === 'health') return json(res, 200, { ok: true, uptimeS: Math.round(process.uptime()), transactions: [...txs.keys()].filter((k) => k !== 'register').length, ocr: true });
+  // Live gold spot rate from GoldAPI, fetched by the server: the key never reaches a browser or a phone.
+  if (req.method === 'GET' && parts[1] === 'rate' && parts[2] === 'live') {
+    if (!authUser(req)) return json(res, 401, { error: 'sign in first' });
+    const key = process.env.GOLDAPI_KEY;
+    if (!key) return json(res, 503, { error: 'No live rate is configured. Set GOLDAPI_KEY in .env, or record a rate by hand.' });
+    let r;
+    try {
+      r = await fetch(process.env.GOLDAPI_URL || 'https://www.goldapi.io/api/price/XAU/INR', { headers: { 'x-access-token': key }, signal: AbortSignal.timeout(8000) });
+    } catch { return json(res, 502, { error: 'Could not reach GoldAPI. Check the counter computer is online and try again.' }); }
+    if (!r.ok) return json(res, 502, { error: `GoldAPI answered ${r.status}. The key may be out of quota.` });
+    const j = await r.json().catch(() => null);
+    const gram = j && j.price_per_unit && j.price_per_unit.gram;
+    if (typeof gram !== 'number' || !Number.isFinite(gram) || gram <= 0) return json(res, 502, { error: 'GoldAPI returned no per-gram price.' });
+    const fetchedAt = new Date(typeof j.timestamp === 'number' ? j.timestamp * 1000 : Date.now()).toISOString();
+    return json(res, 200, { ratePaise: Math.round(gram * 100), gramInr: gram, currency: 'INR', fetchedAt, exchange: typeof j.exchange === 'string' ? j.exchange : null, provider: 'GoldAPI' });
+  }
   // Public counts for the homepage: totals and the latest reference rate only, no names or tokens.
   if (req.method === 'GET' && parts[1] === 'stats') {
     let exchanges = 0, receipts = 0, rate = null;

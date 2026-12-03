@@ -93,11 +93,11 @@ fetch('/api/stats').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) =
   $('stEx').textContent = s.exchanges.toLocaleString('en-IN');
   $('stRc').textContent = s.receipts.toLocaleString('en-IN');
   if (s.rate24kPerGramPaise) {
-    const ibja = s.rateSource === 'ibja';
-    $('stRateK').textContent = ibja ? 'IBJA fine gold rate, copied by the shop' : 'Shop rate, not from a published source';
+    const ibja = s.rateSource === 'ibja', live = s.rateSource === 'goldapi';
+    $('stRateK').textContent = ibja ? 'IBJA fine gold rate, copied by the shop' : live ? 'Live spot rate fetched from GoldAPI' : 'Shop rate, not from a published source';
     $('stRate').textContent = '₹ ' + (s.rate24kPerGramPaise / 100).toLocaleString('en-IN') + ' / g';
     const [y, m, d] = (s.rateDate || '').split('-');
-    $('stRateAt').textContent = ibja && s.rateDate ? `IBJA published ${d}/${m}/${y}` : '';
+    $('stRateAt').textContent = ibja && s.rateDate ? `IBJA published ${d}/${m}/${y}` : live && s.rateDate ? `Fetched ${d}/${m}/${y}` : '';
   } else {
     $('stRate').textContent = 'Not recorded yet';
   }

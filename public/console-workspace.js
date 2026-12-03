@@ -331,6 +331,8 @@ function stepValuation(b) {
   b.innerHTML = `<h2>05 · Valuation</h2>
     <div class="row"><div><label for="rate">IBJA fine gold (999) rate, ₹/g, from ibja.co</label><input id="rate" type="number" min="1" step="0.01"></div><div><label for="rateDate">Date IBJA published it</label><input id="rateDate" type="date"></div><div><button id="recRate">Record IBJA rate</button></div></div>
     <p class="small mute">Copy the day's fine gold (999) figure from <a href="https://ibja.co/" target="_blank" rel="noopener">ibja.co</a>. It is recorded with the date IBJA published it, and the customer sees the source.</p>
+    <div class="row"><div><label for="liveVal">Live spot rate, ₹/g (GoldAPI, XAU/INR)</label><input id="liveVal" type="number" min="1" step="0.01" readonly></div><div><button id="fetchLive">Fetch live rate</button></div><div><button id="recLive">Record live rate</button></div></div>
+    <p class="small mute" id="liveMeta">The counter computer fetches the spot quote from GoldAPI; the key stays on the server. It is recorded with the time the quote was taken, and the customer sees that source.</p>
     <div class="row"><div><label for="refRate">Published reference rate, ₹/g (second source, recorded separately)</label><input id="refRate" type="number" min="1" step="0.01"></div><div><label for="refBy">Published by</label><input id="refBy" maxlength="40" placeholder="e.g. IBJA"></div><div><label for="refDate">Date published</label><input id="refDate" type="date"></div><div><button id="recRef2">Record reference</button></div></div>
     <p class="small mute"><a href="#" id="rateManual">Enter a rate that is not published (recorded as the shop's own)</a></p>
     <h3>Deductions</h3>
@@ -341,6 +343,24 @@ function stepValuation(b) {
   $('#recRef2').onclick = () => num('#refRate', 'Reference rate', { min: 1 }) !== null && send('ReferenceRateRecorded', { ratePaise: rupees('#refRate'), publishedBy: $('#refBy').value, publishedDate: $('#refDate').value });
   $('#recRate').onclick = () => num('#rate', 'IBJA rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate'), source: 'ibja', publishedDate: $('#rateDate').value });
   $('#rateManual').onclick = (ev) => { ev.preventDefault(); num('#rate', 'Rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate') }); };
+  // Live spot quote: fetched by the server from GoldAPI (the key never reaches this page), then recorded with the time it was taken.
+  let liveQuote = null;
+  $('#fetchLive').onclick = async () => {
+    const btn = $('#fetchLive'); btn.disabled = true; btn.textContent = 'Fetching…';
+    try {
+      const r = await fetch('/api/rate/live');
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.error || 'Could not fetch the live rate.');
+      liveQuote = b;
+      $('#liveVal').value = (b.ratePaise / 100).toFixed(2);
+      $('#liveMeta').textContent = `Quote from ${b.provider} at ${b.fetchedAt.replace('T', ' ').replace(/\.?\d+Z$/, ' UTC')}${b.exchange ? ` · ${b.exchange}` : ''} · ${fmt(b.ratePaise, 'paise')} per gram. Record it to use it in this valuation.`;
+    } catch (e) { $('#liveMeta').textContent = e.message; }
+    btn.disabled = false; btn.textContent = 'Fetch live rate';
+  };
+  $('#recLive').onclick = () => {
+    if (!liveQuote) { $('#liveMeta').textContent = 'Fetch the live rate first, then record it.'; return; }
+    send('RateRecorded', { ratePaise: liveQuote.ratePaise, source: 'goldapi', fetchedAt: liveQuote.fetchedAt });
+  };
   $('#recRef').onclick = () => num('#dRef', 'Refining charge') !== null && send('DeductionEntered', { name: 'refining', amountPaise: rupees('#dRef') });
   $('#recTest').onclick = () => num('#dTest', 'Testing charge') !== null && send('DeductionEntered', { name: 'testing', amountPaise: rupees('#dTest') });
   if (st) for (const [id, name] of [['#dRef', 'refining'], ['#dTest', 'testing']]) $(id).value = (st.ded[name]?.amountPaise ?? 0) / 100;

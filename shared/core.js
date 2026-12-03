@@ -110,6 +110,7 @@ export function sourceLabel(p) {
     case 'touchstone': return 'touchstone judgement by the operator (not an instrument reading)';
     case 'posted': return 'posted shop charge';
     case 'ibja': return `IBJA published rate (fine gold 999, indicative, without GST and making), published ${p.publishedDate}, copied from ibja.co`;
+    case 'goldapi': return `live spot rate (XAU/INR) fetched from goldapi.io at ${(p.fetchedAt || p.asOf || '').replace('T', ' ').replace(/\.?\d+Z$/, ' UTC')}`;
     case 'reference': return 'rate entered by the shop. Not from a published or bullion source; check it against one before relying on it';
     default: return 'entered by hand';
   }
