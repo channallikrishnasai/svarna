@@ -206,6 +206,13 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 .ask-solo { max-width: 46rem; margin: 0 auto; text-align: center; }
 .ask-solo .btn { display: inline-block; }
 
+/* A light gold glow that trails the pointer. Decorative, desktop only, and absent when motion is not wanted.
+   Only transform and opacity ever change; the element itself never re-lays-out. */
+.cursor-glow { position: fixed; left: 0; top: 0; width: 42vmin; height: 42vmin; margin: -21vmin 0 0 -21vmin; border-radius: 50%; pointer-events: none; z-index: 30; opacity: 0; mix-blend-mode: screen; background: radial-gradient(circle closest-side, rgba(255, 217, 138, 0.20), rgba(232, 176, 74, 0.09) 45%, transparent 72%); transition: opacity 0.3s ease-out; will-change: transform; }
+.cursor-glow.on { opacity: 1; }
+@media (hover: none), (pointer: coarse) { .cursor-glow { display: none; } }
+@media (prefers-reduced-motion: reduce) { .cursor-glow { display: none; } }
+
 /* The four journey steps: one card in each corner, each appearing in turn as the film scrubs. */
 .jcard { width: min(21rem, 30vw); max-width: 21rem; padding: clamp(0.9rem, 1.6vw, 1.2rem) clamp(1rem, 1.8vw, 1.4rem); }
 .jcard h2 { font-size: clamp(1.3rem, 2vw, 1.7rem); margin: 0.1rem 0 0.4rem; }

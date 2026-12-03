@@ -134,3 +134,26 @@ if (vaultEl && jewelVideo && !reduced) {
   addEventListener('scroll', paintRing, { passive: true });
   addEventListener('resize', paintRing);
 }
+
+// ---- A light gold glow trailing the pointer ----
+// Desktop, motion-welcome visitors only. The glow lags a little behind the cursor (lerp 0.16 per frame),
+// which is what makes it read as light rather than a sticker. The loop stops the moment it settles.
+if (!reduced && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+  const glow = document.createElement('div');
+  glow.className = 'cursor-glow';
+  glow.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(glow);
+  let tx = innerWidth / 2, ty = innerHeight / 2, gx = tx, gy = ty, shown = false, raf = 0;
+  const tick = () => {
+    gx += (tx - gx) * 0.16;
+    gy += (ty - gy) * 0.16;
+    glow.style.transform = `translate3d(${gx.toFixed(1)}px, ${gy.toFixed(1)}px, 0)`;
+    raf = Math.abs(tx - gx) + Math.abs(ty - gy) > 0.3 ? requestAnimationFrame(tick) : 0;
+  };
+  addEventListener('pointermove', (e) => {
+    tx = e.clientX; ty = e.clientY;
+    if (!shown) { shown = true; gx = tx; gy = ty; glow.style.transform = `translate3d(${gx}px, ${gy}px, 0)`; glow.classList.add('on'); }
+    if (!raf) raf = requestAnimationFrame(tick);
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { shown = false; glow.classList.remove('on'); });
+}

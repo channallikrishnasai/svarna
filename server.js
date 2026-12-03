@@ -661,7 +661,26 @@ function takeToken(user, kind) {
   const key = user + ':' + kind, now = Date.now(), win = 10 * 60_000;
   const hits = (budgets.get(key) || []).filter((t) => now - t < win);
   if (hits.length >= 30) { budgets.set(key, hits); return false; }
-  hits.push(now); budgets.set(key, hits); return true;
+  hits.push(now); budgets.set(key, hits);
+  if (budgets.size > 5000) budgets.clear(); // a long-running counter should not grow this map without bound
+  return true;
+}
+
+// Failed sign-ins are also counted per address. The username lockout stops one name being guessed, but not
+// one machine trying many names. 30 failures in 10 minutes refuses that address for the rest of the window.
+const loginFails = new Map();
+function loginRefused(ip) {
+  const now = Date.now(), win = 10 * 60_000;
+  const hits = (loginFails.get(ip) || []).filter((t) => now - t < win);
+  if (hits.length >= 30) { loginFails.set(ip, hits); return true; }
+  return false;
+}
+function loginMiss(ip) {
+  const now = Date.now(), win = 10 * 60_000;
+  const hits = (loginFails.get(ip) || []).filter((t) => now - t < win);
+  hits.push(now);
+  if (loginFails.size > 5000) loginFails.clear();
+  loginFails.set(ip, hits);
 }
 
 // ---- HTTP ----
@@ -671,8 +690,14 @@ const STATIC = [['/vendor/three/', 'node_modules/three/'], ['/vendor/@noble/', '
 function serveStatic(req, res, url) {
   let p = url.pathname === '/' ? '/index.html' : url.pathname;
   if (SHOP_PAGES.has(p) && !authUser(req)) { res.writeHead(302, { location: '/login.html?next=' + encodeURIComponent(p) }); return res.end(); }
-  for (const [prefix, dir] of STATIC) if (p.startsWith(prefix)) {
-    const base = path.join(ROOT, dir), file = path.join(base, decodeURIComponent(p.slice(prefix.length)));
+  // Decode once, before the loop, and treat a malformed escape as a bad request. It used to throw inside the
+  // request handler, and the process exited: one unauthenticated `GET /%` stopped the counter.
+  let decoded;
+  try { decoded = decodeURIComponent(p); } catch { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('bad request'); }
+  // No dotfile is ever served: `.env`, `.git`, `.ssh` and friends stay on disk whichever folder a path points at.
+  if (decoded.split('/').some((s) => s.startsWith('.'))) { res.writeHead(404); return res.end('not found'); }
+  for (const [prefix, dir] of STATIC) if (decoded.startsWith(prefix)) {
+    const base = path.join(ROOT, dir), file = path.join(base, decoded.slice(prefix.length));
     if (!file.startsWith(base)) break;
     return fs.readFile(file, (err, buf) => {
       if (err) return fs.readFile(path.join(ROOT, 'public', '404.html'), (e2, page) => { res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }); res.end(e2 ? 'not found' : page); });
@@ -688,7 +713,7 @@ const body = (req) => new Promise((ok, fail) => {
   req.on('data', (c) => { n += c.length; if (n > 600_000) { fail(new Bad('body too large')); req.destroy(); } else chunks.push(c); });
   req.on('end', () => { try { ok(chunks.length ? JSON.parse(Buffer.concat(chunks)) : {}); } catch { fail(new Bad('bad json')); } });
 });
-const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
+const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
 
 async function api(req, res, url) {
   const parts = url.pathname.split('/').filter(Boolean); // api, tx, :id, ...
@@ -696,7 +721,9 @@ async function api(req, res, url) {
   if (req.method === 'GET' && parts[1] === 'health') return json(res, 200, { ok: true, uptimeS: Math.round(process.uptime()), transactions: [...txs.keys()].filter((k) => k !== 'register').length, ocr: true });
   // Live gold spot rate from GoldAPI, fetched by the server: the key never reaches a browser or a phone.
   if (req.method === 'GET' && parts[1] === 'rate' && parts[2] === 'live') {
-    if (!authUser(req)) return json(res, 401, { error: 'sign in first' });
+    const who = authUser(req);
+    if (!who) return json(res, 401, { error: 'sign in first' });
+    if (!takeToken(who, 'rate')) return json(res, 429, { error: 'Too many rate requests. Wait a few minutes.' });
     const key = process.env.GOLDAPI_KEY;
     if (!key) return json(res, 503, { error: 'No live rate is configured. Set GOLDAPI_KEY in .env, or record a rate by hand.' });
     let r;
@@ -881,6 +908,9 @@ async function api(req, res, url) {
     return fs.readFile(path.join(DATA, 'frames', parts[2] + '.jpg'), (e, b) => { if (e) return json(res, 404, { error: 'no frame' }); res.writeHead(200, { 'content-type': 'image/jpeg' }); res.end(b); });
   }
   if (req.method === 'POST' && parts[1] === 'verify') {
+    // Public by design (anyone holding a receipt checks it), so it is budgeted by address: verifying a chain
+    // costs a signature check per event.
+    if (!takeToken(req.socket.remoteAddress || 'unknown', 'verify')) return json(res, 429, { error: 'Too many checks. Wait a few minutes.' });
     const { events } = await body(req); need(Array.isArray(events) && events.length, 'events required');
     const server = txs.get(events[0].txId) || [];
     return json(res, 200, { ...verifyChain(events, PUB), knownToIssuer: server.length > 0, matchesIssuerCopy: server.length > 0 && server.length === events.length && server.every((e, i) => e.hash === events[i].hash && canon(e) === canon(events[i])) });
@@ -928,9 +958,11 @@ async function api(req, res, url) {
   if (req.method === 'POST' && parts[1] === 'login') {
     const { username = '', password = '' } = await body(req);
     const name = String(username).toLowerCase();
+    const ip = req.socket.remoteAddress || 'unknown';
+    if (loginRefused(ip)) return json(res, 429, { error: 'Too many attempts from this device. Wait a few minutes.' });
     if (locked(name)) return json(res, 429, { error: 'Too many wrong passwords. Wait a minute and try again.' });
     const user = loadUsers(USERS_FILE)[name];
-    if (!user || !(await checkPassword(String(password), user))) { failed(name); accessLog({ route: 'login', user: name, granted: false }); return json(res, 401, { error: 'Wrong username or password.' }); }
+    if (!user || !(await checkPassword(String(password), user))) { loginMiss(ip); failed(name); accessLog({ route: 'login', user: name, granted: false }); return json(res, 401, { error: 'Wrong username or password.' }); }
     cleared(name);
     const t = crypto.randomBytes(32).toString('hex');
     webSessions.set(t, { user: name, exp: Date.now() + SESSION_MS });
@@ -1103,7 +1135,20 @@ async function api(req, res, url) {
 }
 
 const server = http.createServer(async (req, res) => {
+  // Headers on every response, whatever the route: nothing sniffs a type, nothing frames this page,
+  // and no other site learns where a link came from.
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.setHeader('x-frame-options', 'DENY');
+  res.setHeader('referrer-policy', 'no-referrer');
+  res.setHeader('permissions-policy', 'camera=(self), microphone=(self), geolocation=()');
   const url = new URL(req.url, 'http://x');
+  // A browser sends Origin on any cross-site write. The session cookie is already SameSite=Strict; this
+  // refuses the request as well, so a form posted from another page never reaches the counter.
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.headers.origin && req.headers.host) {
+    let same = false;
+    try { same = new URL(req.headers.origin).host === req.headers.host; } catch { same = false; }
+    if (!same) return json(res, 403, { error: 'cross-site request refused' });
+  }
   if (!url.pathname.startsWith('/api/')) return serveStatic(req, res, url);
   try { await api(req, res, url); }
   catch (e) { if (e instanceof Bad) json(res, 400, { error: e.message }); else { console.error(e); json(res, 500, { error: 'server error' }); } }
