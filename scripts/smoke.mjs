@@ -62,6 +62,10 @@ try {
   step('customer link cannot enter jeweller values');
 
   await ev(J, 'ValuationGenerated', {});
+
+  // The offer waits for the review: the counter explains it, and the customer accepts that explanation first.
+  const resp = await call('POST', `/api/drs/${tx.txId}/respond`, { body: { name: 'refining', text: 'The re-test fee applies for this piece.' } }); assert.equal(resp.s, 200, JSON.stringify(resp.b));
+  const dec = await ev(C, 'DRSCustomerDecision', { name: 'refining', decision: 'accepted' }); assert.equal(dec.s, 200, JSON.stringify(dec.b));
   evs = (await call('GET', `/api/tx/${tx.txId}`, { token: C })).b.events;
   const offer = evs.filter((e) => e.type === 'ValuationGenerated').at(-1);
   assert.equal(offer.payload.offerPaise, 21284400);

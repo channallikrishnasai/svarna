@@ -1,0 +1,15 @@
+[Unit]
+Description=SWARNA counter server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/swarna
+EnvironmentFile=/opt/swarna/.env
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=3000 DATA_DIR=/var/lib/swarna
+ExecStart=/usr/bin/node server.js
+Restart=always
+User=swarna
+
+[Install]
+WantedBy=multi-user.target

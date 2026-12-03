@@ -1,0 +1,4 @@
+# Caddy gets and renews the HTTPS certificate itself. Replace the name with your DuckDNS (or other) domain.
+swarna.duckdns.org {
+	reverse_proxy 127.0.0.1:3000
+}
