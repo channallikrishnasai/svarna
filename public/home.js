@@ -59,6 +59,8 @@ function tick() {
   else { raf = 0; paint(target); }
 }
 const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+// A seek skipped while one was in flight would leave the frame stale: repaint once each seek settles.
+video.addEventListener('seeked', () => paint(shown));
 addEventListener('scroll', kick, { passive: true });
 addEventListener('resize', kick);
 
@@ -120,6 +122,7 @@ if (vaultEl && jewelVideo && !reduced) {
     const t = Math.min(jewelVideo.duration - 0.04, p * jewelVideo.duration);
     if (!jewelVideo.seeking && Math.abs(jewelVideo.currentTime - t) > 0.03) jewelVideo.currentTime = t;
   };
+  jewelVideo.addEventListener('seeked', paintRing);
   const near = new IntersectionObserver(async (entries) => {
     if (!entries.some((e) => e.isIntersecting)) return;
     near.disconnect();
