@@ -39,6 +39,8 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 .hero-copy { padding: clamp(1rem, 2vw, 1.6rem) clamp(1.1rem, 2.2vw, 2rem); border-radius: 18px; background: rgba(8, 6, 4, 0.66); border: 1px solid rgba(255, 220, 150, 0.12); } /* no backdrop-filter: blur over a frame-by-frame video made the scroll stutter */
 .pos-intro { inset: 0; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: min(52rem, 88vw); height: max-content; max-width: none; text-align: center; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; padding: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75); }
 .pos-intro .lead { margin-left: auto; margin-right: auto; }
+/* The opening block sits in the upper part of the film, leaving the chain clear below it. */
+.hero-copy.pos-intro[data-stage="intro"] { top: 20vh; bottom: auto; margin: 0 auto; }
 .pos-intro .cta-row { justify-content: center; }
 .pos-valuation { top: clamp(5.5rem, 14vh, 8rem); bottom: auto; left: auto; right: clamp(1.25rem, 5vw, 5rem); width: min(33rem, 42vw); max-width: none; }
 .pos-journey { top: clamp(5.5rem, 16vh, 9rem); bottom: auto; left: clamp(1.25rem, 5vw, 5rem); width: min(44rem, 90vw); max-width: none; }
