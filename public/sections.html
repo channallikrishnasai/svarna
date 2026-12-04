@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SWARNA</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/sections.css">
+</head>
+<body class="sec">
+<header class="top">
+  <a class="brand" href="/">SWARNA</a>
+  <a class="btn ghost" href="/passport.html">Open your passport</a>
+</header>
+
+<main class="sec-main">
+  <section class="sec-release">
+    <p class="eyebrow">After the passport closes</p>
+    <h1>Every gram, weighed and recorded.</h1>
+    <p class="lede">The video releases here. The page takes over, and the stages scroll past you.</p>
+    <a class="btn" href="/passport.html">Open your passport</a>
+  </section>
+
+  <section class="sec-stages" aria-labelledby="stages-h">
+    <div class="stage-side">
+      <h2 id="stages-h">One jewel, four stages</h2>
+      <p class="mute">Each stage shows the real screen it stands for.</p>
+      <ol class="stage-list" id="stage-list">
+        <li class="on" data-i="0"><span>1</span> Register</li>
+        <li data-i="1"><span>2</span> Evaluate</li>
+        <li data-i="2"><span>3</span> Exchange</li>
+        <li data-i="3"><span>4</span> Verify</li>
+      </ol>
+    </div>
+    <div class="stage-view">
+      <div class="shot" id="stage-shot">
+        <div class="shot-ph" data-shot="0">Register: screenshot of the intake screen</div>
+        <div class="shot-ph" data-shot="1" hidden>Evaluate: screenshot of the weighing and valuation screen</div>
+        <div class="shot-ph" data-shot="2" hidden>Exchange: screenshot of the offer screen</div>
+        <div class="shot-ph" data-shot="3" hidden>Verify: screenshot of the receipt screen</div>
+      </div>
+      <p class="caption" id="stage-cap">Register: the piece is logged with its weight and the customer's consent.</p>
+    </div>
+  </section>
+
+  <section class="sec-counters" aria-labelledby="counters-h">
+    <h2 id="counters-h">Numbers from the running system</h2>
+    <div class="counters">
+      <div class="counter"><p class="c-label">Exchanges recorded</p><p class="c-val" id="c-exchanges">&mdash;</p></div>
+      <div class="counter"><p class="c-label">Receipts issued</p><p class="c-val" id="c-receipts">&mdash;</p></div>
+      <div class="counter"><p class="c-label">Latest 24K reference rate, per gram</p><p class="c-val" id="c-rate">&mdash;</p></div>
+    </div>
+    <p class="small mute" id="c-note">Loaded from the public stats feed.</p>
+  </section>
+
+  <section class="sec-chain" aria-labelledby="chain-h">
+    <h2 id="chain-h">Each entry links to the one before</h2>
+    <div class="chain">
+      <div class="block"><p class="b-label">Block 1</p><p class="b-hash">a3f1&hellip;</p></div>
+      <div class="link"></div>
+      <div class="block"><p class="b-label">Block 2</p><p class="b-hash">9c0e&hellip;</p></div>
+      <div class="link"></div>
+      <div class="block"><p class="b-label">Block 3</p><p class="b-hash">51bd&hellip;</p></div>
+    </div>
+    <p class="small mute">Sample hashes. Real ones come from the ledger.</p>
+  </section>
+
+  <section class="sec-dispute" aria-labelledby="dispute-h">
+    <h2 id="dispute-h">If a valuation is disputed</h2>
+    <ol class="timeline">
+      <li><p class="t-h">Raise a dispute</p><p class="t-b">Attach the receipt number.</p></li>
+      <li><p class="t-h">Reviewer checks the record</p><p class="t-b">The chain shows what changed and when.</p></li>
+      <li><p class="t-h">Outcome recorded</p><p class="t-b">The final decision is appended to the ledger.</p></li>
+    </ol>
+  </section>
+
+  <section class="sec-split" aria-label="Partners and customers">
+    <article class="split-card">
+      <h3>For partners</h3>
+      <p class="mute">Jewellers and banks that take SWARNA valuations.</p>
+      <a class="btn ghost" href="/#partners">View partner terms</a>
+    </article>
+    <article class="split-card">
+      <h3>For customers</h3>
+      <p class="mute">Ask a question about your gold, and get a recorded answer.</p>
+      <a class="btn ghost" href="/#ask">Ask SWARNA</a>
+    </article>
+  </section>
+
+  <section class="sec-close">
+    <p>Start with the gold you already hold.</p>
+    <a class="btn" href="/passport.html">Open your passport</a>
+  </section>
+</main>
+
+<script src="/sections.js"></script>
+</body>
+</html>
