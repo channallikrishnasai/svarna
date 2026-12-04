@@ -1,7 +1,7 @@
 (() => {
   const captions = [
-    'Register: the piece is logged with its weight and the customer’s consent.',
-    'Evaluate: the scale reading and purity are recorded against the piece.',
+    'Register: the shop charges are frozen, and the customer joins by scanning the QR code.',
+    'Evaluate: the gross weight, stones and fineness are recorded, and the valuation builds from them.',
     'Exchange: the valuation is worked out from the day’s rate and any deduction, and the customer accepts or declines it.',
     'Verify: the signed receipt is issued, and anyone holding it can check the record.',
   ];
