@@ -2,7 +2,7 @@
   const captions = [
     'Register: the shop charges are frozen, and the customer joins by scanning the QR code.',
     'Evaluate: the gross weight, stones and fineness are recorded, and the valuation builds from them.',
-    'Exchange: the valuation is worked out from the day’s rate and any deduction, and the customer accepts or declines it.',
+    'Exchange: the offer is worked out from the day’s rate and any deduction, then presented to the customer.',
     'Verify: the signed receipt is issued, and anyone holding it can check the record.',
   ];
   const items = [...document.querySelectorAll('#stage-list li')];
