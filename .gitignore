@@ -6,6 +6,7 @@ data/
 
 # Local settings and secrets: never commit
 .env
+.env.rates
 e2e/.data/
 test-results/
 playwright-report/

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node --env-file-if-exists=.env server.js",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.rates server.js",
     "test": "node test.js && node --test \"tests/*.test.mjs\"",
     "add-user": "node scripts/add-user.mjs",
     "reset-demo": "node scripts/reset-demo.mjs",

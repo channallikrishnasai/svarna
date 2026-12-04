@@ -109,6 +109,7 @@ export async function viewOverview() {
     const q = $('#askQ').value.trim();
     if (q.length < 3) return toast('Type a question of at least 3 characters.', 'err');
     $('#askOut').innerHTML = '<p class="mute small">Asking…</p>';
+    $('#askOut').scrollIntoView({ behavior: 'smooth', block: 'center' }); // the answer appears below the question, so bring it into view
     try {
       const r = await api('ai/ask', { body: { question: q } });
       const note = { off: 'AI is not set up on this counter. The owner can add the Gemini key in the settings file.', refused: `The answer was not shown. ${r.error || ''}`, unverified: r.semantic === 'unsupported' ? `The answer was not shown, because a statement in it is not supported by the records: ${(r.claims || []).join('; ')}. Check the records directly.` : `The answer was not shown, because these figures were not found in the records the assistant read: ${(r.unmatched || []).join(', ')}. Check the records directly.` }[r.status];
