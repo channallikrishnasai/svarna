@@ -27,7 +27,9 @@ const hero = document.querySelector('.hero');
 const video = $('heroVideo');
 const stages = [...document.querySelectorAll('[data-stage]')];
 const bar = $('scrubBar');
-let target = 0, shown = 0, videoReady = false, raf = 0;
+let target = 0, shown = 0, videoReady = false, raf = 0, wantT = 0;
+// A seek skipped while another was in flight is retried when that seek lands, so the last position always shows.
+video.addEventListener('seeked', () => { if (Math.abs(video.currentTime - wantT) > 0.04) video.currentTime = wantT; });
 
 const progress = () => {
   const r = hero.getBoundingClientRect();
@@ -44,9 +46,9 @@ function paint(p) {
   bar.style.transform = `scaleX(${p})`;
   // The video seeks to the same point; keyframes are every 6 frames, so seeks stay quick.
   // Skip while a seek is still in flight: queued seeks are what made the scrub stutter.
-  if (videoReady && video.duration && !video.seeking) {
-    const t = p * video.duration;
-    if (Math.abs(video.currentTime - t) > 0.04) video.currentTime = t;
+  if (videoReady && video.duration) {
+    wantT = p * video.duration;
+    if (!video.seeking && Math.abs(video.currentTime - wantT) > 0.04) video.currentTime = wantT;
   }
 }
 
@@ -112,14 +114,15 @@ fetch('/api/stats').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) =
 // ---- The ring film after the hero: loads when the section nears the screen, then scrubs with the scroll ----
 const vaultEl = $('vault'), jewelVideo = $('jewelVideo');
 if (vaultEl && jewelVideo && !reduced) {
-  let ready = false;
+  let ready = false, wantT = 0;
   const paintRing = () => {
     if (!ready || !jewelVideo.duration) return;
     const r = vaultEl.getBoundingClientRect();
     const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
-    const t = Math.min(jewelVideo.duration - 0.04, p * jewelVideo.duration);
-    if (!jewelVideo.seeking && Math.abs(jewelVideo.currentTime - t) > 0.03) jewelVideo.currentTime = t;
+    wantT = Math.min(jewelVideo.duration - 0.04, p * jewelVideo.duration);
+    if (!jewelVideo.seeking && Math.abs(jewelVideo.currentTime - wantT) > 0.03) jewelVideo.currentTime = wantT;
   };
+  jewelVideo.addEventListener('seeked', () => { if (Math.abs(jewelVideo.currentTime - wantT) > 0.03) jewelVideo.currentTime = wantT; });
   const near = new IntersectionObserver(async (entries) => {
     if (!entries.some((e) => e.isIntersecting)) return;
     near.disconnect();
