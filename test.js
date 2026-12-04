@@ -59,6 +59,10 @@ console.log('ok: valuation, fairness, chain and signature checks pass');
   put('KarigarReturned', { karigar: 'Suresh', mg: 45000, scrapMg: 0 }); // 10% loss
   r = karigarView(log).find((x) => x.karigar === 'Suresh');
   assert.equal(r.lossPct, 10); assert.equal(r.flag, true);
+  // An issue with nothing returned yet is open, not a 100% loss.
+  put('KarigarIssued', { karigar: 'Mohan', mg: 30000 });
+  r = karigarView(log).find((x) => x.karigar === 'Mohan');
+  assert.equal(r.lossPct, null); assert.equal(r.openMg, 30000); assert.equal(r.lossMg, 0); assert.equal(r.flag, false);
 }
 console.log('ok: stock register and karigar ledger folding pass');
 

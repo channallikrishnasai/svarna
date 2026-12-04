@@ -235,10 +235,13 @@ export function karigarView(events, bandPct = KARIGAR_BAND_PCT) {
     if (ev.type === 'KarigarIssued') r.issuedMg += p.mg;
     else { r.returnedMg += p.mg; r.scrapMg += p.scrapMg || 0; r.pieces += 1; }
   }
+  // Loss is only measured once something has come back. Issued weight with no return yet is open, not lost.
+  // shortcut: returns are not linked to a specific issue, so with several issues outstanding the loss is against all issued weight; link returns to issues before pilot.
   return [...k.values()].map((r) => {
+    if (!r.pieces) return { ...r, openMg: r.issuedMg, lossMg: 0, lossPct: null, flag: false };
     const lossMg = r.issuedMg - r.returnedMg - r.scrapMg;
     const lossPct = r.issuedMg ? Math.round((lossMg * 10000) / r.issuedMg) / 100 : 0;
-    return { ...r, lossMg, lossPct, flag: r.pieces > 0 && lossPct > bandPct };
+    return { ...r, openMg: 0, lossMg, lossPct, flag: lossPct > bandPct };
   });
 }
 

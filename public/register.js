@@ -21,7 +21,7 @@ async function load() {
     : '<tr><td class="mute">No items yet.</td></tr>';
   $('#karTable').innerHTML = karigars.length
     ? karigars.map((k) => `<tr><td><b>${esc(k.karigar)}</b><br><span class="small mute">issued ${esc(fmtG(k.issuedMg))} · returned ${esc(fmtG(k.returnedMg))} · scrap ${esc(fmtG(k.scrapMg))}</span></td>
-        <td class="${k.flag ? 'bad' : 'ok'}">loss ${k.lossPct}%${k.flag ? '<br><span class="small">above band</span>' : ''}</td></tr>`).join('')
+        <td class="${k.flag ? 'bad' : 'ok'}">${k.lossPct === null ? 'open, nothing returned yet' : `loss ${k.lossPct}%${k.flag ? '<br><span class="small">above band</span>' : ''}`}</td></tr>`).join('')
     : '<tr><td class="mute">No karigar entries yet.</td></tr>';
 }
 

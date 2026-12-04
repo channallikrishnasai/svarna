@@ -367,7 +367,7 @@ export async function viewRegister() {
     <section class="panel"><h2>Karigar management</h2>
       ${karigars.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Karigar</th><th>Issued</th><th>Returned</th><th>Scrap</th><th>Loss</th><th>Balance</th></tr></thead><tbody>
         ${karigars.map((k) => `<tr><td>${esc(k.karigar)}</td><td>${esc(g(k.issuedMg))}</td><td>${esc(g(k.returnedMg))}</td><td>${esc(g(k.scrapMg))}</td>
-          <td>${esc(g(k.lossMg))} (${k.lossPct}%) ${k.flag ? pill('Review', 'warn-pill') : ''}</td><td>${esc(g(k.issuedMg - k.returnedMg - k.scrapMg))}</td></tr>`).join('')}
+          <td>${k.lossPct === null ? 'open, nothing returned yet' : `${esc(g(k.lossMg))} (${k.lossPct}%) ${k.flag ? pill('Review', 'warn-pill') : ''}`}</td><td>${esc(g(k.issuedMg - k.returnedMg - k.scrapMg))}</td></tr>`).join('')}
         </tbody></table></div><p class="small mute">Loss band ${led.bandPct}%: a loss above it is a prompt to review, not a finding.</p>` : '<p class="mute">No gold issued to karigars yet.</p>'}
       <div class="split">
         <div><h3>Issue gold</h3><label for="kn">Karigar</label><input id="kn" maxlength="40"><label for="kg">Weight (g)</label><input id="kg" type="number" step="0.001" min="0.001"><p><button id="issue">Issue</button></p></div>
