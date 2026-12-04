@@ -6,7 +6,7 @@
     'Verify: the signed receipt is issued, and anyone holding it can check the record.',
   ];
   const items = [...document.querySelectorAll('#stage-list li')];
-  const shots = [...document.querySelectorAll('.shot-ph')];
+  const shots = [...document.querySelectorAll('.shot-img')];
   const cap = document.getElementById('stage-cap');
   let current = 0;
 

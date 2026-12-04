@@ -16,6 +16,8 @@
 .stage-list li span { display: inline-block; width: 1.4rem; color: var(--gold); }
 .stage-list li.on { color: var(--ink); border-color: var(--gold); background: rgba(232, 176, 74, 0.1); }
 .shot { background: var(--glass); border: 1px solid var(--line); border-radius: 18px; padding: 0.8rem; min-height: 260px; }
+.shot-img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); }
+.shot-img[hidden] { display: none; }
 .shot-ph { min-height: 236px; border-radius: 12px; border: 1px dashed var(--line); display: flex; align-items: center; justify-content: center; color: var(--mute); text-align: center; padding: 1rem; }
 .caption { color: var(--mute); font-size: 0.95rem; margin: 0.8rem 0 0; min-height: 3em; }
 
