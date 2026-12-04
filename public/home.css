@@ -36,7 +36,7 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 .hero-copy { position: absolute; left: clamp(1.25rem, 6vw, 6rem); bottom: clamp(3.5rem, 12vh, 7rem); max-width: min(38rem, 90vw); opacity: 0; transform: translateY(14px); transition: opacity 0.5s, transform 0.5s; pointer-events: none; }
 .hero-copy.is-on { opacity: 1; transform: none; pointer-events: auto; }
 /* Each slide has its own place on the screen; a dark panel keeps the text readable over the film. */
-.hero-copy { padding: clamp(1rem, 2vw, 1.6rem) clamp(1.1rem, 2.2vw, 2rem); border-radius: 18px; background: rgba(8, 6, 4, 0.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 220, 150, 0.12); }
+.hero-copy { padding: clamp(1rem, 2vw, 1.6rem) clamp(1.1rem, 2.2vw, 2rem); border-radius: 18px; background: rgba(8, 6, 4, 0.66); border: 1px solid rgba(255, 220, 150, 0.12); } /* no backdrop-filter: blur over a frame-by-frame video made the scroll stutter */
 .pos-intro { inset: 0; left: 0; right: 0; top: 0; bottom: 0; margin: auto; width: min(52rem, 88vw); height: max-content; max-width: none; text-align: center; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; border: 0; padding: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75); }
 .pos-intro .lead { margin-left: auto; margin-right: auto; }
 .pos-intro .cta-row { justify-content: center; }
@@ -137,7 +137,7 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 
 /* 3D section after the film: black, burgundy and gold. Built with CSS only. */
 .vault { position: relative; height: 100vh; min-height: 560px; overflow: hidden; background: radial-gradient(ellipse at 70% 45%, #4a0c18 0%, #1a0810 45%, #0b0906 100%); display: flex; align-items: center; }
-.vault-copy { position: relative; z-index: 1; width: min(30rem, 88vw); margin-left: clamp(1.25rem, 6vw, 6rem); padding: clamp(1rem, 2vw, 1.6rem); border-radius: 18px; background: rgba(8, 6, 4, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border: 1px solid rgba(255, 220, 150, 0.14); }
+.vault-copy { position: relative; z-index: 1; width: min(30rem, 88vw); margin-left: clamp(1.25rem, 6vw, 6rem); padding: clamp(1rem, 2vw, 1.6rem); border-radius: 18px; background: rgba(8, 6, 4, 0.7); border: 1px solid rgba(255, 220, 150, 0.14); }
 .vault-copy h2 { font-family: Georgia, serif; font-weight: 600; font-size: clamp(1.8rem, 3.4vw, 2.8rem); margin: 0 0 0.6rem; line-height: 1.1; }
 .vault-copy p { color: #d8cba9; }
 .vault-stages { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.45rem; }

@@ -43,7 +43,8 @@ function paint(p) {
   }
   bar.style.transform = `scaleX(${p})`;
   // The video seeks to the same point; keyframes are every 6 frames, so seeks stay quick.
-  if (videoReady && video.duration) {
+  // Skip while a seek is still in flight: queued seeks are what made the scrub stutter.
+  if (videoReady && video.duration && !video.seeking) {
     const t = p * video.duration;
     if (Math.abs(video.currentTime - t) > 0.04) video.currentTime = t;
   }
@@ -117,7 +118,7 @@ if (vaultEl && jewelVideo && !reduced) {
     const r = vaultEl.getBoundingClientRect();
     const p = Math.min(1, Math.max(0, (innerHeight - r.top) / (innerHeight + r.height)));
     const t = Math.min(jewelVideo.duration - 0.04, p * jewelVideo.duration);
-    if (Math.abs(jewelVideo.currentTime - t) > 0.03) jewelVideo.currentTime = t;
+    if (!jewelVideo.seeking && Math.abs(jewelVideo.currentTime - t) > 0.03) jewelVideo.currentTime = t;
   };
   const near = new IntersectionObserver(async (entries) => {
     if (!entries.some((e) => e.isIntersecting)) return;
