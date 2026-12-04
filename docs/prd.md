@@ -83,7 +83,7 @@ Customers never create an account. They join with the counter QR.
 | P2-1 | Optional Gemini bill reading with per-field checks; AI off with no key |
 | P2-2 | Ask SWARNA: 17 read-only tools, answer double-checked, unmatched figures flagged |
 | P2-3 | Speech: staff dictation in EN/HI/KO, customer explanations read aloud |
-| P2-4 | Optional `SCALE_READER_URL` vision agent; optional `HUID_VERIFY_URL` |
+| P2-4 | Optional `SCALE_READER_URL` vision agent; planned `HUID_VERIFY_URL` (not built) |
 | P2-5 | 3D piece scene on the optional path |
 
 ## 6. Key user stories

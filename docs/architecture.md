@@ -81,7 +81,7 @@ Valuation is deterministic and integer-only: milligrams, parts-per-thousand and 
 | Live gold rate | `GOLDAPI_KEY`, `GOLDAPI_URL` | `GET /api/rate/live` answers 503; the counter records a rate from ibja.co or by hand |
 | Verify model | `GEMINI_VERIFY_MODEL` | answer checked by the same model — a weaker independence, stated in the answer |
 | Vision agent | `SCALE_READER_URL` | local OCR |
-| HUID service | `HUID_VERIFY_URL` | register records "not checked"; the operator enters the portal result |
+| HUID service | planned `HUID_VERIFY_URL` (not built) | register records "not checked"; the operator checks the portal by hand and enters the result |
 | Lender | `LENDER_KEY` | lender route disabled |
 | Location | `DATA_DIR`, `PORT` | `data/` beside the repo, port 3000 |
 
