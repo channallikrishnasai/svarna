@@ -2,6 +2,7 @@
 import { $, api, toast, esc } from '/ui.js';
 import { g, rs, when, short, pct, ids, timeline, pill, STATUS_CLASS, CASE_LABEL, CASE_CLASS, EVENT_LABEL, failMessage } from '/console-common.js';
 import { newExchange } from '/console-workspace.js';
+import { issueOptions, kindChoices, readReturn, previewText, confirmSettle } from '/karigar-return.js';
 
 let me = { user: null, role: null };
 export const setMe = (m) => { me = m; };
@@ -372,9 +373,10 @@ export async function viewRegister() {
         </tbody></table></div><p class="small mute">Loss band ${led.bandPct}%: a loss above it is a prompt to review, not a finding.</p>` : '<p class="mute">No gold issued to karigars yet.</p>'}
       <div class="split">
         <div><h3>Issue gold</h3><label for="kn">Karigar</label><input id="kn" maxlength="40"><label for="kg">Weight (g)</label><input id="kg" type="number" step="0.001" min="0.001"><p><button id="issue">Issue</button></p></div>
-        <div><h3>Record return</h3>${openIssues.length ? `<label for="rk">Issue it is for</label><select id="rk">${openIssues.map(({ k, i }) => `<option value="${i.id}" data-k="${esc(k)}">${esc(k)} · ${esc(g(i.mg))} issued ${esc(new Date(i.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} · ${esc(g(i.openMg))} out</option>`).join('')}</select>
+        <div><h3>Record return</h3>${openIssues.length ? `<label for="rk">Issue it is for</label><select id="rk">${issueOptions(openIssues)}</select>
           <label for="rg">Finished weight (g)</label><input id="rg" type="number" step="0.001" min="0.001"><label for="rs">Scrap (g)</label><input id="rs" type="number" step="0.001" min="0">
-          <label class="check"><input type="checkbox" id="rset" checked> This settles the issue: whatever is still out counts as loss</label>
+          ${kindChoices('rkind')}
+          <p class="small" id="rprev" aria-live="polite"></p>
           <p><button id="ret">Record return</button></p>` : `<p class="mute">${karigars.length ? 'Nothing is out with a karigar.' : 'Issue gold first.'}</p>`}</div>
       </div></section>
     <section class="panel"><h2>Audit</h2>
@@ -397,7 +399,16 @@ export async function viewRegister() {
   }; }).catch(() => {});
   const ms = $('#markSold'); if (ms) ms.onclick = () => reg('StockSold', { huid: $('#sold').value });
   $('#issue').onclick = () => reg('KarigarIssued', { karigar: $('#kn').value, mg: mg('#kg') });
-  const rt = $('#ret'); if (rt) rt.onclick = () => { const o = $('#rk').selectedOptions[0]; reg('KarigarReturned', { karigar: o.dataset.k, issue: +o.value, mg: mg('#rg'), scrapMg: mg('#rs'), settles: $('#rset').checked }); };
+  const rt = $('#ret');
+  if (rt) {
+    const form = { select: $('#rk'), finished: $('#rg'), scrap: $('#rs'), kindName: 'rkind', band: led.bandPct };
+    rt.closest('div').oninput = rt.closest('div').onchange = () => { $('#rprev').innerHTML = previewText(readReturn(form)); };
+    rt.onclick = () => {
+      const r = readReturn(form);
+      if (r.problem) return toast(r.problem, 'err');
+      if (confirmSettle(r)) reg('KarigarReturned', r.payload);
+    };
+  }
   loadAudit();
 }
 async function loadAudit() {

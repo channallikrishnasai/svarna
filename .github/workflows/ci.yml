@@ -32,3 +32,27 @@ jobs:
         run: npm run agent-check
       - name: Speech audio structure (PCM to WAV)
         run: npm run speech-check
+
+  browser:
+    # The Playwright suite: the P0 counter-to-receipt flow, the Passport QR scanned on a second phone, declined
+    # consent, pages without the 3D library, and the karigar return form. Runs on every push and pull request.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (Playwright)
+        run: npm run test:e2e
+      - name: Keep traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7

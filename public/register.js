@@ -1,5 +1,8 @@
 import { $, esc, toast, wireLogout } from '/ui.js';
 import { fmt } from '/shared/core.js';
+import { issueOptions, kindChoices, readReturn, previewText, confirmSettle } from '/karigar-return.js';
+
+let band = 0;
 
 let token = null;
 const mg = (g) => Math.round(Number(g) * 1000);
@@ -14,7 +17,7 @@ async function call(method, path, body) {
 
 async function load() {
   const { stock, karigars, bandPct } = await call('GET', 'ledger');
-  $('#band').textContent = bandPct;
+  $('#band').textContent = band = bandPct;
   $('#stockTable').innerHTML = stock.length
     ? stock.map((s) => `<tr><td><b>${esc(s.huid)}</b> ${esc(s.item)}<br><span class="small mute">${esc(fmtG(s.mg))} · ${s.fineness}/1000 · ${esc(s.source)}</span></td>
         <td>${s.status === 'in stock' ? `<button class="ghost" data-sell="${esc(s.huid)}">Mark sold</button>` : '<span class="mute">sold</span>'}</td></tr>`).join('')
@@ -24,9 +27,9 @@ async function load() {
         <td class="${k.flag ? 'bad' : 'ok'}">${k.lossPct === null ? 'nothing settled yet' : `loss ${k.lossPct}% on settled issues${k.flag ? '<br><span class="small">above band</span>' : ''}`}${k.openMg ? `<br><span class="small mute">${esc(fmtG(k.openMg))} still out</span>` : ''}</td></tr>`).join('')
     : '<tr><td class="mute">No karigar entries yet.</td></tr>';
   const open = karigars.flatMap((k) => k.issues.filter((i) => !i.settled).map((i) => ({ k: k.karigar, i })));
-  $('#kIssue').innerHTML = open.length
-    ? open.map(({ k, i }) => `<option value="${i.id}" data-k="${esc(k)}">${esc(k)} · ${esc(fmtG(i.mg))} issued ${esc(new Date(i.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} · ${esc(fmtG(i.openMg))} out</option>`).join('')
-    : '<option value="">Nothing is out with a karigar</option>';
+  $('#kIssue').innerHTML = open.length ? issueOptions(open) : '<option value="" selected disabled>Nothing is out with a karigar</option>';
+  for (const r of document.querySelectorAll('input[name="kKind"]')) r.checked = false;
+  $('#kBack').value = $('#kScrap').value = ''; $('#kPrev').textContent = '';
 }
 
 async function act(fn, msgEl) {
@@ -40,10 +43,14 @@ $('#stockTable').onclick = (e) => {
   act(() => call('POST', 'events', { type: 'StockSold', payload: { huid: b.dataset.sell } }), $('#stockMsg'));
 };
 $('#issue').onclick = () => act(() => call('POST', 'events', { type: 'KarigarIssued', payload: { karigar: $('#kName').value, mg: mg($('#kOut').value) } }), $('#karMsg'));
-$('#ret').onclick = () => act(() => {
-  const o = $('#kIssue').selectedOptions[0];
-  if (!o || !o.value) throw new Error('Issue gold to a karigar first.');
-  return call('POST', 'events', { type: 'KarigarReturned', payload: { karigar: o.dataset.k, issue: Number(o.value), mg: mg($('#kBack').value), scrapMg: mg($('#kScrap').value || 0), settles: $('#kSettle').checked } });
+$('#kKind').innerHTML = kindChoices('kKind');
+const retForm = () => ({ select: $('#kIssue'), finished: $('#kBack'), scrap: $('#kScrap'), kindName: 'kKind', band });
+$('#kKind').closest('section').addEventListener('input', () => { $('#kPrev').innerHTML = previewText(readReturn(retForm())); });
+$('#kKind').closest('section').addEventListener('change', () => { $('#kPrev').innerHTML = previewText(readReturn(retForm())); });
+$('#ret').onclick = () => act(async () => {
+  const r = readReturn(retForm());
+  if (r.problem) throw new Error(r.problem);
+  if (confirmSettle(r)) await call('POST', 'events', { type: 'KarigarReturned', payload: r.payload });
 }, $('#karMsg'));
 
 (async () => {

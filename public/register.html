@@ -37,10 +37,11 @@
     <div class="row">
       <div><label for="kIssue">Return is for</label><select id="kIssue"></select></div>
       <div><label for="kBack">Finished weight returned (g)</label><input id="kBack" type="number" step="0.001" min="0.001"></div>
-      <div><label for="kScrap">Scrap recovered (g)</label><input id="kScrap" type="number" step="0.001" min="0" value="0"></div>
-      <div><button id="ret">Record return</button></div>
+      <div><label for="kScrap">Scrap recovered (g)</label><input id="kScrap" type="number" step="0.001" min="0"></div>
     </div>
-    <label class="check"><input type="checkbox" id="kSettle" checked> This settles the issue: whatever is still out counts as loss</label>
+    <div id="kKind"></div>
+    <p class="small" id="kPrev" aria-live="polite"></p>
+    <p><button id="ret">Record return</button></p>
     <div id="karMsg" class="small"></div>
     <table class="kv" id="karTable"><tr><td class="mute">Loading…</td></tr></table>
   </section>

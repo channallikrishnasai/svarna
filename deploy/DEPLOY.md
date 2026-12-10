@@ -10,10 +10,17 @@ Demo data only for the judges: do not copy the counter's live records or signing
    sudo useradd -r -m swarna; sudo mkdir -p /var/lib/swarna && sudo chown swarna /var/lib/swarna
    sudo git clone https://github.com/channallikrishnasai/svarna.git /opt/swarna
    cd /opt/swarna && sudo npm ci --omit=dev
-4. Create /opt/swarna/.env with GEMINI_API_KEY, GEMINI_SPEECH_API_KEY, LENDER_KEY (typed on the VM, never committed).
+4. Create /opt/swarna/.env with PUBLIC_URL=https://<your-name>.duckdns.org (the address phones open from QR codes),
+   GEMINI_API_KEY, GEMINI_SPEECH_API_KEY and LENDER_KEY (typed on the VM, never committed).
 5. Install the service and the proxy:
    sudo cp deploy/swarna.service /etc/systemd/system/ && sudo systemctl enable --now swarna
    sudo cp deploy/Caddyfile /etc/caddy/Caddyfile && sudo systemctl reload caddy
 6. Open https://<your-name>.duckdns.org/ in a browser. The padlock should show a valid certificate.
+7. From any computer with this repository, check the live deployment end to end:
+   node scripts/check-deploy.mjs https://<your-name>.duckdns.org
+   It checks the certificate, the HTTP-to-HTTPS redirect, the security headers, that QR links use the public
+   HTTPS address, and that the live connection works over WSS (and is refused over plain WS). With
+   SWARNA_USER and SWARNA_PASS set it also signs in once to check the session cookie is Secure.
+   Every line must say PASS.
 
 Known limits: the Oracle free VM can be reclaimed when idle, and the free Arm capacity may be unavailable for a while. Backups on the VM are not off-device.
