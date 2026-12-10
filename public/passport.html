@@ -7,20 +7,34 @@
 <meta name="theme-color" content="#0b0906">
 <title>SWARNA · Passport</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/passport.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/","@noble/ed25519":"/vendor/@noble/ed25519/index.js","@noble/hashes/":"/vendor/@noble/hashes/"}}</script>
 </head>
 <body>
 <header class="top"><a class="brand" href="/">SWARNA</a><b>Swarna Passport</b></header>
-<main class="phone pp-book">
-  <section class="pp-cover" aria-labelledby="ppTitle">
-    <p class="pp-kicker">Swarna Passport</p>
-    <h2 id="ppTitle">Your family's gold, on record</h2>
+<main class="pp-main">
+  <div class="pp-intro">
+    <h1 id="ppTitle">Your family's gold, on record</h1>
     <p class="pp-note">Kept on this phone. Every page is checked here. Nothing leaves this phone unless you choose to share it.</p>
-    <div id="summary"></div>
-    <div class="pp-cover-acts"><button class="ghost" id="backupAll">Back up whole passport</button><span class="small mute" id="backupMsg"></span></div>
-  </section>
-  <nav id="toc" aria-label="Contents"></nav>
-  <div id="list"></div>
+  </div>
+
+  <div class="pp-stage" id="stage">
+    <div class="pp-floor" aria-hidden="true"></div>
+    <div class="pp-tilt" id="tilt">
+      <div class="pp-passport" id="book" role="region" aria-roledescription="book" aria-labelledby="ppTitle"></div>
+    </div>
+  </div>
+
+  <div class="pp-bar">
+    <button class="ghost pp-nav" id="prev" aria-label="Previous page">‹</button>
+    <span class="pp-where" id="where" aria-live="polite">Closed</span>
+    <button class="ghost pp-nav" id="next" aria-label="Next page">›</button>
+  </div>
+  <p class="pp-hint small mute">Drag a page corner, tap a page, or use the arrow keys.</p>
+
+  <section class="pp-detail" id="detail" aria-live="polite"></section>
+
+  <div class="pp-backup"><button class="ghost" id="backupAll">Back up whole passport</button><span class="small mute" id="backupMsg"></span></div>
 </main>
 <script type="module" src="/passport.js"></script>
 <script type="module" src="/fx.js"></script>
