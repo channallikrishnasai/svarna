@@ -23,11 +23,10 @@ function cutStone(material, sides) {
   return new THREE.Mesh(g, material);
 }
 
-// backdrop: a full-window background behind a page's panels; the piece sits to the right, further back.
-export function mountScene(canvas, { mini = false, interactive = false, backdrop = false } = {}) {
-  const dist = backdrop ? 13 : 7.2, side = backdrop ? 3.6 : 0;
+export function mountScene(canvas, { mini = false, interactive = false } = {}) {
+  const dist = 7.2;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Phones and backdrops draw at 30 fps and a lower pixel ratio: the piece moves slowly, and the page's own work comes first.
+  // Phones draw at 30 fps and a lower pixel ratio: the piece moves slowly, and the page's own work comes first.
   const minGap = mini ? 1000 / 30 - 2 : 0;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !mini || devicePixelRatio < 2, alpha: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, mini ? 1.25 : 2));
@@ -51,7 +50,7 @@ export function mountScene(canvas, { mini = false, interactive = false, backdrop
     ? new THREE.MeshStandardMaterial({ color: 0xf2bd55, metalness: 1, roughness: 0.2, envMapIntensity: 1.4 })
     : new THREE.MeshPhysicalMaterial({ color: 0xf4c15a, metalness: 1, roughness: 0.16, clearcoat: 0.5, clearcoatRoughness: 0.1, envMapIntensity: 1.5 });
 
-  const rig = new THREE.Group(); rig.position.x = side; scene.add(rig);
+  const rig = new THREE.Group(); scene.add(rig);
 
   // Chain: oval links laid along a hanging curve, each turned a quarter from the last so they interlock.
   const pts = [];
@@ -90,7 +89,7 @@ export function mountScene(canvas, { mini = false, interactive = false, backdrop
   const ruby = cutStone(rubyMat, 10);
   ruby.rotation.x = Math.PI / 2; ruby.position.set(0, -0.54, 0.1); ruby.scale.set(0.9, 0.9, 1.05); pendant.add(ruby);
 
-  const shadow = contactShadow(); shadow.scale.set(3.6, 1.4, 1); shadow.position.set(side, -1.15, 0); scene.add(shadow);
+  const shadow = contactShadow(); shadow.scale.set(3.6, 1.4, 1); shadow.position.set(0, -1.15, 0); scene.add(shadow);
 
   // A few motes of gold dust drifting in the light.
   const dustN = mini ? 60 : 160, pos = new Float32Array(dustN * 3);

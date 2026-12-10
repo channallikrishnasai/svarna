@@ -381,3 +381,18 @@ button.row-btn:hover { transform: none; }
 .trend { margin: 0 0 1rem; }
 .trend-svg { width: 100%; height: auto; display: block; }
 .swatch { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 2px; margin: 0 0.3rem 0 0.6rem; vertical-align: middle; }
+
+/* ---- The 3D background field (fx.js, field.js) ---- */
+/* Behind all content: the body turns transparent so the page's own gradient (on html) shows around the pieces. */
+#fx3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; opacity: 0; transition: opacity 1.4s ease; }
+#fx3d.on { opacity: 1; }
+body.app-body #fx3d.on { opacity: 0.5; }
+@media (max-width: 700px) { #fx3d.on { opacity: 0.6; } }
+html body.fx-on { background: transparent; }
+html body.app-body.fx-on main { background: transparent; }
+@media print { #fx3d { display: none !important; } }
+
+/* Page to page: a short cross-fade where the browser supports it. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

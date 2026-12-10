@@ -2,8 +2,7 @@
 import { valuate, verifyChain, fmt, sha, canon, sourceLabel, RATE_BAND_PCT } from '/shared/core.js';
 import { esc } from '/ui.js';
 
-// The 3D scene is optional: if its library cannot load, the page still works without it.
-import('/scene.js').then(({ mountScene }) => mountScene(document.getElementById('bg'), { mini: true, backdrop: true })).catch(() => {});
+// The 3D background is loaded by fx.js; the page works without it.
 const KEY = 'swarna.passport';
 const LABEL = {
   TransactionCreated: 'Exchange opened', ChargesFrozen: 'Shop charges frozen', MeasurementRecorded: 'Measurement recorded',

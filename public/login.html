@@ -6,6 +6,7 @@
 <link rel="icon" href="/icon-mark.png" type="image/png">
 <title>SWARNA · Shop sign-in</title>
 <link rel="stylesheet" href="/style.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
 <header class="top"><a class="brand" href="/">SWARNA</a><b id="mode">Shop sign-in</b></header>
@@ -54,5 +55,6 @@
     } catch { $('go').disabled = false; bad('No connection to the counter computer.'); }
   };
 </script>
+<script type="module" src="/fx.js"></script>
 </body>
 </html>

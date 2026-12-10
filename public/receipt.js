@@ -1,9 +1,8 @@
 import { $, api, toast, esc } from '/ui.js';
 import { valuate, verifyChain, fmt, sha, canon } from '/shared/core.js';
 
-// The 3D scene is optional: if its library cannot load, the page still works without it.
-let scene = { pulse() {} };
-import('/scene.js').then(({ mountScene }) => { scene = mountScene($('#bg'), { mini: true, backdrop: true }); }).catch(() => {});
+// The 3D background reacts to the check (fx.js); without it, nothing else changes.
+const scene = { pulse: (kind) => document.dispatchEvent(new CustomEvent('fx:pulse', { detail: kind })) };
 const h = new URLSearchParams(location.hash.slice(1));
 // A new QR scanned into an open tab only changes the hash; start over on the new session.
 addEventListener('hashchange', () => location.reload());
