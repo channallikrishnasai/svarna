@@ -26,7 +26,7 @@
 .c-label { margin: 0 0 0.3rem; color: var(--mute); font-size: 0.9rem; }
 .c-val { margin: 0; font-family: var(--serif); font-size: 2.2rem; color: var(--gold2); font-variant-numeric: tabular-nums; }
 
-.chain { display: flex; align-items: center; overflow-x: auto; margin-top: 1rem; padding-bottom: 0.4rem; }
+.chain { display: flex; align-items: center; overflow-x: auto; max-width: 100%; min-width: 0; margin-top: 1rem; padding-bottom: 0.4rem; }
 .block { border: 1px solid var(--line); border-radius: 12px; padding: 0.7rem 0.9rem; min-width: 140px; background: var(--glass); }
 .b-label { margin: 0; color: var(--mute); font-size: 0.8rem; }
 .b-hash { margin: 0.2rem 0 0; font-family: ui-monospace, Menlo, monospace; color: var(--gold2); }
@@ -47,8 +47,13 @@
 .sec-close p { font-family: var(--serif); font-size: 1.5rem; color: var(--ink); margin: 0 0 1.2rem; }
 
 @media (max-width: 760px) {
-  .sec-stages { grid-template-columns: 1fr; }
+  .sec-stages { grid-template-columns: minmax(0, 1fr); }
   .stage-side { position: static; }
   .stage-list { grid-auto-flow: column; grid-auto-columns: minmax(110px, 1fr); overflow-x: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .stage-list li { transition: none; } }
+
+/* Cross-fade between the public pages only: the sign-in redirect into the console would abort it. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }

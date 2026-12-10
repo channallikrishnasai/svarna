@@ -91,3 +91,33 @@ test('failed sign-ins are capped per address, not only per username', async () =
     assert.equal(last, 429, 'the address should be refused after a guessing flood');
   } finally { await srv.stop(); }
 });
+
+test('pages carry a CSP that allows their own inline scripts by hash and nothing else', async () => {
+  const crypto = await import('node:crypto');
+  const srv = await startServer();
+  try {
+    for (const page of ['/login.html', '/console.html', '/', '/missing-page']) {
+      const r = await fetch(srv.base + page, { redirect: 'manual' });
+      if (r.status === 302) continue; // console.html redirects to sign-in when signed out
+      const csp = r.headers.get('content-security-policy') || '';
+      assert.match(csp, /script-src 'self'/, page);
+      assert.doesNotMatch(csp, /unsafe-inline'[^;]*;[^;]*$|script-src[^;]*unsafe-inline/, `${page}: no unsafe-inline scripts`);
+      assert.match(csp, /frame-ancestors 'none'/);
+      const html = await r.text();
+      for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
+        const h = crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64');
+        assert.ok(csp.includes(`'sha256-${h}'`), `${page}: inline script allowed by its hash`);
+      }
+    }
+  } finally { await srv.stop(); }
+});
+
+test('verify refuses malformed input with 400, and lender key guesses are refused', async () => {
+  const srv = await startServer();
+  try {
+    assert.equal((await srv.call('POST', '/api/verify', { body: { events: [null] } })).s, 400);
+    assert.equal((await srv.call('POST', '/api/verify', { body: { events: ['x'] } })).s, 400);
+    const r = await fetch(srv.base + '/api/lender/receipt/x?s=y', { headers: { 'x-lender-key': 'wrong' } });
+    assert.equal(r.status, 403);
+  } finally { await srv.stop(); }
+});

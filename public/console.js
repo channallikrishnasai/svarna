@@ -8,7 +8,11 @@ wireLogout($('#logout'));
 
 const VIEWS = { overview: viewOverview, transactions: viewTransactions, workspace: viewWorkspace, intelligence: viewIntelligence, drs: viewDrs, register: viewRegister, reports: viewReports };
 
+// Views load asynchronously. When a newer navigation starts before an older view finishes, the older one could draw
+// last and leave the wrong view on screen: the latest navigation must be the one that stays.
+let latestRoute = 0, renderedRoute = 0;
 async function route() {
+  const seq = ++latestRoute;
   const name = location.hash.slice(1) || 'overview';
   const v = VIEWS[name] ? name : 'overview';
   document.querySelectorAll('.side a[data-view]').forEach((a) => {
@@ -18,7 +22,9 @@ async function route() {
   });
   $('#view').innerHTML = '<p class="mute">Loading…</p>';
   try { await VIEWS[v](); }
-  catch (e) { $('#view').innerHTML = failMessage(e); }
+  catch (e) { if (seq === latestRoute) $('#view').innerHTML = failMessage(e); }
+  if (seq !== latestRoute) { if (renderedRoute === latestRoute) route(); return; } // a stale view finished last: draw the current one again
+  renderedRoute = seq;
   refreshCounts();
 }
 addEventListener('hashchange', route);

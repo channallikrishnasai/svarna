@@ -723,6 +723,16 @@ function loginMiss(ip) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
 const STATIC = [['/vendor/three/', 'node_modules/three/'], ['/vendor/@noble/', 'node_modules/@noble/'], ['/shared/', 'shared/'], ['/', 'public/']];
 
+// Content-Security-Policy for a page: scripts only from this origin, plus the exact inline blocks (import maps,
+// page scripts) in the file being served, by hash. A script injected into the page cannot run.
+function cspFor(html) {
+  const hashes = [...String(html).matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+    // The browser hashes the text after turning CRLF into LF, so the server must do the same.
+    .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`);
+  return [`default-src 'self'`, `script-src 'self' ${hashes.join(' ')}`, `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob:`,
+    `media-src 'self' data: blob:`, `connect-src 'self'`, `font-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`].join('; ');
+}
+
 function serveStatic(req, res, url) {
   let p = url.pathname === '/' ? '/index.html' : url.pathname;
   if (SHOP_PAGES.has(p) && !authUser(req)) { res.writeHead(302, { location: '/login.html?next=' + encodeURIComponent(p) }); return res.end(); }
@@ -736,8 +746,8 @@ function serveStatic(req, res, url) {
     const base = path.join(ROOT, dir), file = path.join(base, decoded.slice(prefix.length));
     if (!file.startsWith(base)) break;
     return fs.readFile(file, (err, buf) => {
-      if (err) return fs.readFile(path.join(ROOT, 'public', '404.html'), (e2, page) => { res.writeHead(404, { 'content-type': 'text/html; charset=utf-8' }); res.end(e2 ? 'not found' : page); });
-      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+      if (err) return fs.readFile(path.join(ROOT, 'public', '404.html'), (e2, page) => { res.writeHead(404, { 'content-type': 'text/html; charset=utf-8', ...(e2 ? {} : { 'content-security-policy': cspFor(page) }) }); res.end(e2 ? 'not found' : page); });
+      res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-cache', ...(path.extname(file) === '.html' ? { 'content-security-policy': cspFor(buf) } : {}) });
       res.end(buf);
     });
   }
@@ -946,7 +956,7 @@ async function api(req, res, url) {
     // Public by design (anyone holding a receipt checks it), so it is budgeted by address: verifying a chain
     // costs a signature check per event.
     if (!takeToken(req.socket.remoteAddress || 'unknown', 'verify')) return json(res, 429, { error: 'Too many checks. Wait a few minutes.' });
-    const { events } = await body(req); need(Array.isArray(events) && events.length, 'events required');
+    const { events } = await body(req); need(Array.isArray(events) && events.length && events.every((e) => e && typeof e === 'object' && !Array.isArray(e)), 'events required');
     const server = txs.get(events[0].txId) || [];
     return json(res, 200, { ...verifyChain(events, PUB), knownToIssuer: server.length > 0, matchesIssuerCopy: server.length > 0 && server.length === events.length && server.every((e, i) => e.hash === events[i].hash && canon(e) === canon(events[i])) });
   }
@@ -1099,7 +1109,10 @@ async function api(req, res, url) {
   if (req.method === 'GET' && parts[1] === 'lender' && parts[2] === 'receipt') {
     const key = process.env.LENDER_KEY;
     if (!key) return json(res, 503, { error: 'lender access is not configured' });
-    if (req.headers['x-lender-key'] !== key) return json(res, 403, { error: 'invalid lender key' });
+    // Guesses are budgeted per address, and the key is compared in constant time.
+    if (!takeToken(req.socket.remoteAddress || 'unknown', 'lender')) return json(res, 429, { error: 'Too many requests. Wait a few minutes.' });
+    const given = Buffer.from(String(req.headers['x-lender-key'] || '')), want = Buffer.from(key);
+    if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json(res, 403, { error: 'invalid lender key' });
     const id = parts[3], s = url.searchParams.get('s'), evs2 = txs.get(id);
     const exp = sessions[id]?.shares?.[s];
     const ok = !!evs2 && !!exp && exp > Date.now() && !!valuate(evs2).receipt;
@@ -1178,6 +1191,8 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('x-frame-options', 'DENY');
   res.setHeader('referrer-policy', 'no-referrer');
   res.setHeader('permissions-policy', 'camera=(self), microphone=(self), geolocation=()');
+  // In production the site is served over HTTPS (deploy/DEPLOY.md): tell browsers never to fall back to plain HTTP.
+  if (process.env.NODE_ENV === 'production') res.setHeader('strict-transport-security', 'max-age=31536000');
   const url = new URL(req.url, 'http://x');
   // A browser sends Origin on any cross-site write. The session cookie is already SameSite=Strict; this
   // refuses the request as well, so a form posted from another page never reaches the counter.
@@ -1191,7 +1206,8 @@ const server = http.createServer(async (req, res) => {
   catch (e) { if (e instanceof Bad) json(res, 400, { error: e.message }); else { console.error(e); json(res, 500, { error: 'server error' }); } }
 });
 
-new WebSocketServer({ server, path: '/ws' }).on('connection', (ws, req) => {
+// The server only sends on this socket; a client never needs to send more than a ping.
+new WebSocketServer({ server, path: '/ws', maxPayload: 1024 }).on('connection', (ws, req) => {
   const u = new URL(req.url, 'http://x'), txId = u.searchParams.get('tx');
   if (!role(txId, u.searchParams.get('t'))) return ws.close(4003, 'invalid token');
   if (!subs.has(txId)) subs.set(txId, new Set());

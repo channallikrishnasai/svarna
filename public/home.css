@@ -278,3 +278,8 @@ body.home { background: #0b0906; color: #f6ead2; overflow-x: hidden; }
 
 /* Security: the list beside a pull-quote instead of a repeated photo. */
 .home .sec-note { margin: 0; font-family: var(--serif); font-size: clamp(1.15rem, 1.8vw, 1.45rem); line-height: 1.4; color: #e6d8b8; max-width: 30ch; padding-left: 1.2rem; border-left: 2px solid #e8b04a; }
+
+/* Cross-fade between the public pages only: the sign-in redirect into the console would abort it. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
