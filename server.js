@@ -17,6 +17,8 @@ import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked,
 const USERS_FILE = path.join(process.env.DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), 'data'), 'users.json');
 const webSessions = new Map(); // cookie token -> { user, exp }
 const SESSION_MS = 12 * 3600_000;
+// A share link (the Passport QR, a lender's read) lives 2 hours; the Passport makes a new one before it runs out.
+const SHARE_MS = 2 * 3600_000;
 // Set SECURE_COOKIES=1 when the site is served over HTTPS: the browser then sends the session cookie only over HTTPS.
 // In production the cookie is Secure unless SECURE_COOKIES=0; elsewhere it is Secure only when SECURE_COOKIES=1.
 const COOKIE_SECURE = (process.env.SECURE_COOKIES ? process.env.SECURE_COOKIES === '1' : process.env.NODE_ENV === 'production') ? '; Secure' : '';
@@ -1179,8 +1181,9 @@ async function api(req, res, url) {
   }
   if (req.method === 'POST' && parts[3] === 'share' && r === 'customer') {
     need(valuate(evs).receipt, 'no receipt');
-    const s = tok(), exp = Date.now() + 24 * 3600_000;
-    sessions[txId].shares[s] = exp; saveSessions();
+    const s = tok(), exp = Date.now() + SHARE_MS, shares = sessions[txId].shares;
+    for (const [k, e] of Object.entries(shares)) if (e < Date.now()) delete shares[k]; // expired links are dropped
+    shares[s] = exp; saveSessions();
     return json(res, 200, { s, exp });
   }
   json(res, 404, { error: 'unknown' });

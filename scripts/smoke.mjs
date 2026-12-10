@@ -74,7 +74,8 @@ try {
   assert.equal((await ev(C, 'ConsentGiven', { version: CONSENT.version, textHash: consentHash() })).s, 200);
   step('offer ₹2,12,844 accepted, consent recorded, receipt issued');
 
-  const share = (await call('POST', `/api/tx/${tx.txId}/share`, { token: C, body: {} })).b.s;
+  const shared = (await call('POST', `/api/tx/${tx.txId}/share`, { token: C, body: {} })).b, share = shared.s;
+  assert.ok(Math.abs(shared.exp - Date.now() - 2 * 3600_000) < 60_000, 'a share link lives 2 hours');
   assert.equal((await call('GET', `/api/tx/${tx.txId}/receipt?s=${share}`)).s, 200);
   assert.equal((await call('GET', `/api/tx/${tx.txId}/receipt?s=wrong`)).s, 403);
   step('share link works; a wrong link is refused');

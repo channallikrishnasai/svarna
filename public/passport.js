@@ -65,10 +65,12 @@ const evidenceRows = (bundle, receiptOk) => {
 
 // Consent wording is public, so the phone can check that what it stored is the text the customer agreed to.
 // The QR on each page opens the full receipt, with its photos, on any phone that scans it: a read-only link the
-// customer's own token creates, valid 24 hours and renewed whenever the Passport is opened with less than 2 hours left.
+// customer's own token creates. It expires after 2 hours; a new one replaces it 15 minutes before that, on opening the
+// Passport or while it stays open, so the QR on screen always works and an old screenshot of it stops working.
+const RENEW_MS = 15 * 60_000;
 async function ensureShare(id, bundle, base) {
   if (!bundle.token || !base) return;
-  if (bundle.share && bundle.share.exp - Date.now() > 2 * 3600_000) return;
+  if (bundle.share && bundle.share.exp - Date.now() > RENEW_MS) return;
   try { const { s, exp } = await api(`tx/${id}/share`, { token: bundle.token, body: {} }); bundle.share = { s, exp }; } catch { /* offline: the page shows the plain QR */ }
 }
 const qrText = (id, bundle, r, fp, base) => bundle.share && bundle.share.exp > Date.now() && base
@@ -177,7 +179,7 @@ const visaPage = (id, bundle, n, total, base) => {
     <dl class="pp-data">${DATA.map(([k, label]) => { const l = s.lines.find((x) => x.key === k); return l ? `<div><dt>${label}</dt><dd>${esc(fmt(l.value, l.unit))}</dd></div>` : ''; }).join('')}</dl>
     <div class="pp-seal ${ok ? 'ok' : 'bad'}" aria-label="${ok ? 'Verified on this phone' : 'Not verified: check failed'}"><span>${ok ? 'Verified' : 'Not verified'}</span><small>${ok ? 'on this phone' : 'check failed'}</small></div>
     <img class="pp-qr" src="/api/qr?d=${encodeURIComponent(qrText(id, bundle, r, fp, base))}" width="84" height="84" alt="${bundle.share ? 'QR code: scan to open this receipt with all its values and photos' : 'QR code with the receipt number, transaction ID and key fingerprint'}">
-    ${bundle.share ? '<span class="pp-qrnote">Scan for the full receipt and photos</span>' : ''}
+    ${bundle.share ? `<span class="pp-qrnote">Scan for the full receipt and photos · renews ${esc(new Date(bundle.share.exp - RENEW_MS).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }))}</span>` : ''}
     <div class="pp-mrz" aria-hidden="true"><span>${esc(m1)}</span><span>${esc(m2)}</span></div>
   </div>`;
 };
@@ -272,6 +274,7 @@ async function draw() {
   const base = await api('info').then((i) => i.lanUrl).catch(() => '');
   const [wordings] = await Promise.all([Promise.all(ids.map((id) => wordingCheck(p[id]))), Promise.all(ids.map((id) => ensureShare(id, p[id], base)))]);
   save(p);
+  scheduleRenew(ids.map((id) => p[id].share?.exp).filter(Boolean));
   data = { p, ids, wordings, stats };
 
   const faces = [[coverFront(), insideCover(stats)], [contentsPage(ids.map((id) => ({ id, r: valuate(p[id].events).receipt || {} }))), verso(2)]];
@@ -298,6 +301,27 @@ async function draw() {
   // The book lands, the light runs across the foil, the cover opens, then it turns to your latest receipt.
   setTimeout(() => setSpread(0), 1500);
   if (target > 0) setTimeout(() => setSpread(target), 1500 + TURN_MS + 150);
+}
+
+// While the Passport stays open, swap each QR for a fresh link before the old one expires.
+let renewTimer = 0;
+function scheduleRenew(exps) {
+  clearTimeout(renewTimer);
+  if (!exps.length) return;
+  renewTimer = setTimeout(async () => {
+    const p = pp(), base = await api('info').then((i) => i.lanUrl).catch(() => '');
+    await Promise.all(Object.keys(p).map((id) => ensureShare(id, p[id], base)));
+    save(p);
+    for (const id of Object.keys(p)) {
+      const face = document.getElementById('r-' + id), b = p[id];
+      if (!face || !b.share) continue;
+      const fp = b.pub ? fingerprint(b.pub) : '';
+      face.querySelector('.pp-qr').src = '/api/qr?d=' + encodeURIComponent(qrText(id, b, valuate(b.events).receipt, fp, base));
+      const note = face.querySelector('.pp-qrnote');
+      if (note) note.textContent = 'Scan for the full receipt and photos · renews ' + new Date(b.share.exp - RENEW_MS).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    }
+    scheduleRenew(Object.values(p).map((b) => b.share?.exp).filter(Boolean));
+  }, Math.max(60_000, Math.min(...exps) - RENEW_MS - Date.now()));
 }
 
 // ---- Turning pages: buttons, keys, taps and a page that follows your finger -----------------------------------------
