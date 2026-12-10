@@ -9,7 +9,7 @@ const txId = h.get('tx'), token = h.get('t');
 window.frameAuth = { 'x-tx': txId || '', 'x-token': token || '' };
 // The 3D scene is optional: if its library cannot load, the page still works without it.
 let scene = { pulse() {} };
-import('/scene.js').then(({ mountScene }) => { scene = mountScene($('#mini'), { mini: true }); }).catch(() => {});
+import('/scene.js').then(({ mountScene }) => { scene = mountScene($('#mini'), { mini: true, interactive: true }); }).catch(() => {});
 let lang = localStorage.getItem('swarna.lang') || 'kn';
 let state = null, events = [], alerted = new Set(), lastSeq = -1;
 

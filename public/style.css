@@ -2,7 +2,7 @@
   --bg: #0b0906; --ink: #f6ead2; --mute: #b5a68a; --gold: #e8b04a; --gold2: #ffd98a; --red: #ff5a64; --green: #5fd39a;
   --glass: rgba(255, 244, 220, 0.06); --line: rgba(255, 220, 150, 0.16);
   --font: "Segoe UI", system-ui, -apple-system, "Noto Sans Kannada", "Noto Sans", sans-serif;
-  --serif: Georgia, "Times New Roman", serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -86,7 +86,7 @@ video, .preview { width: 100%; border-radius: 12px; border: 1px solid var(--line
 
 /* Phone layout */
 .phone { max-width: 560px; margin: 0 auto; padding: 0.8rem; display: grid; gap: 0.8rem; }
-.phone .hero3d { height: 150px; position: relative; }
+.phone .hero3d { height: clamp(190px, 30vh, 260px); position: relative; margin: -0.4rem 0 0.2rem; }
 .phone .hero3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .langs { display: flex; gap: 0.3rem; }
 .langs button { padding: 0.25rem 0.6rem; font-size: 0.8rem; background: transparent; color: var(--mute); border-color: var(--line); }

@@ -8,6 +8,7 @@
 <title>SWARNA · The Glass Counter</title>
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/home.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/examples/jsm/"}}</script>
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
@@ -16,25 +17,21 @@
   <a class="brand" href="#top" aria-label="SWARNA, back to top"><span class="brand-word">SWARNA</span><img src="/icon-mark.png" alt="" width="256" height="256"></a>
   <nav class="home-links" aria-label="Sections">
     <a href="#valuation">Valuation</a>
-    <a href="#journey">Journey</a>
+    <a href="#see">The counter</a>
     <a href="#trust">Trust</a>
     <a href="#disputes">Disputes</a>
-    <a href="#partners">Partners</a>
-    <a href="#ask">Ask SWARNA</a>
+    <a href="#passport">Passport</a>
     <a href="/sections.html">The four stages</a>
-    <a href="#security">Security</a>
   </nav>
   <a class="btn ghost small" href="/login.html">Shop sign-in</a>
   <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="mobileMenu" aria-label="Open menu">Menu</button>
 </header>
 <nav class="mobile-menu" id="mobileMenu" aria-label="Sections on mobile" hidden>
   <a href="#valuation">Valuation</a>
-  <a href="#journey">Journey</a>
+  <a href="#see">The counter</a>
   <a href="#trust">Trust</a>
   <a href="#disputes">Disputes</a>
-  <a href="#partners">Partners</a>
-  <a href="#ask">Ask SWARNA</a>
-  <a href="#security">Security</a>
+  <a href="#passport">Passport</a>
   <a href="/sections.html">The four stages</a>
   <a href="/login.html">Shop sign-in</a>
 </nav>
@@ -50,35 +47,13 @@
       </div>
 
       <div class="hero-copy pos-intro stage is-on" data-stage="intro" data-from="0" data-to="0.24">
-        <p class="eyebrow">The Glass Counter · Prototype · Demo data</p>
+        <p class="eyebrow">Old-gold exchange · Prototype · Demo data</p>
         <h1 id="heroTitle">Your gold. Your story. Your proof.</h1>
-        <p class="tagline">Every gram has a story. Every gram deserves trust.</p>
-        <p class="lead">An old-gold exchange, weighed line by line at the counter and shown on the customer's own phone, with a signed receipt she keeps.</p>
+        <p class="lead">Weighed line by line at the counter, shown on the customer's own phone as it happens, and closed with a signed receipt she keeps.</p>
         <div class="cta-row">
           <a class="btn" href="/console.html">Open the Partner Console</a>
-          <a class="btn ghost" href="/c.html">Customer view (needs the counter QR)</a>
           <a class="btn ghost" href="/receipt.html">Verify a receipt</a>
         </div>
-      </div>
-
-      <!-- Valuation overlay: shown while the scrub is between about 3.5 s and 7.5 s. -->
-      <div class="hero-copy pos-valuation stage" id="valuation" data-stage="valuation" data-from="0.30" data-to="0.52" aria-labelledby="valTitle">
-        <p class="eyebrow">Valuation</p>
-        <h2 id="valTitle">How the offer is worked out</h2>
-        <p>Net weight times purity, times the day's rate per gram, less the shop's posted charges. Every line shows where its figure came from.</p>
-        <table class="kv demo-table">
-          <caption>DEMO example from valuate() in shared/core.js (run: npm run demo-valuation). Sample figures and a DEMO rate, not a live rate.</caption>
-<!-- demo-valuation:start -->
-          <tr><td>Gross weight</td><td>20.120 g</td></tr>
-          <tr><td>Stones and non-gold parts</td><td>2.000 g</td></tr>
-          <tr><td>Net weight</td><td>18.120 g</td></tr>
-          <tr><td>Purity (hallmark as entered)</td><td>916 / 1000</td></tr>
-          <tr><td>DEMO rate per gram</td><td>₹12,630 (DEMO)</td></tr>
-          <tr><td>Posted charges (refining and testing)</td><td>₹1,500</td></tr>
-          <tr><td>Estimate</td><td>₹2,08,131.73 (DEMO)</td></tr>
-          <!-- demo-valuation:end -->
-        </table>
-        <p class="disclaimer">This is an estimate worked out by the counter's rules. It is not a guaranteed jeweller purchase offer. The figures above are a DEMO example: sample weights and a DEMO rate, run through the counter's valuation code.</p>
       </div>
 
       <!-- Journey overlay: shown from about 10.7 s to 12.8 s, after the nugget and lab scene has passed. Nothing shows about 3.5 to 4.5 s (passport and scale blend) or 7.8 to 10.7 s (nugget and lab setting). -->
@@ -129,6 +104,34 @@
     </div>
   </section>
 
+  <!-- Valuation: the worked example beside a 3D piece the visitor can turn. The table rows are written by npm run demo-valuation -- --write. -->
+  <section class="block valuation" id="valuation" aria-labelledby="valTitle">
+    <div class="val-grid">
+      <div class="val-stage">
+        <canvas id="piece" role="img" aria-label="A gold chain with a ruby pendant, in 3D. Drag sideways to turn it."></canvas>
+        <p class="val-hint" aria-hidden="true">Drag to turn</p>
+      </div>
+      <div class="val-copy">
+        <p class="kicker">Valuation</p>
+        <h2 id="valTitle">How the offer is worked out</h2>
+        <p class="val-formula"><span>Net weight</span><i>×</i><span>Purity</span><i>×</i><span>Rate per gram</span><i>−</i><span>Posted charges</span></p>
+        <table class="kv demo-table" id="valTable">
+          <caption>Worked example: a sample piece and a DEMO rate, run through the counter's own valuation code.</caption>
+<!-- demo-valuation:start -->
+          <tr><td>Gross weight</td><td>20.120 g</td></tr>
+          <tr><td>Stones and non-gold parts</td><td>2.000 g</td></tr>
+          <tr><td>Net weight</td><td>18.120 g</td></tr>
+          <tr><td>Purity (hallmark as entered)</td><td>916 / 1000</td></tr>
+          <tr><td>DEMO rate per gram</td><td>₹12,630 (DEMO)</td></tr>
+          <tr><td>Posted charges (refining and testing)</td><td>₹1,500</td></tr>
+          <tr><td>Estimate</td><td>₹2,08,131.73 (DEMO)</td></tr>
+          <!-- demo-valuation:end -->
+        </table>
+        <p class="disclaimer">An estimate by the counter's rules, not a guaranteed purchase offer. Every line on the customer's phone names where its figure came from.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="block" aria-label="Counter figures">
     <p class="kicker">Live from this counter</p>
     <div class="stats" id="stats">
@@ -142,36 +145,33 @@
   <section class="block gallery" id="see" aria-labelledby="seeTitle">
     <p class="kicker">Inside the counter</p>
     <h2 id="seeTitle">See where each part happens</h2>
-    <div class="cards gallery-cards">
-      <article class="card">
-        <img class="card-photo" src="/jewel-poster.jpg" alt="A burgundy garnet in a gold setting on dark velvet" width="1280" height="720" loading="lazy" decoding="async">
-        <h3>The counter</h3>
-        <p>The jeweller works each exchange line by line: weight, purity, rate, charges and the offer.</p>
-        <a class="btn small" href="/console.html">Open the Partner Console</a>
-      </article>
-      <article class="card">
-        <img class="card-photo" src="/hero-poster.jpg" alt="Gold chain on a dark velvet cloth" width="1920" height="1080" loading="lazy" decoding="async">
-        <h3>The customer's phone</h3>
-        <p>The customer sees every line on her own phone, accepts or declines, and keeps a signed copy.</p>
-        <a class="btn ghost small" href="/c.html">Customer view (needs the counter QR)</a>
-      </article>
-      <article class="card">
-        <img class="card-photo card-logo" src="/logo.webp" alt="SWARNA logo" width="760" height="690" loading="lazy" decoding="async">
-        <h3>Anyone can check</h3>
-        <p>A receipt can be checked on any phone. The check confirms the record has not changed since it was signed.</p>
-        <a class="btn ghost small" href="/receipt.html">Verify a receipt</a>
-      </article>
+    <div class="shots">
+      <a class="shot" href="/console.html">
+        <span class="shot-frame"><img src="/sections-shots/evaluate.png" alt="The Partner Console's gold analysis step: stones, fineness and the hallmark photo beside the live valuation" width="1440" height="900" loading="lazy" decoding="async"></span>
+        <span class="shot-text"><b>The counter</b> The jeweller records weight, purity, rate and charges. Each one saves as a signed entry.</span>
+      </a>
+      <a class="shot" href="/sections.html">
+        <span class="shot-frame"><img src="/sections-shots/exchange.png" alt="The offer step, with the offer presented to the customer and the receipt ready to sign" width="1440" height="900" loading="lazy" decoding="async"></span>
+        <span class="shot-text"><b>The offer</b> The jeweller presents it; the customer sees the same lines on her phone, asks why, then accepts or declines.</span>
+      </a>
+      <a class="shot" href="/receipt.html">
+        <span class="shot-frame"><img src="/sections-shots/verify.png" alt="The receipt check page, where a receipt's signature is checked on the device" width="1440" height="900" loading="lazy" decoding="async"></span>
+        <span class="shot-text"><b>Anyone can check</b> Any phone confirms the receipt has not changed since it was signed.</span>
+      </a>
     </div>
   </section>
 
   <section class="block" id="trust" aria-labelledby="trustTitle">
-    <h2 id="trustTitle">Trust, built into each record</h2>
-    <div class="cards">
-      <article class="card"><h3>Signed, in order</h3><p>Each event carries the hash of the one before it and a signature from the counter's key. A changed event breaks the chain at that point.</p></article>
-      <article class="card"><h3>A copy the customer holds</h3><p>With her consent, the customer's phone keeps a signed copy. It checks its own signature without a network connection.</p></article>
-      <article class="card"><h3>Honest about gaps</h3><p>A purity from a hallmark needs its HUID and a photo. The HUID is recorded as entered and is not yet checked against the hallmarking service.</p></article>
-      <article class="card"><h3>Daily witness file</h3><p>Each day a digest of the exchanges is written. It is published to a repository in the shop's own account, which is not independent verification.</p></article>
+    <div class="trust-head">
+      <h2 id="trustTitle">Trust, built into each record</h2>
+      <p>Four rules the counter keeps on every exchange, including the ones it cannot keep yet.</p>
     </div>
+    <ol class="rules">
+      <li><span class="rule-n">01</span><h3>Signed, in order</h3><p>Each entry carries the hash of the one before it and a signature from the counter's key. A changed entry breaks the chain at that point.</p></li>
+      <li><span class="rule-n">02</span><h3>A copy the customer holds</h3><p>With her consent, her phone keeps a signed copy. It checks its own signature without a network connection.</p></li>
+      <li><span class="rule-n">03</span><h3>Honest about gaps</h3><p>A hallmark purity needs its HUID and a photo. The HUID is recorded as entered and is not yet checked against the hallmarking service.</p></li>
+      <li><span class="rule-n">04</span><h3>Daily witness file</h3><p>Each day a digest of the exchanges is written. It goes to a repository in the shop's own account, which is not independent verification.</p></li>
+    </ol>
   </section>
 
   <section class="block" id="disputes" aria-labelledby="disputeTitle">
@@ -199,7 +199,7 @@
       </article>
       <article class="card">
         <h3>For lenders</h3>
-        <p>Lender access is not set up. The counter keeps records; it does not yet give lenders any access, and this page does not imply a lending partnership.</p>
+        <p>A lender reads a receipt only with the shop's lender key and the customer's live share link, and every read is logged. No lender has used it yet.</p>
         <a class="btn ghost small" href="#security">How customers control their records</a>
       </article>
     </div>
@@ -223,9 +223,8 @@
       <li>Sign-in uses hashed passwords, roles for owners and staff, and a session cookie. Production use needs HTTPS, which this prototype does not yet have.</li>
       <li>The records are on the counter computer, backed up daily. Off-device backup is not yet in place.</li>
     </ul>
-    <p class="note">We reduce the risk and make changes traceable. We do not claim a record can never be altered; a changed record breaks its chain and is shown as such.</p>
     </div>
-    <figure class="split-photo"><img class="" src="/jewel-poster.jpg" alt="A burgundy garnet in a gold setting on dark velvet" width="1280" height="720" loading="lazy" decoding="async"></figure>
+    <p class="note sec-note">We reduce the risk and make changes traceable. We do not claim a record can never be altered; a changed record breaks its chain and is shown as such.</p>
     </div>
   </section>
 

@@ -87,11 +87,44 @@ if (!reduced) {
 }
 paint(progress());
 
-// ---- Sections below the hero reveal as they arrive ----
-const io = new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-}, { threshold: 0.12 });
-document.querySelectorAll('.block, .vault').forEach((el) => io.observe(el));
+// ---- Hero entrance: once, on load. Sections below are always visible; nothing waits for the scroll to show. ----
+requestAnimationFrame(() => document.body.classList.add('entered'));
+
+// ---- Valuation: a 3D piece to turn, and the estimate worked out once when the section first comes into view ----
+const piece = $('piece');
+if (piece) {
+  let scene = null;
+  const estCell = document.querySelector('#valTable tr:last-child td:last-child');
+  const finalText = estCell?.textContent || '';
+  const m = finalText.match(/₹([\d,]+(?:\.\d+)?)/);
+  const target = m ? Number(m[1].replace(/,/g, '')) : 0;
+  const fmtINR = (v) => '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const play = () => {
+    scene?.pulse('done');
+    if (reduced || !target || !estCell) return;
+    const t0 = performance.now(), dur = 1400, suffix = finalText.slice(finalText.indexOf(m[0]) + m[0].length);
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      estCell.textContent = k < 1 ? fmtINR(target * e) + suffix : finalText;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  // Load three.js only as the section nears the screen; the table reads the same without it.
+  const near = new IntersectionObserver(async (es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    near.disconnect();
+    try { scene = (await import('/scene.js')).mountScene(piece, { interactive: true }); }
+    catch { piece.closest('.val-stage')?.classList.add('no-3d'); }
+  }, { rootMargin: '600px 0px' });
+  near.observe(piece);
+  const seen = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    seen.disconnect();
+    setTimeout(play, 250);
+  }, { threshold: 0.5 });
+  seen.observe($('valuation'));
+}
 
 // ---- Live figures from the counter server ----
 fetch('/api/stats').then((r) => (r.ok ? r.json() : Promise.reject())).then((s) => {
