@@ -7,10 +7,11 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { consentHash, CONSENT, verifyChain } from '../shared/core.js';
+import { freePort } from './free-port.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-smoke-'));
-const PORT = 3900 + Math.floor(Math.random() * 90);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const LENDER_KEY = 'smoke-lender-key';
 

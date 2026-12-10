@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePort } from '../scripts/free-port.mjs';
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -27,7 +28,7 @@ export async function startServer() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-test-'));
   let port = 0, attempt = null;
   for (let tries = 0; tries < 12; tries++) {
-    port = 4700 + Math.floor(Math.random() * 200);
+    port = await freePort();
     attempt = await launch(dataDir, port);
     if (attempt.started) break;
     attempt.proc.kill();

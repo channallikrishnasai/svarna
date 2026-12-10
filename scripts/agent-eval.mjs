@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './free-port.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = {};
@@ -19,7 +20,7 @@ if (!KEY) { console.error('No GEMINI_API_KEY in the environment or .env. Nothing
 const MODEL = process.env.GEMINI_MODEL || env.GEMINI_MODEL || 'gemini-2.5-flash';
 
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-eval-'));
-const PORT = 4400 + Math.floor(Math.random() * 90);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
 const srv = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT: String(PORT), DATA_DIR, LENDER_KEY: 'x', GEMINI_API_KEY: KEY, GEMINI_MODEL: MODEL }, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; srv.stdout.on('data', (d) => (log += d)); srv.stderr.on('data', (d) => (log += d));

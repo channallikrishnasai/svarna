@@ -8,14 +8,15 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './free-port.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-biz-'));
-const PORT = 4000 + Math.floor(Math.random() * 90);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
 
 // A local stand-in for the Gemini service: the server is pointed at it, so the tests never reach the internet.
-const AI_PORT = 5000 + Math.floor(Math.random() * 90);
+const AI_PORT = await freePort();
 const aiKeysSeen = [];
 let reconcileAnswer = null;
 let drsStub = 'good';
@@ -115,7 +116,7 @@ try {
   assert.equal((await call('POST', `/api/drs/${txId}/resolve`, { body: { name: 'refining', outcome: 'explained' } })).s, 400);
   // AI draft: every amount comes from the case, the reason is left as a gap, and the gap blocks saving.
   const draft = await call('POST', `/api/drs/${txId}/draft`, { body: { name: 'refining' } });
-  assert.equal(draft.b.aiStatus, 'ok');
+  assert.equal(draft.b.aiStatus, 'ok', `DRS draft: ${draft.b.error || JSON.stringify(draft.b)}`);
   assert.ok(draft.b.draft.includes('₹1,500') && draft.b.draft.includes('₹1,000') && draft.b.draft.includes('₹500'), 'the draft carries the amounts from the case');
   assert.equal(draft.b.needsReason, true);
   assert.ok(draft.b.draft.includes('[state the reason]'));

@@ -6,10 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { freePort } from './free-port.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-recovery-'));
-const PORT = 4200 + Math.floor(Math.random() * 90);
+const PORT = await freePort();
 // A complete-looking line followed by a torn one, as a crash in the middle of a write would leave it.
 // The valid event is genuinely signed with this data folder's key, so the startup check accepts it.
 const { newSecret, signEvent } = await import('../shared/core.js');

@@ -8,10 +8,11 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { verifyChain, canon } from '../shared/core.js';
+import { freePort } from './free-port.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'swarna-drill-'));
-const PORT = 4300 + Math.floor(Math.random() * 90);
+const PORT = await freePort();
 const BASE = `http://127.0.0.1:${PORT}`;
 let srv = null, cookie = '';
 const start = () => new Promise((ok, bad) => {
