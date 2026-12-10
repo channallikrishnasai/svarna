@@ -229,23 +229,36 @@ export function stockView(events) {
   return [...items.values()];
 }
 
+// Each issue of gold is its own job, named by the seq of its KarigarIssued event. A return names the issue it is for,
+// and an issue is settled when a return says so (or when everything has come back). Loss is measured only on settled
+// issues, so a second batch still at the bench is open, never counted as lost against the first.
+// Returns written before issues were linked carry no issue: each settles that karigar's oldest open issue.
+const pct = (part, whole) => (whole ? Math.round((part * 10000) / whole) / 100 : 0);
 export function karigarView(events, bandPct = KARIGAR_BAND_PCT) {
   const k = new Map();
   for (const ev of events) {
     const p = ev.payload;
     if (!['KarigarIssued', 'KarigarReturned'].includes(ev.type)) continue;
-    if (!k.has(p.karigar)) k.set(p.karigar, { karigar: p.karigar, issuedMg: 0, returnedMg: 0, scrapMg: 0, pieces: 0 });
+    if (!k.has(p.karigar)) k.set(p.karigar, { karigar: p.karigar, issues: [] });
     const r = k.get(p.karigar);
-    if (ev.type === 'KarigarIssued') r.issuedMg += p.mg;
-    else { r.returnedMg += p.mg; r.scrapMg += p.scrapMg || 0; r.pieces += 1; }
+    if (ev.type === 'KarigarIssued') { r.issues.push({ id: ev.seq, ts: ev.ts, mg: p.mg, returnedMg: 0, scrapMg: 0, returns: 0, settled: false }); continue; }
+    const legacy = p.issue === undefined;
+    const issue = legacy ? r.issues.find((i) => !i.settled) : r.issues.find((i) => i.id === p.issue);
+    if (!issue) continue; // a return for an issue this log does not hold is ignored, never spread over others
+    issue.returnedMg += p.mg; issue.scrapMg += p.scrapMg || 0; issue.returns += 1;
+    if (legacy || p.settles || issue.mg - issue.returnedMg - issue.scrapMg <= 0) issue.settled = true;
   }
-  // Loss is only measured once something has come back. Issued weight with no return yet is open, not lost.
-  // shortcut: returns are not linked to a specific issue, so with several issues outstanding the loss is against all issued weight; link returns to issues before pilot.
   return [...k.values()].map((r) => {
-    if (!r.pieces) return { ...r, openMg: r.issuedMg, lossMg: 0, lossPct: null, flag: false };
-    const lossMg = r.issuedMg - r.returnedMg - r.scrapMg;
-    const lossPct = r.issuedMg ? Math.round((lossMg * 10000) / r.issuedMg) / 100 : 0;
-    return { ...r, openMg: 0, lossMg, lossPct, flag: lossPct > bandPct };
+    const issues = r.issues.map((i) => {
+      const outMg = i.mg - i.returnedMg - i.scrapMg;
+      const lossMg = i.settled ? outMg : 0, lossPct = i.settled ? pct(lossMg, i.mg) : null;
+      return { ...i, openMg: i.settled ? 0 : outMg, lossMg, lossPct, flag: i.settled && lossPct > bandPct };
+    });
+    const sum = (f, list = issues) => list.reduce((a, i) => a + i[f], 0);
+    const settled = issues.filter((i) => i.settled);
+    const lossMg = sum('lossMg', settled), lossPct = settled.length ? pct(lossMg, sum('mg', settled)) : null;
+    return { karigar: r.karigar, issuedMg: sum('mg'), returnedMg: sum('returnedMg'), scrapMg: sum('scrapMg'), pieces: sum('returns'),
+      openMg: sum('openMg'), lossMg, lossPct, flag: lossPct !== null && lossPct > bandPct, issues };
   });
 }
 

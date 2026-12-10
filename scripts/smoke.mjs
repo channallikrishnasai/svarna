@@ -76,11 +76,12 @@ try {
 
   const shared = (await call('POST', `/api/tx/${tx.txId}/share`, { token: C, body: {} })).b, share = shared.s;
   assert.ok(Math.abs(shared.exp - Date.now() - 2 * 3600_000) < 60_000, 'a share link lives 2 hours');
-  assert.equal((await call('GET', `/api/tx/${tx.txId}/receipt?s=${share}`)).s, 200);
-  assert.equal((await call('GET', `/api/tx/${tx.txId}/receipt?s=wrong`)).s, 403);
+  assert.equal((await call('GET', `/api/tx/${tx.txId}/receipt`, { headers: { 'x-share': share } })).s, 200);
+  assert.equal((await call('GET', `/api/tx/${tx.txId}/receipt`, { headers: { 'x-share': 'wrong' } })).s, 403);
+  assert.equal((await call('GET', `/api/tx/${tx.txId}/receipt?s=${share}`)).s, 403, 'a share token in the address is ignored');
   step('share link works; a wrong link is refused');
 
-  const L = (s, key) => call('GET', `/api/lender/receipt/${tx.txId}?s=${s}`, { headers: key ? { 'x-lender-key': key } : {} });
+  const L = (s, key) => call('GET', `/api/lender/receipt/${tx.txId}`, { headers: { 'x-share': s, ...(key ? { 'x-lender-key': key } : {}) } });
   assert.equal((await L(share)).s, 403);
   assert.equal((await L(share, 'wrong-key')).s, 403);
   assert.equal((await L('wrong', LENDER_KEY)).s, 403);

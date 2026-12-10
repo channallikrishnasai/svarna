@@ -21,8 +21,12 @@ async function load() {
     : '<tr><td class="mute">No items yet.</td></tr>';
   $('#karTable').innerHTML = karigars.length
     ? karigars.map((k) => `<tr><td><b>${esc(k.karigar)}</b><br><span class="small mute">issued ${esc(fmtG(k.issuedMg))} · returned ${esc(fmtG(k.returnedMg))} · scrap ${esc(fmtG(k.scrapMg))}</span></td>
-        <td class="${k.flag ? 'bad' : 'ok'}">${k.lossPct === null ? 'open, nothing returned yet' : `loss ${k.lossPct}%${k.flag ? '<br><span class="small">above band</span>' : ''}`}</td></tr>`).join('')
+        <td class="${k.flag ? 'bad' : 'ok'}">${k.lossPct === null ? 'nothing settled yet' : `loss ${k.lossPct}% on settled issues${k.flag ? '<br><span class="small">above band</span>' : ''}`}${k.openMg ? `<br><span class="small mute">${esc(fmtG(k.openMg))} still out</span>` : ''}</td></tr>`).join('')
     : '<tr><td class="mute">No karigar entries yet.</td></tr>';
+  const open = karigars.flatMap((k) => k.issues.filter((i) => !i.settled).map((i) => ({ k: k.karigar, i })));
+  $('#kIssue').innerHTML = open.length
+    ? open.map(({ k, i }) => `<option value="${i.id}" data-k="${esc(k)}">${esc(k)} · ${esc(fmtG(i.mg))} issued ${esc(new Date(i.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} · ${esc(fmtG(i.openMg))} out</option>`).join('')
+    : '<option value="">Nothing is out with a karigar</option>';
 }
 
 async function act(fn, msgEl) {
@@ -36,7 +40,11 @@ $('#stockTable').onclick = (e) => {
   act(() => call('POST', 'events', { type: 'StockSold', payload: { huid: b.dataset.sell } }), $('#stockMsg'));
 };
 $('#issue').onclick = () => act(() => call('POST', 'events', { type: 'KarigarIssued', payload: { karigar: $('#kName').value, mg: mg($('#kOut').value) } }), $('#karMsg'));
-$('#ret').onclick = () => act(() => call('POST', 'events', { type: 'KarigarReturned', payload: { karigar: $('#kName').value, mg: mg($('#kBack').value), scrapMg: mg($('#kScrap').value || 0) } }), $('#karMsg'));
+$('#ret').onclick = () => act(() => {
+  const o = $('#kIssue').selectedOptions[0];
+  if (!o || !o.value) throw new Error('Issue gold to a karigar first.');
+  return call('POST', 'events', { type: 'KarigarReturned', payload: { karigar: o.dataset.k, issue: Number(o.value), mg: mg($('#kBack').value), scrapMg: mg($('#kScrap').value || 0), settles: $('#kSettle').checked } });
+}, $('#karMsg'));
 
 (async () => {
   try {

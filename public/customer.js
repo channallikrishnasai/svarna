@@ -1,10 +1,9 @@
-import { $, api, live, toast, renderLines, explain, flagText, speak, hasVoice, esc, loadFrames } from '/ui.js';
+import { $, api, fromLink, live, toast, renderLines, explain, flagText, speak, hasVoice, esc, loadFrames } from '/ui.js';
 import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS, DEDUCTION_RULES } from '/shared/core.js';
 
-const h = new URLSearchParams(location.hash.slice(1));
 // A new QR scanned into an open tab only changes the hash; start over on the new session.
 addEventListener('hashchange', () => location.reload());
-const txId = h.get('tx'), token = h.get('t');
+const { tx: txId, secret: token } = fromLink('t');
 // Photos on the customer's phone are fetched with this exchange's token in a header; the server shares nothing else.
 window.frameAuth = { 'x-tx': txId || '', 'x-token': token || '' };
 // The 3D scene is optional: if its library cannot load, the page still works without it.

@@ -1,19 +1,18 @@
-import { $, api, toast, esc } from '/ui.js';
+import { $, api, fromLink, toast, esc } from '/ui.js';
 import { valuate, verifyChain, fmt, sha, canon } from '/shared/core.js';
 
 // The 3D background reacts to the check (fx.js); without it, nothing else changes.
 const scene = { pulse: (kind) => document.dispatchEvent(new CustomEvent('fx:pulse', { detail: kind })) };
-const h = new URLSearchParams(location.hash.slice(1));
 // A new QR scanned into an open tab only changes the hash; start over on the new session.
 addEventListener('hashchange', () => location.reload());
-const txId = h.get('tx'), share = h.get('s');
+const { tx: txId, secret: share } = fromLink('s');
 const pp = JSON.parse(localStorage.getItem('swarna.passport') || '{}');
 let bundle = null; // { events, pub, token? }
 
 async function init() {
   if (txId && pp[txId]?.pub) bundle = pp[txId];
   else if (txId && share) {
-    try { const r = await api(`tx/${txId}/receipt?s=${encodeURIComponent(share)}`); bundle = { events: r.events, pub: r.pub, expires: r.expires }; }
+    try { const r = await api(`tx/${txId}/receipt`, { headers: { 'x-share': share } }); bundle = { events: r.events, pub: r.pub, expires: r.expires }; }
     catch (e) { $('#load').hidden = false; return toast(e.message, 'err'); }
   }
   if (!bundle) { $('#load').hidden = false; return; }

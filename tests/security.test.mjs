@@ -117,7 +117,7 @@ test('verify refuses malformed input with 400, and lender key guesses are refuse
   try {
     assert.equal((await srv.call('POST', '/api/verify', { body: { events: [null] } })).s, 400);
     assert.equal((await srv.call('POST', '/api/verify', { body: { events: ['x'] } })).s, 400);
-    const r = await fetch(srv.base + '/api/lender/receipt/x?s=y', { headers: { 'x-lender-key': 'wrong' } });
+    const r = await fetch(srv.base + '/api/lender/receipt/x', { headers: { 'x-lender-key': 'wrong', 'x-share': 'y' } });
     assert.equal(r.status, 403);
   } finally { await srv.stop(); }
 });

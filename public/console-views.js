@@ -341,6 +341,7 @@ export async function viewRegister() {
   if (!regToken) regToken = (await api('register/session')).token;
   const led = await api('register/ledger', { token: regToken });
   const stock = led.stock, karigars = led.karigars;
+  const openIssues = karigars.flatMap((k) => k.issues.filter((i) => !i.settled).map((i) => ({ k: k.karigar, i })));
   const inStock = stock.filter((s) => s.status === 'in stock');
   main().innerHTML = `
     <div class="page-head"><div><h1>Gold Register</h1><p class="mute">Inventory, karigar balances and audit. Records are appended, never edited.</p></div></div>
@@ -365,15 +366,16 @@ export async function viewRegister() {
           <p><button class="ghost" id="markSold">Mark as sold</button></p>` : '<p class="mute">Nothing in stock.</p>'}</div>
       </div></section>
     <section class="panel"><h2>Karigar management</h2>
-      ${karigars.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Karigar</th><th>Issued</th><th>Returned</th><th>Scrap</th><th>Loss</th><th>Balance</th></tr></thead><tbody>
+      ${karigars.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>Karigar</th><th>Issued</th><th>Returned</th><th>Scrap</th><th>Loss on settled issues</th><th>Still out</th></tr></thead><tbody>
         ${karigars.map((k) => `<tr><td>${esc(k.karigar)}</td><td>${esc(g(k.issuedMg))}</td><td>${esc(g(k.returnedMg))}</td><td>${esc(g(k.scrapMg))}</td>
-          <td>${k.lossPct === null ? 'open, nothing returned yet' : `${esc(g(k.lossMg))} (${k.lossPct}%) ${k.flag ? pill('Review', 'warn-pill') : ''}`}</td><td>${esc(g(k.issuedMg - k.returnedMg - k.scrapMg))}</td></tr>`).join('')}
+          <td>${k.lossPct === null ? 'nothing settled yet' : `${esc(g(k.lossMg))} (${k.lossPct}%) ${k.flag ? pill('Review', 'warn-pill') : ''}`}</td><td>${esc(g(k.openMg))}</td></tr>`).join('')}
         </tbody></table></div><p class="small mute">Loss band ${led.bandPct}%: a loss above it is a prompt to review, not a finding.</p>` : '<p class="mute">No gold issued to karigars yet.</p>'}
       <div class="split">
         <div><h3>Issue gold</h3><label for="kn">Karigar</label><input id="kn" maxlength="40"><label for="kg">Weight (g)</label><input id="kg" type="number" step="0.001" min="0.001"><p><button id="issue">Issue</button></p></div>
-        <div><h3>Record return</h3>${karigars.length ? `<label for="rk">Karigar</label><select id="rk">${karigars.map((k) => `<option>${esc(k.karigar)}</option>`).join('')}</select>
+        <div><h3>Record return</h3>${openIssues.length ? `<label for="rk">Issue it is for</label><select id="rk">${openIssues.map(({ k, i }) => `<option value="${i.id}" data-k="${esc(k)}">${esc(k)} · ${esc(g(i.mg))} issued ${esc(new Date(i.ts).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }))} · ${esc(g(i.openMg))} out</option>`).join('')}</select>
           <label for="rg">Finished weight (g)</label><input id="rg" type="number" step="0.001" min="0.001"><label for="rs">Scrap (g)</label><input id="rs" type="number" step="0.001" min="0">
-          <p><button id="ret">Record return</button></p>` : '<p class="mute">Issue gold first.</p>'}</div>
+          <label class="check"><input type="checkbox" id="rset" checked> This settles the issue: whatever is still out counts as loss</label>
+          <p><button id="ret">Record return</button></p>` : `<p class="mute">${karigars.length ? 'Nothing is out with a karigar.' : 'Issue gold first.'}</p>`}</div>
       </div></section>
     <section class="panel"><h2>Audit</h2>
       <p class="small mute">Shop sign-ins and staff changes. Passwords and session ids are never recorded.</p>
@@ -395,7 +397,7 @@ export async function viewRegister() {
   }; }).catch(() => {});
   const ms = $('#markSold'); if (ms) ms.onclick = () => reg('StockSold', { huid: $('#sold').value });
   $('#issue').onclick = () => reg('KarigarIssued', { karigar: $('#kn').value, mg: mg('#kg') });
-  const rt = $('#ret'); if (rt) rt.onclick = () => reg('KarigarReturned', { karigar: $('#rk').value, mg: mg('#rg'), scrapMg: mg('#rs') });
+  const rt = $('#ret'); if (rt) rt.onclick = () => { const o = $('#rk').selectedOptions[0]; reg('KarigarReturned', { karigar: o.dataset.k, issue: +o.value, mg: mg('#rg'), scrapMg: mg('#rs'), settles: $('#rset').checked }); };
   loadAudit();
 }
 async function loadAudit() {

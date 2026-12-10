@@ -4,11 +4,27 @@ import { fmt, spoken } from '/shared/core.js';
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-export async function api(path, { token, body, method } = {}) {
-  const r = await fetch('/api/' + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', ...(token ? { 'x-token': token } : {}) }, body: body && JSON.stringify(body) });
+export async function api(path, { token, body, method, headers } = {}) {
+  const r = await fetch('/api/' + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', ...(token ? { 'x-token': token } : {}), ...headers }, body: body && JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'request failed');
   return j;
+}
+
+// A link's secret (the customer token t, or a share token s) arrives in the fragment, which browsers never send to a
+// server. It is read once, kept for this tab only (so a reload still works), and wiped from the address bar and the
+// back/forward list straight away, leaving only #tx=… there.
+export function fromLink(key) {
+  const h = new URLSearchParams(location.hash.slice(1)), tx = h.get('tx');
+  if (!tx) return { tx: null, secret: null };
+  const slot = `swarna.link.${key}.${tx}`;
+  let secret = h.get(key);
+  if (secret) {
+    sessionStorage.setItem(slot, secret);
+    h.delete(key);
+    history.replaceState(history.state, '', location.pathname + location.search + '#' + h.toString());
+  } else secret = sessionStorage.getItem(slot);
+  return { tx, secret };
 }
 
 // Live session: pushes each new signed event; reconnects and refetches on drop (no duplicates: keyed by seq).
@@ -23,8 +39,9 @@ export function live(txId, token, onEvents, onStatus = () => {}) {
       if (e instanceof TypeError) { onStatus('offline'); setTimeout(connect, 2000); } else onStatus('error', e.message);
       return;
     }
-    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?tx=${txId}&t=${token}`);
-    ws.onopen = () => onStatus('live');
+    // The token goes in the socket's first message, not its address, so no server or proxy log can record it.
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+    ws.onopen = () => { ws.send(JSON.stringify({ tx: txId, t: token })); onStatus('live'); };
     ws.onmessage = (m) => merge([JSON.parse(m.data).event]);
     ws.onclose = (e) => { onStatus('offline'); if (e.code !== 4003) setTimeout(connect, 1500); };
   }

@@ -299,10 +299,18 @@ function registerEvent(type, p, rev) {
     case 'KarigarReturned': {
       need(typeof p.karigar === 'string' && kv.some((k) => k.karigar === p.karigar), 'no gold issued to this karigar');
       need(isInt(p.mg, 1, 5_000_000), 'finished weight 1–5000 g'); need(isInt(p.scrapMg ?? 0, 0, 5_000_000), 'scrap weight');
-      // Finished gold plus scrap can never exceed what is still outstanding with this karigar.
-      const bal = kv.find((k) => k.karigar === p.karigar), outstanding = bal.issuedMg - bal.returnedMg - bal.scrapMg;
-      need(p.mg + (p.scrapMg ?? 0) <= outstanding, `return is more than the outstanding ${(outstanding / 1000).toFixed(3)} g with this karigar`);
-      return { type, payload: { karigar: p.karigar.trim(), mg: p.mg, scrapMg: p.scrapMg ?? 0 } };
+      need(p.settles === undefined || typeof p.settles === 'boolean', 'settles: true or false');
+      // Every return is for one issue. With a single open issue it may be left out; with several, the shop must say which.
+      const open = kv.find((k) => k.karigar === p.karigar).issues.filter((i) => !i.settled);
+      need(open.length, `nothing is open with ${p.karigar}`);
+      const issue = p.issue === undefined || p.issue === null
+        ? (need(open.length === 1, `${p.karigar} has ${open.length} open issues: choose the one this return is for`), open[0])
+        : open.find((i) => i.id === p.issue);
+      need(issue, 'that issue is not open for this karigar');
+      // Finished gold plus scrap can never exceed what is still out on this issue.
+      const outstanding = issue.openMg, scrapMg = p.scrapMg ?? 0;
+      need(p.mg + scrapMg <= outstanding, `return is more than the outstanding ${(outstanding / 1000).toFixed(3)} g on this issue`);
+      return { type, payload: { karigar: p.karigar.trim(), issue: issue.id, mg: p.mg, scrapMg, settles: p.settles === true || p.mg + scrapMg === outstanding } };
     }
   }
   need(false, 'type not allowed');
@@ -595,7 +603,7 @@ async function bizRoute(req, res, url, parts, who) {
       if (roleOf(loadUsers(USERS_FILE), who) !== 'owner') return json(res, 403, { error: 'Only an owner can export the register.' });
       const rev = txs.get('register') || [];
       if (type === 'stock') { cols = ['huid', 'item', 'grams', 'fineness', 'status', 'addedAt']; data = stockView(rev).map((s) => ({ ...s, grams: (s.mg / 1000).toFixed(3), addedAt: s.ts })); }
-      else { cols = ['karigar', 'issuedGrams', 'returnedGrams', 'scrapGrams', 'lossGrams', 'lossPct', 'flag']; data = karigarView(rev).map((k) => ({ karigar: k.karigar, issuedGrams: (k.issuedMg / 1000).toFixed(3), returnedGrams: (k.returnedMg / 1000).toFixed(3), scrapGrams: (k.scrapMg / 1000).toFixed(3), lossGrams: (k.lossMg / 1000).toFixed(3), lossPct: k.lossPct, flag: k.flag ? 'review' : '' })); }
+      else { cols = ['karigar', 'issuedGrams', 'returnedGrams', 'scrapGrams', 'stillOutGrams', 'lossGrams', 'lossPct', 'flag']; data = karigarView(rev).map((k) => ({ karigar: k.karigar, issuedGrams: (k.issuedMg / 1000).toFixed(3), returnedGrams: (k.returnedMg / 1000).toFixed(3), scrapGrams: (k.scrapMg / 1000).toFixed(3), stillOutGrams: (k.openMg / 1000).toFixed(3), lossGrams: (k.lossMg / 1000).toFixed(3), lossPct: k.lossPct, flag: k.flag ? 'review' : '' })); }
     } else return json(res, 400, { error: 'type must be transactions, stock or karigar' });
     const csv = [cols.join(','), ...data.map((r) => cols.map((c) => csvCell(r[c])).join(','))].join('\r\n') + '\r\n';
     res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="swarna-${type}.csv"` });
@@ -1117,7 +1125,7 @@ async function api(req, res, url) {
     if (!takeToken(req.socket.remoteAddress || 'unknown', 'lender')) return json(res, 429, { error: 'Too many requests. Wait a few minutes.' });
     const given = Buffer.from(String(req.headers['x-lender-key'] || '')), want = Buffer.from(key);
     if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return json(res, 403, { error: 'invalid lender key' });
-    const id = parts[3], s = url.searchParams.get('s'), evs2 = txs.get(id);
+    const id = parts[3], s = String(req.headers['x-share'] || ''), evs2 = txs.get(id);
     const exp = sessions[id]?.shares?.[s];
     const ok = !!evs2 && !!exp && exp > Date.now() && !!valuate(evs2).receipt;
     accessLog({ route: 'lender', txId: id, granted: ok });
@@ -1155,8 +1163,8 @@ async function api(req, res, url) {
   const txId = parts[2], evs = txs.get(txId);
   need(evs, 'not found');
 
-  if (req.method === 'GET' && parts[3] === 'receipt') { // shared link: expiring token, read-only
-    const exp = sessions[txId]?.shares?.[url.searchParams.get('s')];
+  if (req.method === 'GET' && parts[3] === 'receipt') { // shared link: expiring token in the x-share header, read-only
+    const exp = sessions[txId]?.shares?.[String(req.headers['x-share'] || '')];
     accessLog({ route: 'share', txId, granted: !!exp && exp > Date.now() });
     if (!exp || exp < Date.now()) return json(res, 403, { error: 'link expired or invalid' });
     need(valuate(evs).receipt, 'no receipt');
@@ -1211,13 +1219,20 @@ const server = http.createServer(async (req, res) => {
   catch (e) { if (e instanceof Bad) json(res, 400, { error: e.message }); else { console.error(e); json(res, 500, { error: 'server error' }); } }
 });
 
-// The server only sends on this socket; a client never needs to send more than a ping.
-new WebSocketServer({ server, path: '/ws', maxPayload: 1024 }).on('connection', (ws, req) => {
-  const u = new URL(req.url, 'http://x'), txId = u.searchParams.get('tx');
-  if (!role(txId, u.searchParams.get('t'))) return ws.close(4003, 'invalid token');
-  if (!subs.has(txId)) subs.set(txId, new Set());
-  subs.get(txId).add(ws);
-  ws.on('close', () => subs.get(txId).delete(ws));
+// A client's first message is its {tx, t}; the token never rides in the socket's address, so no log can hold it.
+// After that the server only sends. A socket that does not sign in within 5 seconds is closed.
+new WebSocketServer({ server, path: '/ws', maxPayload: 1024 }).on('connection', (ws) => {
+  const late = setTimeout(() => ws.close(4003, 'no token'), 5000);
+  ws.once('message', (m) => {
+    clearTimeout(late);
+    let a = null;
+    try { a = JSON.parse(String(m)); } catch { a = null; }
+    const txId = a && typeof a.tx === 'string' ? a.tx : null;
+    if (!txId || typeof a.t !== 'string' || !role(txId, a.t)) return ws.close(4003, 'invalid token');
+    if (!subs.has(txId)) subs.set(txId, new Set());
+    subs.get(txId).add(ws);
+    ws.on('close', () => subs.get(txId).delete(ws));
+  });
 });
 
 // Keep idle connections open longer than clients expect, so a client never reuses a connection the server has just closed.

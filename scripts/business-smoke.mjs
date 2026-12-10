@@ -349,6 +349,19 @@ try {
   assert.equal((await R('KarigarReturned', { karigar: 'Ravi', mg: 100, scrapMg: 0 })).s, 200); // exactly zero outstanding
   step('karigar: returns cannot exceed the outstanding balance, across partial returns');
 
+  // Two issues out with one karigar: a return must name its issue, and loss is counted only on settled issues.
+  assert.equal((await R('KarigarIssued', { karigar: 'Anil', mg: 10000 })).s, 200);
+  assert.equal((await R('KarigarIssued', { karigar: 'Anil', mg: 20000 })).s, 200);
+  assert.equal((await R('KarigarReturned', { karigar: 'Anil', mg: 9000 })).s, 400); // which issue?
+  let anil = (await call('GET', '/api/register/ledger', { token: reg })).b.karigars.find((k) => k.karigar === 'Anil');
+  const [i1, i2] = anil.issues.map((i) => i.id);
+  assert.equal((await R('KarigarReturned', { karigar: 'Anil', issue: i1, mg: 9800, scrapMg: 0, settles: true })).s, 200);
+  assert.equal((await R('KarigarReturned', { karigar: 'Anil', issue: i1, mg: 100 })).s, 400); // settled issues take no more
+  assert.equal((await R('KarigarReturned', { karigar: 'Anil', issue: i2, mg: 20001 })).s, 400); // more than that issue
+  anil = (await call('GET', '/api/register/ledger', { token: reg })).b.karigars.find((k) => k.karigar === 'Anil');
+  assert.equal(anil.lossMg, 200); assert.equal(anil.lossPct, 2); assert.equal(anil.openMg, 20000);
+  step('karigar: returns are linked to an issue; a second batch at the bench is open, not lost');
+
   // Purity instruments: a karat meter reading needs its photo; a touchstone is recorded by a named shop user,
   // and never over a hallmark or meter value already on record.
   const t9 = (await call('POST', '/api/tx', { body: { refiningPaise: 100000, testingPaise: 50000 } })).b;

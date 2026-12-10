@@ -63,6 +63,20 @@ console.log('ok: valuation, fairness, chain and signature checks pass');
   put('KarigarIssued', { karigar: 'Mohan', mg: 30000 });
   r = karigarView(log).find((x) => x.karigar === 'Mohan');
   assert.equal(r.lossPct, null); assert.equal(r.openMg, 30000); assert.equal(r.lossMg, 0); assert.equal(r.flag, false);
+  // Two issues out at once: settling the first measures loss on the first only; the second stays open, not lost.
+  put('KarigarIssued', { karigar: 'Kiran', mg: 10000 }); const first = log.at(-1).seq;
+  put('KarigarIssued', { karigar: 'Kiran', mg: 20000 }); const second = log.at(-1).seq;
+  put('KarigarReturned', { karigar: 'Kiran', issue: first, mg: 9700, scrapMg: 100, settles: true }); // 200 mg = 2% on issue one
+  r = karigarView(log).find((x) => x.karigar === 'Kiran');
+  assert.equal(r.lossMg, 200); assert.equal(r.lossPct, 2); assert.equal(r.openMg, 20000); assert.equal(r.flag, false);
+  // A partial return on the second issue does not settle it, so it shows no loss yet.
+  put('KarigarReturned', { karigar: 'Kiran', issue: second, mg: 15000, scrapMg: 0, settles: false });
+  r = karigarView(log).find((x) => x.karigar === 'Kiran');
+  assert.equal(r.lossMg, 200); assert.equal(r.openMg, 5000); assert.equal(r.issues.find((i) => i.id === second).settled, false);
+  put('KarigarReturned', { karigar: 'Kiran', issue: second, mg: 4000, scrapMg: 0, settles: true }); // 1000 mg lost of 20000 = 5%
+  r = karigarView(log).find((x) => x.karigar === 'Kiran');
+  assert.equal(r.lossMg, 1200); assert.equal(r.lossPct, 4); assert.equal(r.openMg, 0); assert.equal(r.flag, true);
+  assert.equal(r.issues.find((i) => i.id === second).lossPct, 5);
 }
 console.log('ok: stock register and karigar ledger folding pass');
 

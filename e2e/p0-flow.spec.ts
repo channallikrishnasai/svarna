@@ -14,6 +14,8 @@ test("P0 flow: counter → flagged deduction → customer review → consent →
   const customerCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: "http://127.0.0.1:3900" });
   const customer = await customerCtx.newPage();
   await customer.goto(customerLink);
+  // The token is read from the link and wiped from the address bar and history at once.
+  await expect.poll(() => customer.url()).not.toContain("&t=");
 
   // The live mirror shows the exchange lines with where each came from.
   await expect(customer.getByText("Gross weight").first()).toBeVisible({ timeout: 20_000 });
@@ -68,6 +70,10 @@ test("P0 flow: counter → flagged deduction → customer review → consent →
   await expect(other.getByText("Gold value")).toBeVisible();
   await expect(other.locator("#ph img").first()).toBeVisible({ timeout: 10_000 });
   await expect(other.getByText("Matches the signed record").first()).toBeVisible();
+  // The share token leaves the address bar; a reload in the same tab still opens the receipt.
+  expect(other.url()).not.toContain("s=");
+  await other.reload();
+  await expect(other.getByText("Verified on this device.")).toBeVisible({ timeout: 20_000 });
   await otherCtx.close();
 
   await staffCtx.close();
