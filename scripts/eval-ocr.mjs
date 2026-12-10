@@ -41,8 +41,17 @@ async function synthetic(dir) {
 
 const same = (k, a, b) => (k === 'grossG' ? Math.abs(Number(a) - Number(b)) < 0.0005 : String(a).toUpperCase() === String(b).toUpperCase());
 
+// Without labels.json, a photo's name is its label: scale_20.000.jpg, scale_4.536_dim.jpg (anything after the second _ is ignored).
+export function labelsFromNames(files) {
+  const out = {};
+  for (const f of files) { const m = /^scale_(\d+(?:\.\d+)?)(?:_.*)?\.(jpe?g|png|webp)$/i.exec(f); if (m) out[f] = { kind: 'display', valueG: Number(m[1]) }; }
+  return out;
+}
+
 async function run(dir) {
-  const labels = JSON.parse(fs.readFileSync(path.join(dir, 'labels.json'), 'utf8'));
+  const lf = path.join(dir, 'labels.json');
+  const labels = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : labelsFromNames(fs.readdirSync(dir));
+  if (!Object.keys(labels).length) { console.log(`No photos to measure in ${dir}. Name them scale_<grams>.jpg (see eval/real-photos/README.md).`); process.exit(1); }
   const disp = { n: 0, right: 0, toOperator: 0, wrongButConfident: 0 };
   const fields = {}; // name -> { labelled, extracted, correct }
   for (const [file, want] of Object.entries(labels)) {
@@ -73,6 +82,11 @@ async function run(dir) {
 }
 
 const arg = process.argv[2];
+if (arg === '--self-check') {
+  const l = labelsFromNames(['scale_20.000.jpg', 'scale_4.536_dim.JPG', 'notes.txt', 'scale_.jpg']);
+  if (JSON.stringify(l) !== JSON.stringify({ 'scale_20.000.jpg': { kind: 'display', valueG: 20 }, 'scale_4.536_dim.JPG': { kind: 'display', valueG: 4.536 } })) throw new Error('labelsFromNames: ' + JSON.stringify(l));
+  console.log('self-check ok'); process.exit(0);
+}
 if (!arg) { console.log('usage: node scripts/eval-ocr.mjs <folder> | --synthetic'); process.exit(1); }
 const dir = arg === '--synthetic' ? await synthetic(path.join('.tmp', 'ocr-synthetic')) : arg;
 if (arg === '--synthetic') console.log('Synthetic smoke test: generated images, not real photos. It shows the pipeline runs, not real accuracy.\n');

@@ -396,3 +396,6 @@ html body.app-body.fx-on main { background: transparent; }
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
 @media (prefers-reduced-motion: reduce) { ::view-transition-old(root), ::view-transition-new(root) { animation: none; } }
+
+/* Simulated instruments: set apart so no one mistakes them for a real test. */
+.sim-box { border: 1px dashed rgba(230, 180, 80, .55); border-radius: 10px; padding: .6rem .8rem; margin: .6rem 0; background: rgba(230, 180, 80, .06); }

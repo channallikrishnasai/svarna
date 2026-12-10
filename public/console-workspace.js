@@ -318,6 +318,16 @@ function stepAnalysis(b) {
     try { await api(`tx/${sess.txId}/touchstone`, { body: { value: +$('#tsVal').value } }); toast('Touchstone judgement recorded.'); }
     catch (e) { toast(e.message, 'err'); }
   };
+  // Simulated instruments (SIMULATED_INSTRUMENTS=1 on the server): a stand-in XRF meter, and the HUIDs the stand-in hallmarking centre knows.
+  api('info').then((info) => {
+    if (!info.simulated || !document.getElementById('recMeter')) return;
+    const known = Object.entries(info.simHallmarks || {}).map(([h, f]) => `<code>${esc(h)}</code> ${f}`).join(', ');
+    $('#recMeter').closest('.row').insertAdjacentHTML('afterend', `<div class="sim-box"><p class="small"><b>SIMULATED</b> · demo instruments, not real tests. Every reading is labelled simulated on the receipt.</p>
+      <div class="row"><div><label for="simSample">Demo sample placed in the meter</label><select id="simSample">${PURITY.map((v) => `<option value="${v}"${v === 916 ? ' selected' : ''}>${v} sample</option>`).join('')}</select></div>
+      <div><button class="ghost" id="recSim">Take simulated XRF reading</button></div></div>
+      <p class="small mute">HUIDs the simulated hallmarking centre knows: ${known}. Any other HUID is refused as not found.</p></div>`);
+    $('#recSim').onclick = () => send('MeasurementRecorded', { field: 'fineness', value: +$('#simSample').value, source: 'meter', simulated: true });
+  }).catch(() => {});
   // A touchstone is a judgement, not an instrument reading: it cannot price the offer. Say so where the operator records it.
   b.insertAdjacentHTML('beforeend', `<div id="tsConfirm" class="small"></div>`);
   if (st && st.m.fineness && st.m.fineness.source === 'touchstone') {

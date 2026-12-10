@@ -346,7 +346,7 @@ export async function viewRegister() {
     <div class="page-head"><div><h1>Gold Register</h1><p class="mute">Inventory, karigar balances and audit. Records are appended, never edited.</p></div></div>
     <section class="panel"><h2>Inventory</h2>
       ${stock.length ? `<div class="table-wrap"><table class="grid-t"><thead><tr><th>HUID</th><th>Item</th><th>Weight</th><th>Purity</th><th>Added</th><th>Status</th><th>HUID check</th></tr></thead><tbody>
-        ${stock.map((s) => `<tr><td><code>${esc(s.huid)}</code></td><td>${esc(s.item)}</td><td>${esc(g(s.mg))}</td><td>${esc(s.fineness)}/1000</td><td>${esc(when(s.ts))}</td><td>${s.status === 'in stock' ? pill('In stock', 'ok-pill') : pill('Sold', '')}</td><td>${s.lastCheck ? `${esc(s.lastCheck.result)} <span class="small mute">(${esc(s.lastCheck.method === 'portal' ? 'checked by hand' : 'service')}, ${esc(when(s.lastCheck.ts))})</span>` : '<span class="mute small">Not checked. Recorded as entered.</span>'}</td></tr>`).join('')}
+        ${stock.map((s) => `<tr><td><code>${esc(s.huid)}</code></td><td>${esc(s.item)}</td><td>${esc(g(s.mg))}</td><td>${esc(s.fineness)}/1000</td><td>${esc(when(s.ts))}</td><td>${s.status === 'in stock' ? pill('In stock', 'ok-pill') : pill('Sold', '')}</td><td>${s.lastCheck ? `${esc(s.lastCheck.result)} <span class="small mute">(${esc(s.lastCheck.method === 'portal' ? 'checked by hand' : s.lastCheck.method === 'simulated' ? 'SIMULATED hallmarking centre, demo' : 'service')}, ${esc(when(s.lastCheck.ts))})</span>` : '<span class="mute small">Not checked. Recorded as entered.</span>'}</td></tr>`).join('')}
         </tbody></table></div>` : '<p class="mute">No items yet.</p>'}
       <div class="split">
         <div><h3>Add item</h3>
@@ -359,7 +359,7 @@ export async function viewRegister() {
           <p class="small mute">Check the hallmarking portal by hand, then record what you found. A HUID is only verified once a check is recorded. A hallmark purity cannot be recorded without its HUID.</p>
           ${stock.length ? `<label for="hcHuid">HUID</label><select id="hcHuid">${stock.map((s) => `<option value="${esc(s.huid)}">${esc(s.huid)} · ${esc(s.item)}</option>`).join('')}</select>
           <label for="hcRes">Portal result</label><select id="hcRes"><option value="matches">Matches the item</option><option value="mismatch">Does not match</option><option value="not found">Not found on the portal</option></select>
-          <p><button class="ghost" id="recHuid">Record check</button></p>` : '<p class="mute">No items yet.</p>'}</div>
+          <p><button class="ghost" id="recHuid">Record check</button> <button class="ghost" id="askHuid" hidden>Ask the hallmarking service</button></p><p class="small" id="huidAns"></p>` : '<p class="mute">No items yet.</p>'}</div>
         <div><h3>Mark sold</h3>
           ${inStock.length ? `<label for="sold">Item</label><select id="sold">${inStock.map((s) => `<option value="${esc(s.huid)}">${esc(s.huid)} · ${esc(s.item)}</option>`).join('')}</select>
           <p><button class="ghost" id="markSold">Mark as sold</button></p>` : '<p class="mute">Nothing in stock.</p>'}</div>
@@ -383,6 +383,16 @@ export async function viewRegister() {
   const mg = (id) => Math.round(Number($(id).value) * 1000);
   $('#addItem').onclick = () => reg('StockAdded', { huid: $('#hu').value.trim(), item: $('#it').value, mg: mg('#gr'), fineness: +$('#fn').value });
   const rh = $('#recHuid'); if (rh) rh.onclick = () => reg('HUIDChecked', { huid: $('#hcHuid').value, result: $('#hcRes').value, method: 'portal' });
+  // With a hallmarking service (or its simulator) set up, ask it and record what it said, labelled with where it came from.
+  const ah = $('#askHuid');
+  if (ah) api('info').then((info) => { if (!info.huidService) return; ah.hidden = false; ah.onclick = async () => {
+    const item = stock.find((s) => s.huid === $('#hcHuid').value);
+    try {
+      const r = await api('huid/check', { body: { huid: item.huid, fineness: item.fineness } });
+      $('#huidAns').textContent = r.message;
+      if (r.status === 'checked') reg('HUIDChecked', { huid: item.huid, result: r.result, method: r.simulated ? 'simulated' : 'service' });
+    } catch (e) { toast(e.message, 'err'); }
+  }; }).catch(() => {});
   const ms = $('#markSold'); if (ms) ms.onclick = () => reg('StockSold', { huid: $('#sold').value });
   $('#issue').onclick = () => reg('KarigarIssued', { karigar: $('#kn').value, mg: mg('#kg') });
   const rt = $('#ret'); if (rt) rt.onclick = () => reg('KarigarReturned', { karigar: $('#rk').value, mg: mg('#rg'), scrapMg: mg('#rs') });

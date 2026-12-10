@@ -34,9 +34,10 @@ If the hall Wi-Fi drops, the console keeps entries on the laptop ("N waiting to 
 npm test                       # valuation, fairness rule, chain, signatures, register, passwords, roles
 npm run smoke                  # whole flow over HTTP on a throwaway data folder, incl. lender access
 npm run business               # Partner Console: weights, deductions, HUID and karigar rules, Gold DRS lifecycle, analytics, receipts, logo, AI (against a local stand-in)
-npm run eval:ocr -- --synthetic
+npm run eval:ocr -- --synthetic   # OCR pipeline smoke test on generated images
+npm run eval:ocr -- eval/real-photos   # real accuracy: phone photos named scale_<grams>.jpg (see eval/real-photos/README.md)
 npm run agent-eval            # live: eight fixed questions to the model (uses quota; writes docs/agent-eval-results.md)
-npm run live-check            # live: planted wrong answers for the second check, and a customer email draft (writes docs/live-check-results.md)   # OCR pipeline smoke test; pass a folder with labels.json for real photos
+npm run live-check            # live: planted wrong answers for the second check, and a customer email draft (writes docs/live-check-results.md)
 npm run speech-check           # offline: the speech audio is a valid WAV file (header, rate, length, samples)
 ```
 
@@ -114,18 +115,21 @@ Each exchange is in one named state, derived from its signed events: open, measu
 - **Vision agent for Scale Witness** (e.g. Lyzr): set `SCALE_READER_URL` to an endpoint taking `{imageBase64}` and returning `{valueG, confidence}`. Without it, local OCR reads the display.
 - **Settings file**: copy `.env.example` to `.env` in the repo folder and fill it in. `npm start` loads it; `.env` is never committed.
 - **Purity instruments**: a karat meter reading is stored with its photo; a touchstone is recorded as the operator's judgement. Neither is an instrument-verified purity.
-- **HUID checks**: `HUID_VERIFY_URL` (optional) connects a verification service. Without it, the register says "not checked" and the operator records a result from the hallmarking portal by hand.
+- **HUID checks**: `HUID_VERIFY_URL` (optional) connects a verification service: `GET ?huid=&fineness=` returning `{found, matches}`. With a service set up, a hallmark purity is refused when the service does not find the HUID or records a different purity, and the receipt says the HUID was confirmed. Without one, the register says "not checked" and the operator records a result from the hallmarking portal by hand.
+- **Simulated instruments (demo)**: `SIMULATED_INSTRUMENTS=1` turns on a stand-in hallmarking centre (it knows six demo HUIDs, listed on step 04) and a stand-in XRF karat meter that reads close to the demo sample's grade. Every answer is stored with `simulated: true` and labelled SIMULATED in the console, the register and the receipt. A real `HUID_VERIFY_URL` takes precedence over the stand-in centre. Use it for demos only.
 - **AI agent**: `POST /api/ai/ask` lets Gemini answer questions by calling read-only tools over the shop's records, with the asker's permissions. It cannot change any record, and the answer lists the tools it used. The assistant has 17 read-only tools: exchanges, Gold DRS cases, flagged deductions, the rates recorded, the deduction rules, analytics, receipts, the register (stock summary and items in stock, owners only), karigar balances, the access log summary (owners only), backups, witness files, and server health. Any future tool that changes a record must go through a person's confirmation, as the Gold DRS draft does. Every answer also gets a second, independent model call that reads the answer against the records it was built from, with no tools and no other context. If it finds a statement the records do not support, the answer is withheld and the statement is listed. If that call cannot run, the answer is shown labelled as not double-checked, never as verified. Set `GEMINI_VERIFY_MODEL` to use a different model for the check; by default it is the same model, which is a weaker independence than a different one. Tool arguments are checked before a tool runs, and every figure of 10 or more in an answer is matched to the tool results; unmatched figures are flagged for the person to check. On a Gold DRS case with a recorded explanation, **Draft the email with AI** writes a message to the customer from the record: the shop name, the deduction, the amounts and the recorded explanation, reproduced exactly. The draft is never sent, SWARNA does not keep customer email addresses, and a draft with a figure of its own is refused. Staff can speak a question in English, Hindi or Kannada, where the browser supports speech recognition (Chrome and Edge); the words are typed into the question box to check before asking. Customers hear their explanations read aloud in Kannada, Hindi or English. If the device has no voice for that language, the counter speaks it instead, with Gemini speech, on the customer's own exchange. Speech in the Ask panel is transcribed by Gemini where the browser cannot recognise speech. Speech is set up for English, Hindi, Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia and Urdu; only English and Kannada have been checked by transcribing the model's own output, and the transcript is a rough check, not a measure of how a listener hears it. Recordings are not kept. Set `GEMINI_SPEECH_MODEL` to change the speech model (default `gemini-2.5-flash-preview-tts`; the 3.8 speech model was over its quota on this key). The Gold DRS centre has a **Draft with AI** button: the draft carries only the amounts from the case, leaves the reason as a bracketed gap for the person to write, and cannot be saved with that gap or with a figure of its own.
 - **Model**: the default is `gemini-3.5-flash-lite`, which accepts the current key. `gemini-2.5-flash` returned a quota error (429) on the same key, and `gemini-2.5-flash-lite` is no longer available to new users. The Ask SWARNA evaluation passed 8 of 8 on this model (`docs/agent-eval-results.md`). The bill reader has not been re-tested on this model yet: run `npm run eval:ocr` on labelled photos before relying on it.
 - **Gemini (AI)**: set `GEMINI_API_KEY` in the server's environment (never in the browser or in the repository). With it, bills are read by Gemini and each reading is checked; the Evidence Reconciliation tab can explain a comparison. Optional: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, see Model above). Without the key, AI is off and local OCR is used. Bill images are sent to Google when AI is on; only the signed-in shop's own uploads are sent. The model never calculates values, decides review, or accuses anyone.
 - **Lender access**: set `LENDER_KEY`. `GET /api/lender/receipt/:txId?s=<share>` with header `x-lender-key` needs the customer's live share link; every read is logged.
 - `DATA_DIR` moves all data to another folder; `GET /api/health` reports status.
 
+Who pays, and the prices to test in the field: `docs/business-model.html` (one slide; PDF beside it).
+
 ## Honest boundaries
 
 - AI reads evidence; deterministic code calculates the value; people decide anything uncertain.
 - A signature proves who recorded something, not that the measurement was right.
-- HUID is "recorded as entered" until an authorised verification integration exists.
+- HUID is "recorded as entered" until an authorised verification integration exists. The stand-in hallmarking centre (`SIMULATED_INSTRUMENTS=1`) shows how that integration works; its answers are labelled SIMULATED and are not BIS records.
 - A receipt doesn't prove ownership, identity after melting, or loan eligibility.
 - Demo rates and sample pieces are labelled DEMO on screen. The homepage worked example uses one DEMO rate, ₹12,630 per gram, and its table is generated by `npm run demo-valuation -- --write` from `valuate()` in `shared/core.js`. The README contains no other illustrative rate.
 
@@ -139,7 +143,7 @@ Each exchange is in one named state, derived from its signed events: open, measu
 - Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
 - The karigar loss band (2%) is an assumption until trade interviews set it.
 - The session cookie's Secure flag is off on the plain-HTTP counter; see Production HTTPS above.
-- OCR is English only; real-photo accuracy hasn't been measured yet.
+- OCR is English only; real-photo accuracy hasn't been measured yet. `eval/real-photos/README.md` says how to take 15–20 counter photos and measure it in one command.
 - **A crash during a write.** Each event is written in its own SQLite transaction, so a half-written event is never stored. An event whose write did not finish is not on record: the shop re-enters it, or the offline queue resends it if the server did not confirm it, and a repeated send is recognised by its client id and written once. Backups are the recovery path for damage found later, by the startup check.
 
 `data/issuer.key` is the receipt signing key. Never commit or share it.

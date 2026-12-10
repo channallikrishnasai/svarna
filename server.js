@@ -138,6 +138,30 @@ function saveFrame(dataUrl) {
   return h;
 }
 
+// Simulated instruments, for demos only: SIMULATED_INSTRUMENTS=1 turns on a stand-in hallmarking centre and a stand-in
+// karat meter. Every answer they give is stored with simulated: true and labelled SIMULATED wherever it is shown.
+const SIMULATED = process.env.SIMULATED_INSTRUMENTS === '1';
+// The stand-in hallmarking centre's records: HUID -> fineness. Demo data, not BIS records.
+const SIM_HALLMARKS = { HM1234: 916, AB12CD: 916, XY98ZT: 916, EF34GH: 750, QZ7K2M: 750, KA22AU: 999 };
+
+// Ask the hallmarking service about a HUID: the connected one (HUID_VERIFY_URL), else the simulator, else nothing.
+// Returns null when no service is set up; result null when the service did not answer.
+async function checkHuid(huid, fineness) {
+  const url = process.env.HUID_VERIFY_URL;
+  if (url) {
+    try {
+      const r = await fetch(`${url}?huid=${encodeURIComponent(huid)}&fineness=${encodeURIComponent(fineness ?? '')}`, { signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error('service ' + r.status);
+      const j = await r.json();
+      return { result: !j.found ? 'not found' : j.matches ? 'matches' : 'mismatch', simulated: false };
+    } catch { return { result: null, simulated: false }; }
+  }
+  if (!SIMULATED) return null;
+  const recorded = SIM_HALLMARKS[huid];
+  return { result: recorded === undefined ? 'not found' : fineness == null || recorded === fineness ? 'matches' : 'mismatch', recordedFineness: recorded ?? null, simulated: true };
+}
+const serviceName = (hc) => hc.simulated ? 'the SIMULATED hallmarking centre (demo)' : 'the hallmarking service';
+
 // Purities accepted from a hallmark or a hand entry (parts per thousand). Anything else needs a documented process first.
 const SUPPORTED_FINENESS = [999, 995, 958, 916, 875, 850, 750, 585, 375];
 
@@ -148,7 +172,7 @@ function weightOrder(s, field, valueMg) {
 }
 
 // Jeweller inputs: validated here, never trusted from the client shape.
-function jewellerEvent(txId, type, p) {
+function jewellerEvent(txId, type, p, huidCheck = null) {
   const s = valuate(txs.get(txId));
   need(!s.receipt, 'transaction closed');
   switch (type) {
@@ -164,11 +188,23 @@ function jewellerEvent(txId, type, p) {
           need(typeof p.huid === 'string' && /^[A-Z0-9]{6}$/.test(p.huid.trim().toUpperCase()), 'a hallmark purity needs its HUID (6 letters or digits)');
           // The HUID is typed, so the purity also needs a photo of the hallmark or certificate it came from.
           need(p.frame, 'a hallmark purity needs a photo of its hallmark or certificate');
+          // With a hallmarking service set up, the purity must agree with its record of the HUID.
+          const h = p.huid.trim().toUpperCase();
+          if (huidCheck?.result === 'not found') need(false, `HUID ${h} was not found by ${serviceName(huidCheck)}. Take a karat meter reading for the purity instead.`);
+          if (huidCheck?.result === 'mismatch') need(false, `${serviceName(huidCheck)} records HUID ${h} as ${huidCheck.recordedFineness ?? 'a different purity'}, not ${p.value}. Take a karat meter reading for the purity instead.`);
+        }
+        // A simulated karat meter: the server makes the reading around the grade of the demo sample, like an XRF would.
+        if (p.source === 'meter' && p.simulated) {
+          need(SIMULATED, 'simulated instruments are off on this counter');
+          // Composition in basis points (1/100 of a percent): the event log stores whole numbers only.
+          const au = p.value * 10 + Math.floor(Math.random() * Math.min(26, 9999 - p.value * 10)), ag = Math.round((10000 - au) * 0.55), cu = Math.round((10000 - au) * 0.42);
+          return append(txId, type, 'jeweller', { field: 'fineness', value: p.value, source: 'meter', simulated: true, meter: 'Simulated XRF meter (demo)',
+            compositionBp: { au, ag, cu, zn: 10000 - au - ag - cu } });
         }
         const out = { field: 'fineness', value: p.value, source: p.source, huid: p.source === 'hallmark' ? p.huid.trim().toUpperCase() : typeof p.huid === 'string' ? p.huid.slice(0, 12) : undefined };
         // A karat meter reading must come with its photo; a touchstone is the operator's judgement and is labelled as such.
         if (p.source === 'meter') { out.frameHash = saveFrame(p.frame); out.meter = String(p.meter || 'karat meter').slice(0, 40); }
-        if (p.source === 'hallmark') out.frameHash = saveFrame(p.frame);
+        if (p.source === 'hallmark') { out.frameHash = saveFrame(p.frame); if (huidCheck?.result) out.huidCheck = { result: huidCheck.result, simulated: huidCheck.simulated }; }
         return append(txId, type, 'jeweller', out);
       }
       need(isInt(p.valueMg, 0, 5_000_000), 'weight 0–5000 g'); if (p.field === 'gross') need(p.valueMg >= 1, 'gross weight must be more than 0 g'); need(['scale', 'manual', 'document'].includes(p.source), 'bad source');
@@ -251,7 +287,7 @@ function registerEvent(type, p, rev) {
       const huid = String(p.huid || '').toUpperCase();
       need(st.some((s) => s.huid === huid), 'no item in the register with this HUID');
       need(['matches', 'mismatch', 'not found'].includes(p.result), 'result: matches, mismatch or not found');
-      need(['portal', 'service'].includes(p.method), 'method: portal (checked by hand) or service');
+      need(['portal', 'service', 'simulated'].includes(p.method), 'method: portal (checked by hand), service or simulated');
       return { type, payload: { huid, result: p.result, method: p.method, by: String(p.by || '').slice(0, 30) } };
     }
     case 'KarigarIssued':
@@ -820,17 +856,15 @@ async function api(req, res, url) {
     const who = authUser(req);
     if (!who) return json(res, 401, { error: 'sign in first' });
     if (!takeToken(who, 'huid')) return json(res, 429, { error: 'Too many HUID checks. Wait a few minutes.' });
-    const { huid } = await body(req);
+    const { huid, fineness } = await body(req);
     const h = String(huid || '').toUpperCase();
     need(/^[A-Z0-9]{6}$/.test(h), 'HUID is 6 letters or digits');
-    const url = process.env.HUID_VERIFY_URL;
-    if (!url) return json(res, 200, { huid: h, status: 'not connected', message: 'No HUID verification service is connected. Check the hallmarking portal by hand and record the result in the Gold Register.' });
-    try {
-      const r = await fetch(`${url}?huid=${encodeURIComponent(h)}`, { signal: AbortSignal.timeout(15_000) });
-      if (!r.ok) throw new Error('service ' + r.status);
-      const j = await r.json();
-      return json(res, 200, { huid: h, status: 'checked', found: !!j.found, matches: j.found ? !!j.matches : null, message: 'Result from the connected service. Record it in the Gold Register to keep it.' });
-    } catch { return json(res, 200, { huid: h, status: 'unavailable', message: 'The HUID service did not answer. Check by hand and record the result.' }); }
+    const hc = await checkHuid(h, SUPPORTED_FINENESS.includes(fineness) ? fineness : null);
+    if (!hc) return json(res, 200, { huid: h, status: 'not connected', message: 'No HUID verification service is connected. Check the hallmarking portal by hand and record the result in the Gold Register.' });
+    if (!hc.result) return json(res, 200, { huid: h, status: 'unavailable', message: 'The HUID service did not answer. Check by hand and record the result.' });
+    return json(res, 200, { huid: h, status: 'checked', result: hc.result, found: hc.result !== 'not found', matches: hc.result === 'not found' ? null : hc.result === 'matches',
+      simulated: hc.simulated, recordedFineness: hc.recordedFineness ?? null,
+      message: hc.simulated ? 'SIMULATED answer from a demo hallmarking centre, not the BIS portal. Record it in the Gold Register to keep it.' : 'Result from the connected service. Record it in the Gold Register to keep it.' });
   }
   // Speech. Speaking is allowed to the customer on their own exchange (with its token) and to signed-in shop users.
   // Transcribing is for signed-in shop users only: a recording is never kept, and the text is shown for the person to check.
@@ -892,7 +926,8 @@ async function api(req, res, url) {
     if (!text) return json(res, 404, { error: 'no such consent version' });
     return json(res, 200, { version: parts[2], text, hash: consentHashFor(parts[2]), current: parts[2] === CONSENT.version });
   }
-  if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, deductionRules: DEDUCTION_RULES, scaleReader: !!process.env.SCALE_READER_URL });
+  if (req.method === 'GET' && parts[1] === 'info') return json(res, 200, { lanUrl: lanUrl(), pub: PUB, consent: CONSENT, consentHash: consentHash(), deductions: DEDUCTIONS, deductionRules: DEDUCTION_RULES, scaleReader: !!process.env.SCALE_READER_URL,
+    simulated: SIMULATED, huidService: process.env.HUID_VERIFY_URL ? 'connected' : SIMULATED ? 'simulator' : null, simHallmarks: SIMULATED ? SIM_HALLMARKS : undefined });
   if (req.method === 'GET' && parts[1] === 'qr') {
     const d = url.searchParams.get('d') || ''; need(d.length < 600, 'too long');
     res.writeHead(200, { 'content-type': 'image/svg+xml' });
@@ -1116,12 +1151,14 @@ async function api(req, res, url) {
   if (req.method === 'POST' && parts[3] === 'events') {
     const { type, payload = {}, cid } = await body(req);
     if (typeof cid === 'string' && cid.length <= 64 && evs.some((e) => e.cid === cid)) return json(res, 200, { ok: true, duplicate: true, seq: null });
+    const hallmarkHuid = r === 'jeweller' && type === 'MeasurementRecorded' && payload.field === 'fineness' && payload.source === 'hallmark' && typeof payload.huid === 'string' ? payload.huid.trim().toUpperCase() : '';
+    const huidCheck = /^[A-Z0-9]{6}$/.test(hallmarkHuid) ? await checkHuid(hallmarkHuid, payload.value) : null;
     // The lifecycle rule: an event is refused unless the exchange's current state accepts it (see shared/core.js).
     const state = lifecycleOf(evs);
     if (!TRANSITIONS[state].includes(type)) return json(res, 400, { error: `${type} is not allowed now: this exchange is ${state.replace('_', ' ')}.` });
     pendingCid = typeof cid === 'string' && cid.length <= 64 ? cid : null;
     try {
-      const ev = r === 'jeweller' ? jewellerEvent(txId, type, payload) : customerEvent(txId, type, payload);
+      const ev = r === 'jeweller' ? jewellerEvent(txId, type, payload, huidCheck) : customerEvent(txId, type, payload);
       return json(res, 200, { ok: true, seq: ev.seq });
     } finally { pendingCid = null; }
   }

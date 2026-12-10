@@ -105,8 +105,12 @@ export function sourceLabel(p) {
   switch (p.source) {
     case 'scale': return p.byHand ? 'read from scale, confirmed by hand' : 'read from scale';
     case 'document': return 'read from an old bill (OCR), confirmed by operator';
-    case 'hallmark': return 'recorded from hallmark information (not independently tested)';
-    case 'meter': return 'read from karat meter, photo stored (not independently tested)';
+    case 'hallmark': return p.huidCheck
+      ? `recorded from hallmark information; HUID ${p.huidCheck.result === 'matches' ? 'confirmed' : p.huidCheck.result} by ${p.huidCheck.simulated ? 'a SIMULATED hallmarking centre (demo, not BIS)' : 'the connected hallmarking service'}`
+      : 'recorded from hallmark information (not independently tested)';
+    case 'meter': return p.simulated
+      ? `SIMULATED karat meter reading (demo instrument, not a real test): ${(p.compositionBp.au / 100).toFixed(2)}% gold`
+      : 'read from karat meter, photo stored (not independently tested)';
     case 'touchstone': return 'touchstone judgement by the operator (not an instrument reading)';
     case 'posted': return 'posted shop charge';
     case 'ibja': return `IBJA published rate (fine gold 999, indicative, without GST and making), published ${p.publishedDate}, copied from ibja.co`;

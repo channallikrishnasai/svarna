@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SWARNA: who pays</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { width: 1280px; height: 720px; padding: 40px 60px 28px; background: #0d0b08; color: #efe6d2;
+    font-family: "Segoe UI", system-ui, sans-serif; font-size: 17px; line-height: 1.4; display: flex; flex-direction: column;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 600; font-size: 40px; color: #f2c66d; margin: 0 0 6px; }
+  .sub { color: #b8a98b; margin: 0 0 22px; font-size: 18px; }
+  .cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; flex: 1; }
+  .col { border: 1px solid #3a2f1c; border-radius: 12px; padding: 20px 20px 18px; background: #16120c; display: flex; flex-direction: column; }
+  .col.first { border-color: #c99a3e; }
+  .who { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #c99a3e; margin: 0 0 6px; }
+  .col .price { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-size: 30px; color: #fff3d6; margin: 0 0 2px; }
+  .col .per { color: #b8a98b; font-size: 14px; margin: 0 0 14px; }
+  .col h3 { font-size: 15px; margin: 0 0 4px; color: #efe6d2; }
+  .col p { margin: 0 0 12px; font-size: 15px; color: #d6cbb3; }
+  .col .built { margin-top: auto; font-size: 13px; color: #8fb98a; border-top: 1px solid #2c2416; padding-top: 10px; }
+  .col .built.no { color: #c9a06a; }
+  .foot { display: flex; justify-content: space-between; gap: 30px; margin-top: 22px; font-size: 14px; color: #b8a98b; }
+  .foot b { color: #efe6d2; }
+  .assume { border-left: 3px solid #c99a3e; padding-left: 12px; max-width: 760px; }
+</style>
+</head>
+<body>
+  <h1>Who pays for a gold record that can be checked</h1>
+  <p class="sub">The customer never pays. The people who save money because the record can be trusted do.</p>
+
+  <div class="cols">
+    <div class="col first">
+      <p class="who">1 · The jeweller, first</p>
+      <p class="price">₹499</p>
+      <p class="per">per counter, per month</p>
+      <h3>What they get</h3>
+      <p>Proof that their deductions match the posted charges, a receipt the customer can check at home, the Gold Register and karigar balances in place of paper.</p>
+      <h3>Why they pay</h3>
+      <p>An exchange customer who can check the numbers comes back and sends others. An honest shop has no way to prove it today.</p>
+      <p class="built">Built: Partner Console, receipts, register</p>
+    </div>
+    <div class="col">
+      <p class="who">2 · Gold-loan lenders</p>
+      <p class="price">₹25</p>
+      <p class="per">per receipt read, paid by the lender</p>
+      <h3>What they get</h3>
+      <p>A signed weight and purity record, read only with the customer's live share link, every read logged.</p>
+      <h3>Why they pay</h3>
+      <p>Fewer pieces to re-test at the branch, and a record they can show an auditor.</p>
+      <p class="built">Built: lender key and share-link reads. No lender uses it yet.</p>
+    </div>
+    <div class="col">
+      <p class="who">3 · Insurers, later</p>
+      <p class="price">₹10</p>
+      <p class="per">per item, per year of cover</p>
+      <h3>What they get</h3>
+      <p>The family's Passport: each piece with its weight, purity and receipt, kept on the customer's phone.</p>
+      <h3>Why they pay</h3>
+      <p>A claim for a lost piece starts from a checked record instead of a memory.</p>
+      <p class="built no">Not built: insurer access. Passport is built.</p>
+    </div>
+    <div class="col">
+      <p class="who">The customer</p>
+      <p class="price">Free</p>
+      <p class="per">always</p>
+      <h3>What they get</h3>
+      <p>The offer explained line by line, a signed receipt, the Passport, and a way to dispute a deduction.</p>
+      <h3>Why it stays free</h3>
+      <p>Their trust is what the jeweller is paying for. A fee would stop them asking for the receipt.</p>
+      <p class="built">Built: customer phone, receipt check, Passport, disputes</p>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p class="assume"><b>Every price here is an assumption, not a quote.</b> To test in the field interviews: what a shop would pay a month, and whether a lender would pay to skip re-testing.</p>
+    <p>Worked example: a shop with 2 counters pays ₹998 a month.</p>
+  </div>
+</body>
+</html>
