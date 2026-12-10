@@ -1,7 +1,8 @@
 // Checks a live SWARNA deployment over the network: HTTPS, the redirect from HTTP, security headers, QR links,
 // WSS for the live mirror, and (with SWARNA_USER / SWARNA_PASS) the session cookie.
 //   node scripts/check-deploy.mjs https://swarna.duckdns.org
-// Exits 1 if any check fails. It changes nothing on the server: the only write is one sign-in and sign-out.
+// Exits 1 if any check fails. Without a sign-in it only reads. With SWARNA_USER and SWARNA_PASS it signs in once and
+// opens one DEMO exchange to prove a live update reaches a customer over WSS; that exchange stays on the server.
 import tls from 'node:tls';
 import { WebSocket } from 'ws';
 
@@ -83,16 +84,43 @@ await check('Live mirror is not offered over plain WS', async () => {
 });
 
 if (process.env.SWARNA_USER && process.env.SWARNA_PASS) {
+  const O = { 'content-type': 'application/json', origin: base };
+  let cookie = '';
   await check('Session cookie is Secure, HttpOnly and SameSite=Strict', async () => {
-    const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: base },
-      body: JSON.stringify({ username: process.env.SWARNA_USER, password: process.env.SWARNA_PASS }) });
+    const r = await fetch(base + '/api/login', { method: 'POST', headers: O, body: JSON.stringify({ username: process.env.SWARNA_USER, password: process.env.SWARNA_PASS }) });
     must(r.ok, `sign-in answered ${r.status}`);
     const c = r.headers.get('set-cookie') || '';
-    await fetch(base + '/api/logout', { method: 'POST', headers: { cookie: c.split(';')[0], origin: base } }).catch(() => {});
+    cookie = c.split(';')[0];
     for (const flag of ['Secure', 'HttpOnly', 'SameSite=Strict']) must(c.includes(flag), `cookie lacks ${flag}`);
     return 'Secure; HttpOnly; SameSite=Strict';
   });
-} else results.push(['SKIP', 'Session cookie flags', 'set SWARNA_USER and SWARNA_PASS to sign in once and check them']);
+  // The whole live path, signed in: open an exchange, subscribe a customer socket with the customer token, record a
+  // measurement as the counter, and see that exact event arrive on the customer's socket over WSS.
+  // This writes one DEMO exchange (gross 1.234 g, entered by hand) to the live server; it is left open.
+  await check('Live update reaches a signed-in customer socket over WSS', async () => {
+    must(cookie, 'not signed in');
+    const t = await fetch(base + '/api/tx', { method: 'POST', headers: { ...O, cookie }, body: JSON.stringify({ shop: 'DEMO deploy check', refiningPaise: 0, testingPaise: 0 }) });
+    must(t.ok, `opening a test exchange answered ${t.status}`);
+    const tx = await t.json();
+    const ws = new WebSocket(base.replace(/^https/, 'wss') + '/ws', { handshakeTimeout: 8000 });
+    const pushed = new Promise((ok, fail) => {
+      ws.on('message', (m) => { const e = JSON.parse(m).event; if (e?.type === 'MeasurementRecorded') ok(e); });
+      ws.on('close', (code) => fail(new Error(`the customer socket closed with ${code}`)));
+      ws.on('error', (e) => fail(e));
+      setTimeout(() => fail(new Error('no event arrived within 10 s')), 10_000);
+    });
+    await new Promise((ok, fail) => { ws.once('open', ok); ws.once('error', fail); });
+    ws.send(JSON.stringify({ tx: tx.txId, t: tx.cToken }));
+    await new Promise((r) => setTimeout(r, 500)); // the server subscribes the socket on its first message
+    const w = await fetch(`${base}/api/tx/${tx.txId}/events`, { method: 'POST', headers: { ...O, 'x-token': tx.jToken },
+      body: JSON.stringify({ type: 'MeasurementRecorded', payload: { field: 'gross', valueMg: 1234, source: 'manual' }, cid: 'deploy-check-' + Date.now() }) });
+    must(w.ok, `recording the measurement answered ${w.status}`);
+    const e = await pushed.finally(() => ws.close());
+    must(e.txId === tx.txId && e.payload.valueMg === 1234, 'a different event arrived');
+    return `exchange ${tx.txId.slice(0, 8)}: event #${e.seq} pushed to the customer`;
+  });
+  if (cookie) await fetch(base + '/api/logout', { method: 'POST', headers: { ...O, cookie } }).catch(() => {});
+} else results.push(['SKIP', 'Session cookie and signed-in live update', 'set SWARNA_USER and SWARNA_PASS (a shop sign-in) to check them; this writes one DEMO exchange']);
 
 for (const [s, name, note] of results) console.log(`${s.padEnd(4)}  ${name}${note ? `: ${note}` : ''}`);
 process.exit(results.some(([s]) => s === 'FAIL') ? 1 : 0);

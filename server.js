@@ -114,8 +114,9 @@ const need = (cond, msg) => { if (!cond) throw new Bad(msg); };
 // On a public deployment, links in QR codes must use its public HTTPS address, never the machine's private one.
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 if (PUBLIC_URL && !/^https?:\/\/[^/\s]+$/.test(PUBLIC_URL)) throw new Error('PUBLIC_URL must be an origin such as https://swarna.duckdns.org');
+// An insecure production setup does not start: a warning in a service log is too easy to miss.
 if (process.env.NODE_ENV === 'production' && !PUBLIC_URL.startsWith('https://'))
-  console.warn('PUBLIC_URL is not an https:// address: QR codes will point at this machine\'s private address and phones cannot open them.');
+  throw new Error('Production requires PUBLIC_URL to be the site\'s https:// address (for example PUBLIC_URL=https://swarna.duckdns.org). Without it, QR codes point at this machine\'s private address over plain HTTP.');
 function lanUrl() {
   if (PUBLIC_URL) return PUBLIC_URL;
   for (const list of Object.values(os.networkInterfaces()))
