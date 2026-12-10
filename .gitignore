@@ -10,3 +10,7 @@ data/
 e2e/.data/
 test-results/
 playwright-report/
+
+# Local browser-testing logs and recorded frames
+.playwright-mcp/
+/frames/
