@@ -130,6 +130,7 @@
 .pp-seal.stamped { animation: pp-stamp 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
 @keyframes pp-stamp { from { opacity: 0; transform: scale(1.9) rotate(-20deg); } 60% { opacity: 1; } to { opacity: 1; transform: scale(1) rotate(-8deg); } }
 .pp-qr { position: relative; margin-top: auto; width: 21%; height: auto; align-self: flex-start; mix-blend-mode: multiply; }
+.pp-qrnote { position: relative; margin-top: 0.2rem; font-size: calc(var(--W) * 0.026); color: #6b5636; font-style: italic; font-family: var(--serif); }
 .pp-mrz { position: relative; display: grid; margin-top: 0.5rem; padding-top: 0.4rem; border-top: 1px solid rgba(120, 85, 30, 0.25);
   font-family: "OCR-B", "OCR B", ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: calc(var(--W) * 0.0285); letter-spacing: 0.04em; color: #3b2a12; white-space: nowrap; overflow: hidden; }
 

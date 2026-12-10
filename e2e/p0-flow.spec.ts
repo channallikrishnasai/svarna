@@ -57,6 +57,19 @@ test("P0 flow: counter → flagged deduction → customer review → consent →
   await expect(customer.getByText("Purity", { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(customer.getByText("HUID not independently verified").first()).toBeVisible();
 
+  // The QR on the Passport page opens the full receipt, with its photos, on another phone that has no Passport.
+  const qr = customer.locator(".pp-visa .pp-qr").first();
+  await expect(qr).toHaveAttribute("src", /receipt\.html/, { timeout: 10_000 });
+  const link = decodeURIComponent(new URL((await qr.getAttribute("src"))!, "http://127.0.0.1:3900").searchParams.get("d")!);
+  const otherCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const other = await otherCtx.newPage();
+  await other.goto(link.replace(/^http:\/\/[^/]+/, "http://127.0.0.1:3900"));
+  await expect(other.getByText("Verified on this device.")).toBeVisible({ timeout: 20_000 });
+  await expect(other.getByText("Gold value")).toBeVisible();
+  await expect(other.locator("#ph img").first()).toBeVisible({ timeout: 10_000 });
+  await expect(other.getByText("Matches the signed record").first()).toBeVisible();
+  await otherCtx.close();
+
   await staffCtx.close();
   await customerCtx.close();
 });

@@ -38,8 +38,33 @@ function show() {
   if (r && r.receiptNote) $('#rc').insertAdjacentHTML('beforeend', `<p class="small">${esc(r.receiptNote)}</p>`);
   if (bundle.expires) $('#rc').insertAdjacentHTML('beforeend', `<p class="small mute">Shared link valid until ${new Date(bundle.expires).toLocaleString()}.</p>`);
   verify();
+  showPhotos();
   checkLogo(r);
   checkConsent();
+}
+
+// Photos the shop kept with each reading. Fetched with this phone's own token or the share link it was opened with,
+// then hashed here: a photo only counts if it is the exact one the signed record names.
+const PHOTO_OF = { gross: 'Gross weight', stones: 'Non-gold weight', fineness: 'Purity' };
+async function showPhotos() {
+  const shots = bundle.events.filter((e) => e.type === 'MeasurementRecorded' && e.payload.frameHash);
+  $('#ph').hidden = !shots.length;
+  if (!shots.length) return;
+  const auth = bundle.token ? { 'x-token': bundle.token } : share ? { 'x-share': share } : null;
+  $('#phl').innerHTML = shots.map((e, i) => `<figure class="ph" id="ph${i}"><div class="ph-img"><span class="small mute">Loading…</span></div>
+    <figcaption><b>${esc(PHOTO_OF[e.payload.field] || e.payload.field)}</b> · ${esc(fmt(e.payload.valueMg ?? e.payload.value, e.payload.valueMg != null ? 'mg' : '‰'))}<br><span class="small mute">${new Date(e.ts).toLocaleString()}</span><br><span class="small" data-state>Checking…</span></figcaption></figure>`).join('');
+  await Promise.all(shots.map(async (e, i) => {
+    const fig = $('#ph' + i), state = fig.querySelector('[data-state]'), box = fig.querySelector('.ph-img');
+    try {
+      if (!auth) throw new Error('Open this receipt from your Passport or its QR to see the photo.');
+      const res = await fetch('/api/frame/' + e.payload.frameHash, { headers: { 'x-tx': txId || e.txId, ...auth } });
+      if (!res.ok) throw new Error(res.status === 401 ? 'This link has expired. Scan the QR in the Passport again.' : 'Photo not available from the shop now.');
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      const ok = sha(bytes) === e.payload.frameHash;
+      box.innerHTML = `<img src="${URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))}" alt="${esc(PHOTO_OF[e.payload.field] || 'Reading')} photo from the counter">`;
+      state.innerHTML = ok ? '<span class="ok">Matches the signed record</span>' : '<span class="bad">Does not match the signed record</span>';
+    } catch (err) { box.innerHTML = ''; state.innerHTML = `<span class="mute">${esc(err.message)}</span>`; }
+  }));
 }
 
 // The logo is checked against the hash inside the signed receipt, so a swapped image shows up here.

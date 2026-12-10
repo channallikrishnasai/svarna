@@ -72,6 +72,11 @@ ul.lines { list-style: none; margin: 0; padding: 0; perspective: 900px; }
 .dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--line); } .dots i.on { background: var(--gold); }
 table.kv { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 table.kv td { padding: 0.45rem 0.3rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.8rem; }
+.ph { margin: 0; }
+.ph-img { aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; background: rgba(255, 240, 210, 0.05); display: grid; place-items: center; }
+.ph-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph figcaption { margin-top: 0.35rem; font-size: 0.88rem; }
 table.kv td:first-child { color: var(--mute); width: 42%; }
 .ok { color: var(--green); font-weight: 700; } .bad { color: var(--red); font-weight: 700; }
 

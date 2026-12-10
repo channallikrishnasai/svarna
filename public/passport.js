@@ -1,7 +1,7 @@
 // Swarna Passport: a leather-bound book of the receipts this phone holds. Everything shown is checked here, on this phone.
 // The book is CSS 3D (no WebGL), so it works on every phone; the long evidence for the open page sits flat below it.
 import { valuate, verifyChain, fmt, sha, canon, sourceLabel, RATE_BAND_PCT } from '/shared/core.js';
-import { esc } from '/ui.js';
+import { esc, api } from '/ui.js';
 
 const KEY = 'swarna.passport';
 const LABEL = {
@@ -64,6 +64,17 @@ const evidenceRows = (bundle, receiptOk) => {
 };
 
 // Consent wording is public, so the phone can check that what it stored is the text the customer agreed to.
+// The QR on each page opens the full receipt, with its photos, on any phone that scans it: a read-only link the
+// customer's own token creates, valid 24 hours and renewed whenever the Passport is opened with less than 2 hours left.
+async function ensureShare(id, bundle, base) {
+  if (!bundle.token || !base) return;
+  if (bundle.share && bundle.share.exp - Date.now() > 2 * 3600_000) return;
+  try { const { s, exp } = await api(`tx/${id}/share`, { token: bundle.token, body: {} }); bundle.share = { s, exp }; } catch { /* offline: the page shows the plain QR */ }
+}
+const qrText = (id, bundle, r, fp, base) => bundle.share && bundle.share.exp > Date.now() && base
+  ? `${base}/receipt.html#tx=${id}&s=${bundle.share.s}`
+  : 'SWARNA|' + (r?.receiptNo || '') + '|' + id + '|' + fp;
+
 async function wordingCheck(bundle) {
   const c = [...bundle.events].reverse().find((e) => e.type === 'ConsentGiven');
   if (!c) return 'none';
@@ -149,7 +160,7 @@ const verso = (n) => `<div class="pp-face pp-back pp-paper pp-verso">
 
 // The page's data block, in the spirit of a passport's personal-data page. Sources and checks live in the evidence below.
 const DATA = [['gross', 'Gross'], ['net', 'Net metal'], ['fineness', 'Fineness'], ['fine', 'Fine gold'], ['rate', 'Rate per gram']];
-const visaPage = (id, bundle, n, total) => {
+const visaPage = (id, bundle, n, total, base) => {
   const s = valuate(bundle.events), r = s.receipt, v = bundle.pub ? verifyChain(bundle.events, bundle.pub) : null;
   const ok = !!(v && v.chainOk && v.sigOk);
   const accepted = r?.outcome === 'accepted';
@@ -165,7 +176,8 @@ const visaPage = (id, bundle, n, total) => {
     <p class="pp-signed">${issued ? `Signed ${esc(day(issued.ts))}` : 'Not yet signed'}<br>On this phone since ${esc(day(bundle.savedAt))}</p>
     <dl class="pp-data">${DATA.map(([k, label]) => { const l = s.lines.find((x) => x.key === k); return l ? `<div><dt>${label}</dt><dd>${esc(fmt(l.value, l.unit))}</dd></div>` : ''; }).join('')}</dl>
     <div class="pp-seal ${ok ? 'ok' : 'bad'}" aria-label="${ok ? 'Verified on this phone' : 'Not verified: check failed'}"><span>${ok ? 'Verified' : 'Not verified'}</span><small>${ok ? 'on this phone' : 'check failed'}</small></div>
-    <img class="pp-qr" src="/api/qr?d=${encodeURIComponent('SWARNA|' + (r?.receiptNo || '') + '|' + id + '|' + fp)}" width="84" height="84" alt="QR code with the receipt number, transaction ID and key fingerprint">
+    <img class="pp-qr" src="/api/qr?d=${encodeURIComponent(qrText(id, bundle, r, fp, base))}" width="84" height="84" alt="${bundle.share ? 'QR code: scan to open this receipt with all its values and photos' : 'QR code with the receipt number, transaction ID and key fingerprint'}">
+    ${bundle.share ? '<span class="pp-qrnote">Scan for the full receipt and photos</span>' : ''}
     <div class="pp-mrz" aria-hidden="true"><span>${esc(m1)}</span><span>${esc(m2)}</span></div>
   </div>`;
 };
@@ -257,11 +269,13 @@ async function draw() {
   const accepted = receipts.filter((x) => x.r.outcome === 'accepted');
   const issued = ids.flatMap((id) => p[id].events.filter((e) => e.type === 'ReceiptIssued').map((e) => e.ts)).sort();
   const stats = { count: ids.length, accepted: accepted.length, total: accepted.reduce((a, x) => a + x.r.offerPaise, 0), first: issued[0] };
-  const wordings = await Promise.all(ids.map((id) => wordingCheck(p[id])));
+  const base = await api('info').then((i) => i.lanUrl).catch(() => '');
+  const [wordings] = await Promise.all([Promise.all(ids.map((id) => wordingCheck(p[id]))), Promise.all(ids.map((id) => ensureShare(id, p[id], base)))]);
+  save(p);
   data = { p, ids, wordings, stats };
 
   const faces = [[coverFront(), insideCover(stats)], [contentsPage(ids.map((id) => ({ id, r: valuate(p[id].events).receipt || {} }))), verso(2)]];
-  ids.forEach((id, i) => faces.push([visaPage(id, p[id], i + 1, ids.length), verso(2 * i + 4)]));
+  ids.forEach((id, i) => faces.push([visaPage(id, p[id], i + 1, ids.length, base), verso(2 * i + 4)]));
   // Pages are thicker the more the book holds.
   const thick = Math.min(18, 7 + ids.length * 1.5);
   book.innerHTML = `<div class="pp-board" aria-hidden="true"><span class="pp-edge"></span></div>` +

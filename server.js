@@ -945,10 +945,12 @@ async function api(req, res, url) {
   }
   if (req.method === 'GET' && parts[1] === 'frame') {
     need(/^[0-9a-f]{64}$/.test(parts[2] || ''), 'bad hash');
-    // A frame is shared only with the shop's signed-in users, or with someone holding a token for the exchange it belongs to.
-    // Tokens travel in headers only (x-tx, x-token), never in the address bar, history or logs.
-    const tx = req.headers['x-tx'], tk = req.headers['x-token'];
-    const belongs = !!tx && !!tk && !!role(String(tx), String(tk)) && (txs.get(String(tx)) || []).some((e) => e.payload && e.payload.frameHash === parts[2]);
+    // A frame is shared only with the shop's signed-in users, with someone holding a token for the exchange it belongs to,
+    // or with someone holding the customer's live share link for it (the Passport QR).
+    // Tokens travel in headers only (x-tx, x-token, x-share), never in the address bar, history or logs.
+    const tx = req.headers['x-tx'], tk = req.headers['x-token'], sh = req.headers['x-share'];
+    const allowed = !!tx && ((!!tk && !!role(String(tx), String(tk))) || (!!sh && sessions[String(tx)]?.shares?.[String(sh)] > Date.now()));
+    const belongs = allowed && (txs.get(String(tx)) || []).some((e) => e.payload && e.payload.frameHash === parts[2]);
     if (!authUser(req) && !belongs) return json(res, 401, { error: 'sign in, or open the link from your counter' });
     return fs.readFile(path.join(DATA, 'frames', parts[2] + '.jpg'), (e, b) => { if (e) return json(res, 404, { error: 'no frame' }); res.writeHead(200, { 'content-type': 'image/jpeg' }); res.end(b); });
   }

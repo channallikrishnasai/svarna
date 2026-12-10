@@ -19,6 +19,11 @@
     <label for="file">Receipt file (.json)</label><input type="file" id="file" accept="application/json,.json">
   </section>
   <section class="panel" id="rc" hidden></section>
+  <section class="panel" id="ph" hidden>
+    <h2>Photos</h2>
+    <p class="small mute">Taken at the counter with each reading. Each photo is checked here against the fingerprint inside the signed record.</p>
+    <div class="ph-grid" id="phl"></div>
+  </section>
   <section class="panel" id="vf" hidden>
     <h2>Verify Transaction</h2>
     <div id="verdict" aria-live="polite"></div>
