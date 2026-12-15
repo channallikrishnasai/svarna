@@ -1,6 +1,7 @@
 // Measure the OCR the way the pitch promises: field-level precision and recall, and how often the operator must step in.
 //
 //   node scripts/eval-ocr.mjs <folder>        folder holds images plus labels.json
+//   node --env-file=.env scripts/eval-ocr.mjs <folder> --ai   measures the Gemini scale reader
 //   node scripts/eval-ocr.mjs --synthetic     builds a small generated set first (a smoke test, not a real result)
 //
 // labels.json:  { "scale1.jpg": { "kind": "display", "valueG": 20.0 },
@@ -9,6 +10,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { readDisplay, readDocument } from '../ocr.mjs';
+import { extractScale } from '../ai.mjs';
+
+// --ai measures the Gemini scale reader (needs GEMINI_API_KEY) instead of the local one.
+const AI = process.argv.includes('--ai');
+// Free keys have a per-minute limit, so a refused photo is tried again after a wait.
+const patient = async (buf) => { for (let i = 0; ; i++) { try { return await extractScale(buf); } catch (e) { if (i >= 4) throw e; await new Promise((ok) => setTimeout(ok, 30_000)); } } };
+const aiDisplay = async (buf) => { const r = await patient(buf); return r ? { valueG: r.valueMg / 1000, confidence: r.confidence, raw: `${r.valueMg / 1000} g` } : { valueG: null, confidence: 0, raw: '' }; };
 
 const CONFIDENT = 0.9; // below this, the console sends the reading to the operator
 
@@ -57,7 +65,7 @@ async function run(dir) {
   for (const [file, want] of Object.entries(labels)) {
     const buf = fs.readFileSync(path.join(dir, file));
     if (want.kind === 'display') {
-      const got = await readDisplay(buf);
+      const got = await (AI ? aiDisplay : readDisplay)(buf);
       const right = got.valueG != null && Math.abs(got.valueG - want.valueG) < 0.0005;
       disp.n++; if (right) disp.right++;
       if (got.confidence < CONFIDENT) disp.toOperator++;

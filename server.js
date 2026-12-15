@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import QRCode from 'qrcode';
 import { readDisplay, readDocument } from './ocr.mjs';
-import { aiEnabled, aiModel, verifyModel, verifierIndependent, extractDocument, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, speakText, transcribeAudio, REASON_GAP, AiError } from './ai.mjs';
+import { aiEnabled, aiModel, verifyModel, verifierIndependent, extractDocument, extractScale, explainReconciliation, answerWithTools, draftDrsExplanation, draftEmail, speakText, transcribeAudio, REASON_GAP, AiError } from './ai.mjs';
 import { stockView, karigarView, KARIGAR_BAND_PCT, lifecycleOf, TRANSITIONS } from './shared/core.js';
 import { openStore, acquireLock } from './storage.mjs';
 import { writeAtomic, loadUsers, saveUsers, checkPassword, hashPassword, locked, failed, cleared, validName, ROLES, roleOf, ensureOwner, canSetRole, canRemoveAs } from './auth.mjs';
@@ -125,13 +125,17 @@ function lanUrl() {
 }
 
 // Optional vision reader (e.g. a Lyzr agent behind an HTTP endpoint): POST {imageBase64} -> {valueG, confidence}.
-// Scale Witness: a configured vision agent if set, else local OCR of the display. Either is only a proposal.
+// Scale Witness: a configured vision agent if set, else Gemini when a key is set, else local OCR. Each is only a proposal.
 async function readScale(jpegB64) {
   if (process.env.SCALE_READER_URL) {
     const r = await fetch(process.env.SCALE_READER_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ imageBase64: jpegB64 }) });
     if (!r.ok) return null;
     const { valueG, confidence } = await r.json();
     return typeof valueG === 'number' && typeof confidence === 'number' ? { valueMg: Math.round(valueG * 1000), confidence, engine: 'vision-agent' } : null;
+  }
+  if (aiEnabled()) {
+    try { return await extractScale(Buffer.from(jpegB64, 'base64')); }
+    catch (e) { if (!(e instanceof AiError)) throw e; } // AI down or out of quota: the local reader still tries
   }
   const d = await readDisplay(Buffer.from(jpegB64, 'base64'));
   return d.valueG == null ? null : { valueMg: Math.round(d.valueG * 1000), confidence: d.confidence, engine: 'local-ocr' };

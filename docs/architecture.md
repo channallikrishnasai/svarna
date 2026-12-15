@@ -80,7 +80,7 @@ Valuation is deterministic and integer-only: milligrams, parts-per-thousand and 
 | Gemini | `GEMINI_API_KEY`, `GEMINI_MODEL` | AI off; local OCR reads scale and bills |
 | Live gold rate | `GOLDAPI_KEY`, `GOLDAPI_URL` | `GET /api/rate/live` answers 503; the counter records a rate from ibja.co or by hand |
 | Verify model | `GEMINI_VERIFY_MODEL` | answer checked by the same model — a weaker independence, stated in the answer |
-| Vision agent | `SCALE_READER_URL` | local OCR |
+| Vision agent | `SCALE_READER_URL` | Gemini when a key is set (two readings must agree), else local OCR |
 | HUID service | planned `HUID_VERIFY_URL` (not built) | register records "not checked"; the operator checks the portal by hand and enters the result |
 | Lender | `LENDER_KEY` | lender route disabled |
 | Location | `DATA_DIR`, `PORT` | `data/` beside the repo, port 3000 |

@@ -4,6 +4,8 @@
 //   GEMINI_MODEL    optional, defaults to gemini-3.5-flash-lite
 //   GEMINI_BASE_URL optional, used by tests to point at a local stand-in
 
+import sharp from 'sharp';
+
 const BASE = process.env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com';
 
 async function postOnce(url, headers, body) {
@@ -92,6 +94,41 @@ export async function extractDocument(buf, mime, allowedFineness) {
   const details = {};
   for (const k of ['jeweller', 'item']) if (typeof raw[k] === 'string' && raw[k].trim()) details[k] = raw[k].trim().slice(0, 80);
   return { fields, details, confidence: conf(raw.confidence), reader: 'gemini' };
+}
+
+// ---- Scale Witness: the number on a scale's display. A proposal only; the operator confirms it. ----
+const SCALE_SCHEMA = {
+  type: 'OBJECT', properties: {
+    digits: { type: 'STRING', nullable: true }, unit: { type: 'STRING', enum: ['g', 'kg', 'other', 'not visible'] }, confidence: { type: 'NUMBER' },
+  }, required: ['digits', 'unit', 'confidence'],
+};
+const SCALE_PROMPT = `TASK:SCALE. You read the lit or LCD number on a weighing scale's display.
+digits: exactly the characters shown, with the decimal point where it is shown. Ignore the model name, capacity labels and unlit segments.
+If any digit is hidden, cut off or unclear, use null. Never guess a digit from the object on the scale.
+unit: the unit the display or its label marks as in use: g or kg; other for any other unit; not visible if you cannot see which unit is in use.
+confidence: 0 to 1, your confidence that every digit and the decimal point are right.`;
+
+// Two readings, the second of a brightened copy that lifts digits washed out by glare. One reading alone once dropped a digit hidden by glare
+// (23.02 read as 3.02) and still claimed 99%, so the model's own confidence is not enough.
+export async function extractScale(buf) {
+  const read = (b) => generate([{ text: SCALE_PROMPT }, { inline_data: { mime_type: 'image/jpeg', data: b.toString('base64') } }], SCALE_SCHEMA, aiModel(), 'document');
+  const bright = await sharp(buf).rotate().gamma(1, 2.2).jpeg({ quality: 88 }).toBuffer();
+  const [a, b] = (await Promise.all([read(buf), read(bright)])).map(checkScale);
+  return agreeScale(a, b);
+}
+// Readings that differ, or only one reading: the value may be shown as a low-confidence hint, never filled in.
+export function agreeScale(a, b) {
+  if (!a && !b) return null;
+  if (a && b && a.valueMg === b.valueMg) return { ...a, confidence: Math.min(a.confidence, b.confidence) };
+  return { ...(a || b), confidence: 0.4 };
+}
+// Malformed or out-of-range readings are dropped, not corrected. A unit nobody can see is never offered as certain.
+export function checkScale(raw) {
+  const t = String(raw?.digits ?? '').trim();
+  if (!/^\d{1,5}(\.\d{0,4})?$/.test(t) || raw.unit === 'other') return null;
+  const valueMg = Math.round(Number(t) * (raw.unit === 'kg' ? 1_000_000 : 1000));
+  if (valueMg < 1 || valueMg > 5_000_000) return null;
+  return { valueMg, confidence: raw.unit === 'g' || raw.unit === 'kg' ? conf(raw.confidence) : Math.min(conf(raw.confidence), 0.5), engine: 'gemini' };
 }
 
 // ---- Evidence reconciliation: explain the deterministic comparison. The numbers come from the server. ----

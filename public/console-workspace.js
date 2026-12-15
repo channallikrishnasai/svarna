@@ -237,11 +237,22 @@ function grab(src, w, h) {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 320, 240);
   ctx.drawImage(src, (320 - w * s) / 2, (240 - h * s) / 2, w * s, h * s);
   c.hidden = false; frameData = c.toDataURL('image/jpeg', 0.75);
-  propose();
+  // The reader gets a larger copy: at 320x240 the digits of a real scale are too small to read.
+  const k = Math.min(1, 1280 / Math.max(w, h)), big = document.createElement('canvas');
+  big.width = Math.round(w * k); big.height = Math.round(h * k);
+  big.getContext('2d').drawImage(src, 0, 0, big.width, big.height);
+  propose(big.toDataURL('image/jpeg', 0.85));
 }
-async function propose() {
+async function propose(photo) {
+  // The last photo's weight must not stay in the box if this one cannot be read.
+  if (proposal && Number($('#gross').value) === proposal.valueMg / 1000) $('#gross').value = '';
   proposal = null;
-  const { reading } = await api('scale-read', { body: { frame: frameData } }).catch(() => ({}));
+  const mine = frameData, typed = $('#gross').value;
+  $('#vision').textContent = 'Reading the display…';
+  const { reading } = await api('scale-read', { body: { frame: photo } }).catch(() => ({}));
+  // A newer photo, another step, or a weight typed meanwhile wins over a late reading.
+  if (mine !== frameData || !$('#gross')) return;
+  if ($('#gross').value !== typed) { $('#vision').textContent = 'Frame captured. Your typed value is kept; it will be marked "confirmed by hand".'; return; }
   if (reading && reading.confidence >= 0.9) {
     proposal = reading; $('#gross').value = reading.valueMg / 1000;
     $('#vision').textContent = `Vision read ${reading.valueMg / 1000} g at ${Math.round(reading.confidence * 100)}% confidence. Confirm it.`;

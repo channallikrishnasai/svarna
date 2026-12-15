@@ -1,6 +1,6 @@
 # OCR accuracy on real scale photos
 
-The OCR has only been measured on generated images (`npm run eval:ocr -- --synthetic`). This folder is for the real measurement.
+First real result (16 December 2026, 10 photos): Gemini reader 9 of 10, none wrong but confident; local reader 0 of 10. Details are in the README's known gaps. More counter photos make the figure stronger.
 
 ## Taking the photos (15–20 minutes at a counter)
 
@@ -17,6 +17,12 @@ The OCR has only been measured on generated images (`npm run eval:ocr -- --synth
 
 ```
 npm run eval:ocr -- eval/real-photos
+```
+
+That measures the local reader. For the Gemini reader:
+
+```
+node --env-file=.env scripts/eval-ocr.mjs eval/real-photos --ai
 ```
 
 It prints each photo's reading and three numbers:

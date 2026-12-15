@@ -112,7 +112,7 @@ Each exchange is in one named state, derived from its signed events: open, measu
 
 ## Integrations
 
-- **Vision agent for Scale Witness** (e.g. Lyzr): set `SCALE_READER_URL` to an endpoint taking `{imageBase64}` and returning `{valueG, confidence}`. Without it, local OCR reads the display.
+- **Vision agent for Scale Witness** (e.g. Lyzr): set `SCALE_READER_URL` to an endpoint taking `{imageBase64}` and returning `{valueG, confidence}`. Without it, Gemini reads the display when `GEMINI_API_KEY` is set (the scale photo is sent to Google, as bills are); otherwise local OCR tries. The operator confirms every value.
 - **Settings file**: copy `.env.example` to `.env` in the repo folder and fill it in. `npm start` loads it; `.env` is never committed.
 - **Purity instruments**: a karat meter reading is stored with its photo; a touchstone is recorded as the operator's judgement. Neither is an instrument-verified purity.
 - **HUID checks**: `HUID_VERIFY_URL` (optional) connects a verification service: `GET ?huid=&fineness=` returning `{found, matches}`. With a service set up, a hallmark purity is refused when the service does not find the HUID or records a different purity, and the receipt says the HUID was confirmed. Without one, the register says "not checked" and the operator records a result from the hallmarking portal by hand.
@@ -145,7 +145,7 @@ Who pays, and the prices to test in the field: `docs/business-model.html` (one s
 - The karigar loss band (2%) is an assumption until trade interviews set it.
 - The 22K rate option, the melting percentage and the cash difference rest on one jeweller in the city, who found them good for now (December 2026). Other shops may price differently.
 - The session cookie's Secure flag is off on the plain-HTTP counter; see Production HTTPS above.
-- OCR is English only; real-photo accuracy hasn't been measured yet. The local reader failed on the one real scale photo tried so far (a supplier's picture of a green LED display, 5.977 g, 15 December 2026): even cropped close-ups were misread, with confidence under 90%, so the counter asks the operator to type the weight. `eval/real-photos/README.md` says how to take 15–20 counter photos and measure it in one command.
+- **Reading real scales.** Measured on 10 photos of 10 different real scales (16 December 2026, collected by the team, not all taken at a counter). With a Gemini key, 9 of 10 were read correctly in each of three runs, kilograms included, and no wrong weight was filled in. The tenth (23.02 g, a digit washed out by glare) was sent to the operator; tried 12 more times, it was read correctly 10 times and sent to the operator twice. Two readings must agree before a weight is proposed, because a single reading once said 3.02 at 99% confidence. Ten photos is a small set. Without a key, the local reader got 0 of 10 and the operator types the weight. The photos are not in the repository. `eval/real-photos/README.md` says how to repeat it. OCR of bills is English only.
 - **A crash during a write.** Each event is written in its own SQLite transaction, so a half-written event is never stored. An event whose write did not finish is not on record: the shop re-enters it, or the offline queue resends it if the server did not confirm it, and a repeated send is recognised by its client id and written once. Backups are the recovery path for damage found later, by the startup check.
 
 `data/issuer.key` is the receipt signing key. Never commit or share it.

@@ -1,6 +1,7 @@
 // Partner Console views over HTTP on a throwaway data folder: one exchange, one flagged deduction,
 // one Gold DRS case worked to resolution, then every dashboard view is checked against it.
 //   node scripts/business-smoke.mjs
+import sharp from 'sharp';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -63,6 +64,7 @@ const aiStub = http.createServer((req, res) => {
       return reply([{ text: JSON.stringify({ subject: 'Your deduction review', body: bodies[emailStub === 'good' && drsStub === 'digit' ? 'digit' : emailStub] || bodies.good }) }]);
     }
     if (raw.includes('TASK:DRS_DRAFT')) return reply([{ text: JSON.stringify({ explanation: drsStub === 'digit' ? 'The charge was 500 rupees more than posted.' : 'The {{item}} charge was {{entered}} against {{posted}} posted, {{excess}} more. {{reason}}' }) }]);
+    if (raw.includes('TASK:SCALE')) return reply([{ text: JSON.stringify({ digits: '20.120', unit: 'g', confidence: 0.97 }) }]);
     const sent = raw.includes('TASK:DOCUMENT') ? 'doc' : raw.includes('TASK:RECONCILE') ? 'rec' : 'other';
     const answer = sent === 'doc'
       ? { grossGrams: 20.12, grossQuote: 'NET WT 20.120 g', fineness: 47, finenessQuote: '47', huid: 'ab12cd', huidQuote: 'HUID AB12CD', date: '2026-11-01', jeweller: 'Ravi Jewellers', item: 'Necklace', confidence: 0.82 }
@@ -396,6 +398,8 @@ try {
   // AI: a bill is read by the AI service; its values are checked (an invalid purity is dropped, never corrected).
   const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
   assert.equal((await call('GET', '/api/ai/status')).b.enabled, true);
+  const jpeg = 'data:image/jpeg;base64,' + (await sharp({ create: { width: 64, height: 48, channels: 3, background: '#123' } }).jpeg().toBuffer()).toString('base64');
+  assert.deepEqual((await call('POST', '/api/scale-read', { body: { frame: jpeg } })).b.reading, { valueMg: 20120, confidence: 0.97, engine: 'gemini' });
   const doc = await call('POST', '/api/doc-read', { body: { image: PNG } });
   assert.equal(doc.s, 200); assert.equal(doc.b.reader, 'gemini');
   assert.equal(doc.b.fields.grossG.value, 20.12);
