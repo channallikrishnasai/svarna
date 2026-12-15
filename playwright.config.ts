@@ -20,7 +20,7 @@ export default defineConfig({
     command: "npm start",
     url: "http://127.0.0.1:3900/api/info",
     reuseExistingServer: false,
-    env: { PORT: "3900", DATA_DIR: "e2e/.data", LENDER_KEY: "e2e-lender-key" },
+    env: { PORT: "3900", DATA_DIR: "e2e/.data", LENDER_KEY: "e2e-lender-key", GEMINI_API_KEY: "" },
     timeout: 60_000,
   },
 });

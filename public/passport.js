@@ -6,7 +6,7 @@ import { esc, api } from '/ui.js';
 const KEY = 'swarna.passport';
 const LABEL = {
   TransactionCreated: 'Exchange opened', ChargesFrozen: 'Shop charges frozen', MeasurementRecorded: 'Measurement recorded',
-  RateRecorded: 'Reference rate recorded', DeductionEntered: 'Deduction entered', DeductionFlagged: 'Deduction flagged',
+  RateRecorded: 'Reference rate recorded', SettlementRecorded: 'Cash or exchange recorded', DeductionEntered: 'Deduction entered', DeductionFlagged: 'Deduction flagged',
   ValuationGenerated: 'Offer presented', DRSRequested: 'Gold DRS requested', DRSResponded: 'Explanation recorded',
   DRSCustomerDecision: 'You answered a Gold DRS explanation', DRSResolved: 'Gold DRS closed', OfferAccepted: 'You accepted the offer',
   OfferDeclined: 'You declined the offer', ConsentGiven: 'You agreed to keep the receipt', ConsentDeclined: 'You declined to keep the receipt',
@@ -31,7 +31,7 @@ const evidenceRows = (bundle, receiptOk) => {
   const check = valuate(bundle.events).rateCheck;
   for (const [key, e] of last) {
     const label = FIELD[key] || key;
-    const src = key === 'rate' ? sourceLabel({ source: e.payload.source, publishedDate: e.payload.publishedDate }) : sourceLabel(e.payload);
+    const src = sourceLabel(e.payload);
     const hallmark = e.payload.source === 'hallmark';
     const check = hallmark ? 'HUID not independently verified' : receiptOk ? 'the receipt signature covers this record' : 'not independently verified';
     rows.push(`<div class="pp-line"><span>${esc(label)}</span><span>${esc(src)}<small>${esc(check)}</small></span></div>`);

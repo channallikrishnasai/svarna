@@ -1,5 +1,5 @@
 import { $, api, fromLink, live, toast, renderLines, explain, flagText, speak, hasVoice, esc, loadFrames } from '/ui.js';
-import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS, DEDUCTION_RULES } from '/shared/core.js';
+import { valuate, fmt, CONSENT, consentHash, DEDUCTIONS, DEDUCTION_RULES, SETTLEMENTS, postedText } from '/shared/core.js';
 
 // A new QR scanned into an open tab only changes the hash; start over on the new session.
 addEventListener('hashchange', () => location.reload());
@@ -68,10 +68,13 @@ $('#lines').onclick = (e) => {
 if (!txId || !token) $('#frozen').textContent = 'Scan the counter QR code to join.';
 else live(txId, token, render, (s, msg) => { $('#status').textContent = s === 'error' ? msg : s === 'offline' ? 'offline, retrying' : s; $('#status').className = 'status ' + s; });
 
+// A melting charge is posted as a percentage, so its rupee amount is shown with the percentage beside it.
+function share(pct) { return pct === undefined ? '' : ` (${pct}% of the gold value)`; }
+
 function render(evs) {
   events = evs; state = valuate(evs);
   $('#shop').textContent = state.shop || '';
-  if (state.posted) $('#frozen').innerHTML = `Shop charges frozen at <b>${new Date(state.frozenAt).toLocaleTimeString()}</b>: refining ${fmt(state.posted.refining, 'paise')}, testing ${fmt(state.posted.testing, 'paise')}.`;
+  if (state.posted) $('#frozen').innerHTML = `Shop charges frozen at <b>${new Date(state.frozenAt).toLocaleTimeString()}</b>: ${esc(postedText(state))}.`;
   renderLines($('#lines'), state.lines);
   paintExplanations();
   prefetchSpeech(state.lines);
@@ -86,7 +89,7 @@ function render(evs) {
     alerted.add(k);
     if (state.drs.some((d) => d.seq > k)) continue; // already reviewed
     if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.([220, 120, 220]); scene.pulse('flag');
-    $('#fBody').innerHTML = `${esc(DEDUCTIONS[f.name] || f.name)}: entered <b>${fmt(f.entered, 'paise')}</b>, posted <b>${fmt(f.posted, 'paise')}</b>.`;
+    $('#fBody').innerHTML = `${esc(DEDUCTIONS[f.name] || f.name)}: entered <b>${fmt(f.entered, 'paise')}</b>${share(f.enteredPct)}, posted <b>${fmt(f.posted, 'paise')}</b>${share(f.postedPct)}.`;
     $('#fYes').onclick = async () => { $('#flagModal').hidden = true; await post('DRSRequested', { name: f.name }); replay(f); };
     $('#flagModal').hidden = false;
     say(flagText(lang));
@@ -129,8 +132,8 @@ function replay(f) {
   const posted = events.find((e) => e.type === 'ChargesFrozen');
   const g = state.m.gross;
   const steps = [
-    `<h3>1 · Posted charge</h3><p>${esc(DEDUCTIONS[f.name] || f.name)} posted at <b>${fmt(f.posted, 'paise')}</b>, frozen at <b>${new Date(posted.ts).toLocaleTimeString()}</b>, before testing started.</p><p class="small mute">Event #${posted.seq} · ${posted.hash.slice(0, 24)}…</p>`,
-    `<h3>2 · Entered deduction</h3><p>Entered <b>${fmt(f.entered, 'paise')}</b> at <b>${new Date(f.ev.ts).toLocaleTimeString()}</b>, entered by hand.</p><p class="small mute">Event #${f.ev.seq} · ${f.ev.hash.slice(0, 24)}…</p>`,
+    `<h3>1 · Posted charge</h3><p>${esc(DEDUCTIONS[f.name] || f.name)} posted at <b>${fmt(f.posted, 'paise')}</b>${share(f.postedPct)}, frozen at <b>${new Date(posted.ts).toLocaleTimeString()}</b>, before testing started.</p><p class="small mute">Event #${posted.seq} · ${posted.hash.slice(0, 24)}…</p>`,
+    `<h3>2 · Entered deduction</h3><p>Entered <b>${fmt(f.entered, 'paise')}</b>${share(f.enteredPct)} at <b>${new Date(f.ev.ts).toLocaleTimeString()}</b>, entered by hand.</p><p class="small mute">Event #${f.ev.seq} · ${f.ev.hash.slice(0, 24)}…</p>`,
     g ? `<h3>3 · Scale evidence</h3>${g.frameHash ? `<img data-frame="${esc(g.frameHash)}" alt="Scale frame">` : '<p class="mute">No camera frame for this reading.</p>'}<p>${fmt(g.valueMg, 'mg')}, ${esc(state.lines[0].source)}, at ${new Date(g.ev.ts).toLocaleTimeString()}.</p>${g.frameHash ? `<p class="small mute">Frame SHA-256 ${g.frameHash.slice(0, 24)}…</p>` : ''}` : '<h3>3 · Scale evidence</h3><p class="mute">No scale reading recorded yet.</p>',
     `<h3>4 · Every input's source</h3><table class="kv">${state.lines.filter((l) => l.ev).map((l) => `<tr><td>${esc(l.label)}</td><td>${esc(fmt(l.value, l.unit))}<br><span class="small mute">${esc(l.source)}</span></td></tr>`).join('')}</table>`,
     `<h3>5 · The rule that fired</h3><p><b>${esc(f.rule)}</b></p><p class="mute">Deterministic rule: compare each entered deduction with the frozen posted charge. No AI was involved.</p>`,
@@ -158,10 +161,10 @@ function renderOffer() {
   if (!state.offer) { el.innerHTML = '<p class="mute">Waiting for the jeweller to present the offer.</p>'; return; }
   if (state.stale) { el.innerHTML = '<p class="mute">The jeweller changed an input after presenting. Waiting for an updated offer.</p>'; return; }
   el.innerHTML = `<p style="font-size:1.8rem;margin:.2rem 0" class="l-val">${fmt(state.offer.offerPaise, 'paise')}</p>
+    ${state.settlement ? `<p>How you are paid: <b>${esc(SETTLEMENTS[state.settlement.mode])}</b>.</p>` : ''}
     ${state.offer.openFlags ? `<p class="bad">${state.offer.openFlags} deduction(s) are above the posted charges.</p>` : '<p class="ok">All deductions are within posted charges.</p>'}
     <details class="small"><summary>How each deduction works</summary>
-      <p><b>${esc(DEDUCTION_RULES.refining.label)}:</b> ${esc(DEDUCTION_RULES.refining.text)}</p>
-      <p><b>${esc(DEDUCTION_RULES.testing.label)}:</b> ${esc(DEDUCTION_RULES.testing.text)}</p>
+      ${Object.keys(DEDUCTIONS).map((k) => `<p><b>${esc(DEDUCTION_RULES[k].label)}:</b> ${esc(DEDUCTION_RULES[k].text)}</p>`).join('')}
       <p>${esc(DEDUCTION_RULES.howValueIsCalculated)}</p>
       <p class="mute">Rules ${esc(DEDUCTION_RULES.version)}</p>
     </details>

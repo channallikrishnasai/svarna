@@ -12,6 +12,10 @@ net weight  = gross weight − separately measured non-gold components
 fine gold   = net weight (mg) × fineness (‰) ÷ 1000
 gold value  = fine gold (µg) × rate (paise per g) ÷ 1,000,000   → rounded half-up
 offer       = gold value − deductions
+
+22K shop rate: gold value = fine gold ÷ 0.916 × rate   (a 916 piece: net weight × rate)
+melting     = gold value × posted or entered %          → rounded half-up
+cash        = net weight × posted ₹ per gram, only when the customer takes cash
 ```
 
 | Rule | Detail |
@@ -21,6 +25,8 @@ offer       = gold value − deductions
 | Zero or negative net | refused by the server; `valuate()` never prices one |
 | Stones | weighed separately and never paid for |
 | Rate sources | `ibja` (published, indicative, no GST or making), `goldapi` (live spot XAU/INR fetched by the server, recorded with the time of the quote), or `reference` (entered by the shop, labelled *check it against a published rate*) |
+| Rate basis | the shop's own rate is recorded as 24K (999) or 22K (916); published and live rates are always 24K. A rate with no basis (older records) is 24K |
+| Cash or exchange | if the shop posted a cash difference, no offer is shown until the counter records how the customer is paid (`SettlementRecorded`) |
 | Rate band | difference over **2%** against the recorded reference is shown for a person to check (`RATE_BAND_PCT`) — it changes nothing in the offer |
 | Sources | every figure keeps its source line: scale, document, hallmark, meter, touchstone, posted, IBJA, reference |
 | AI | never calculates, never decides a review, never accuses |
@@ -33,9 +39,12 @@ offer       = gold value − deductions
 | R2 | deduction with no posted charge | flag: nothing to check against, sent for review |
 | — | entered ≤ posted | allowed, no flag |
 
+- Melting is a percentage of the gold value (0% to 10%), posted at the freeze. R1 and R2 apply to it like any other charge.
+- The cash difference (up to ₹1,000 per gram) is posted at the freeze and cannot be changed afterwards.
+- The 22K rate, melting percentage and cash difference are assumptions about how shops price. No jeweller has confirmed them yet.
 - Charges are frozen before testing starts (`ChargesFrozen`); the freeze time is shown.
 - Flags are computed for every deduction, so a review can open before an offer exists.
-- The customer's **Why?** text comes from `DEDUCTION_RULES` (version `deductions-v1`).
+- The customer's **Why?** text comes from `DEDUCTION_RULES` (version `deductions-v2`).
 
 ## 3. Lifecycle
 

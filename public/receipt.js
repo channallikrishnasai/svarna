@@ -1,5 +1,5 @@
 import { $, api, fromLink, toast, esc } from '/ui.js';
-import { valuate, verifyChain, fmt, sha, canon } from '/shared/core.js';
+import { valuate, verifyChain, fmt, sha, canon, SETTLEMENTS } from '/shared/core.js';
 
 // The 3D background reacts to the check (fx.js); without it, nothing else changes.
 const scene = { pulse: (kind) => document.dispatchEvent(new CustomEvent('fx:pulse', { detail: kind })) };
@@ -32,6 +32,7 @@ function show() {
     <p><b>${esc(s.shop)}</b> ${s.demo ? '<span class="demo-badge">DEMO</span>' : ''}<br><span class="mute small">${r ? new Date(r.ev.ts).toLocaleString() : ''}</span></p>
     ${shopLines(r)}
     <p>Outcome: <b>${r ? (r.outcome === 'accepted' ? 'Offer accepted · ' + fmt(r.offerPaise, 'paise') : 'Offer declined') : '—'}</b></p>
+    ${s.settlement ? `<p>Paid by: <b>${esc(SETTLEMENTS[s.settlement.mode])}</b></p>` : ''}
     <table class="kv">${s.lines.map((l) => `<tr><td>${esc(l.label)}</td><td>${esc(fmt(l.value, l.unit))}<br><span class="small mute">${esc(l.source)}</span></td></tr>`).join('')}</table>
     <p class="small mute">Not proof of ownership, identity after melting, or loan eligibility.</p>`;
   if (r && r.receiptNote) $('#rc').insertAdjacentHTML('beforeend', `<p class="small">${esc(r.receiptNote)}</p>`);

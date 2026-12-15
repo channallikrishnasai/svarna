@@ -227,7 +227,7 @@ try {
   assert.equal((await E2(t2.cToken, 'OfferAccepted', { valuationHash: offerHash })).s, 200);
   const consentHash = (await call('GET', '/api/info')).b.consentHash;
   const infoRules = (await call('GET', '/api/info')).b.deductionRules;
-  assert.equal(infoRules.version, 'deductions-v1');
+  assert.equal(infoRules.version, 'deductions-v2');
   assert.ok(infoRules.refining.text.length > 40 && infoRules.testing.text.length > 40 && infoRules.howValueIsCalculated.length > 40); // every deduction has a written rule
   step('deduction rules: published for each deduction type');
   const consentVersion = (await call('GET', '/api/info')).b.consent.version;

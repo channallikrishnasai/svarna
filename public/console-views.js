@@ -1,6 +1,7 @@
 // Business views for the Partner Console. Every figure comes from the server's fold of the signed ledger.
 import { $, api, toast, esc } from '/ui.js';
 import { g, rs, when, short, pct, ids, timeline, pill, STATUS_CLASS, CASE_LABEL, CASE_CLASS, EVENT_LABEL, failMessage } from '/console-common.js';
+import { DEDUCTIONS } from '/shared/core.js';
 import { newExchange } from '/console-workspace.js';
 import { issueOptions, kindChoices, readReturn, previewText, confirmSettle } from '/karigar-return.js';
 
@@ -258,7 +259,7 @@ export async function viewDrs() {
     <div class="tabs" role="tablist">${DRS_TABS.map(([k, t]) => `<button role="tab" aria-selected="${drsFilter === k}" data-f="${k}" class="${drsFilter === k ? 'on' : 'ghost'}">${esc(t)} (${k === 'open' ? open.length : cases.filter((c) => c.status === k).length})</button>`).join('')}</div>
     <div class="split">
       <section class="panel" id="caseList">${shown.length ? `<ul class="case-list">${shown.map((c) => `<li><button class="case-btn ${drsKey === key(c) ? 'on' : ''}" data-k="${esc(key(c))}">
-          <span><b>${esc(c.name === 'refining' ? 'Refining charge' : c.name === 'testing' ? 'Testing charge' : c.name)}</b> · ${esc(c.shop || '')}</span>
+          <span><b>${esc(DEDUCTIONS[c.name] || c.name)}</b> · ${esc(c.shop || '')}</span>
           <span class="small mute">${esc(when(c.requestedAt))} · difference ${esc(rs(c.differencePaise ?? 0))}</span>
           ${pill(CASE_LABEL[c.status], CASE_CLASS[c.status])}</button></li>`).join('')}</ul>` : '<p class="mute">No cases in this view.</p>'}</section>
       <section class="panel" id="caseBody"><p class="mute">Select a case to review the evidence.</p></section>
@@ -270,7 +271,7 @@ export async function viewDrs() {
 }
 const key = (c) => c.txId + ':' + c.seq;
 function renderCase(c) {
-  const nm = c.name === 'refining' ? 'Refining charge' : c.name === 'testing' ? 'Testing charge' : c.name;
+  const nm = DEDUCTIONS[c.name] || c.name;
   const done = c.status === 'resolved' || c.status === 'escalated';
   $('#caseBody').innerHTML = `
     <h2>${esc(nm)} · ${esc(c.shop || '')}</h2>

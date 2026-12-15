@@ -1,7 +1,7 @@
 // Transaction workspace: a guided six-step exchange. The live valuation, customer panel and signed timeline
 // update from the signed event log; step inputs are queued on this computer first, so nothing is lost offline.
 import { $, api, live, toast, esc } from '/ui.js';
-import { valuate, fmt } from '/shared/core.js';
+import { valuate, fmt, postedText, SETTLEMENTS } from '/shared/core.js';
 import { g, rs, timeline } from '/console-common.js';
 
 const KEY = 'swarna.console', QKEY = 'swarna.queue';
@@ -45,7 +45,8 @@ function num(id, label, { min = 0 } = {}) {
   if (raw === '' || !Number.isFinite(v) || v < min) { toast(label + (min > 0 ? ' must be more than 0.' : ' is missing.'), 'err'); $(id).focus(); return null; }
   return v;
 }
-const rupees = (id) => Math.round(Number($(id).value) * 100);
+const hundredths = (id) => Math.round(Number($(id).value) * 100);
+const rupees = hundredths;
 const grams = (id) => Math.round(Number($(id).value) * 1000);
 
 // ---------- session ----------
@@ -69,7 +70,7 @@ export function startLiveIfOpen() { startLive(); }
 async function freezeCharges() {
   if (!$('#shop').value.trim()) { toast('Enter the shop name, or set it in Administration, Shop profile.', 'err'); $('#shop').focus(); return; }
   try {
-    const r = await api('tx', { body: { shop: $('#shop').value, refiningPaise: rupees('#pRef'), testingPaise: rupees('#pTest') } });
+    const r = await api('tx', { body: { shop: $('#shop').value, refiningPaise: rupees('#pRef'), testingPaise: rupees('#pTest'), meltingBp: hundredths('#pMelt'), cashPaisePerGram: rupees('#pCash') } });
     sess = r; localStorage.setItem(KEY, JSON.stringify(r));
     // Stay on step 01: that is where the customer's QR code is, and the customer needs it now.
     stepIdx = 0; st = null; events = [];
@@ -164,6 +165,9 @@ function stepCustomer(b) {
       <label for="shop">Shop name</label><input id="shop" maxlength="60" placeholder="Set in Administration, Shop profile">
       <div class="row"><div><label for="pRef">Refining (₹)</label><input id="pRef" type="number" min="0" value="1000"></div>
         <div><label for="pTest">Testing (₹)</label><input id="pTest" type="number" min="0" value="500"></div></div>
+      <div class="row"><div><label for="pMelt">Melting (% of gold value)</label><input id="pMelt" type="number" min="0" max="10" step="0.01" value="0"></div>
+        <div><label for="pCash">Less per gram for cash (₹)</label><input id="pCash" type="number" min="0" max="1000" step="0.01" value="0"></div></div>
+      <p class="small mute">Leave these two at 0 if the shop does not use them. The customer sees everything posted here.</p>
       <p><button id="start">Freeze charges &amp; open exchange</button></p>`;
     $('#start').onclick = freezeCharges;
     // The shop name comes from Administration, Shop profile, so it matches the receipt.
@@ -344,15 +348,26 @@ function stepValuation(b) {
     <div class="row"><div><label for="liveVal">Live spot rate, ₹/g (GoldAPI, XAU/INR)</label><input id="liveVal" type="number" min="1" step="0.01" readonly></div><div><button id="fetchLive">Fetch live rate</button></div><div><button id="recLive">Record live rate</button></div></div>
     <p class="small mute" id="liveMeta">The counter computer fetches the spot quote from GoldAPI; the key stays on the server. It is recorded with the time the quote was taken, and the customer sees that source.</p>
     <div class="row"><div><label for="refRate">Published reference rate, ₹/g (second source, recorded separately)</label><input id="refRate" type="number" min="1" step="0.01"></div><div><label for="refBy">Published by</label><input id="refBy" maxlength="40" placeholder="e.g. IBJA"></div><div><label for="refDate">Date published</label><input id="refDate" type="date"></div><div><button id="recRef2">Record reference</button></div></div>
-    <p class="small mute"><a href="#" id="rateManual">Enter a rate that is not published (recorded as the shop's own)</a></p>
+    <div class="row"><div><label for="shopRate">Shop's own rate, ₹/g</label><input id="shopRate" type="number" min="1" step="0.01"></div><div><label for="shopBasis">This rate is for</label><select id="shopBasis"><option value="">Choose 22K or 24K</option><option value="916">22K (916) gold</option><option value="999">24K (999) fine gold</option></select></div><div><button id="recShopRate">Record shop rate</button></div></div>
+    <p class="small mute">For a board rate that is not published. The customer sees it labelled as the shop's own. A 22K rate already allows for purity, so it is priced differently from a 24K rate.</p>
+    <h3>How is the customer paid?</h3>
+    <div class="row" id="settle">${Object.entries(SETTLEMENTS).map(([k, t]) => `<button class="ghost" data-mode="${k}" aria-pressed="false">${esc(t)}</button>`).join('')}</div>
+    <p class="small mute" id="settleNote"></p>
     <h3>Deductions</h3>
     <div class="row"><div><label for="dRef">Refining (₹)</label><input id="dRef" type="number" min="0"></div><div><button id="recRef">Enter</button></div></div>
     <div class="row"><div><label for="dTest">Testing (₹)</label><input id="dTest" type="number" min="0"></div><div><button id="recTest">Enter</button></div></div>
+    <div class="row"><div><label for="dMelt">Melting (% of gold value)</label><input id="dMelt" type="number" min="0" max="10" step="0.01"></div><div><button id="recMelt">Enter</button></div></div>
     <p class="mute small">Deductions above the posted charge are flagged. A person decides what happens next.</p>
     <p class="rec" id="rec"></p>`;
   $('#recRef2').onclick = () => num('#refRate', 'Reference rate', { min: 1 }) !== null && send('ReferenceRateRecorded', { ratePaise: rupees('#refRate'), publishedBy: $('#refBy').value, publishedDate: $('#refDate').value });
   $('#recRate').onclick = () => num('#rate', 'IBJA rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate'), source: 'ibja', publishedDate: $('#rateDate').value });
-  $('#rateManual').onclick = (ev) => { ev.preventDefault(); num('#rate', 'Rate', { min: 1 }) !== null && send('RateRecorded', { ratePaise: rupees('#rate') }); };
+  $('#recShopRate').onclick = () => {
+    if (num('#shopRate', 'Shop rate', { min: 1 }) === null) return;
+    if (!$('#shopBasis').value) { toast('Choose whether the rate is for 22K or 24K gold.', 'err'); $('#shopBasis').focus(); return; }
+    send('RateRecorded', { ratePaise: rupees('#shopRate'), basis: +$('#shopBasis').value });
+  };
+  document.querySelectorAll('#settle button').forEach((x) => x.onclick = () => send('SettlementRecorded', { mode: x.dataset.mode }));
+  $('#recMelt').onclick = () => num('#dMelt', 'Melting percentage') !== null && send('DeductionEntered', { name: 'melting', bp: hundredths('#dMelt') });
   // Live spot quote: fetched by the server from GoldAPI (the key never reaches this page), then recorded with the time it was taken.
   let liveQuote = null;
   $('#fetchLive').onclick = async () => {
@@ -374,6 +389,7 @@ function stepValuation(b) {
   $('#recRef').onclick = () => num('#dRef', 'Refining charge') !== null && send('DeductionEntered', { name: 'refining', amountPaise: rupees('#dRef') });
   $('#recTest').onclick = () => num('#dTest', 'Testing charge') !== null && send('DeductionEntered', { name: 'testing', amountPaise: rupees('#dTest') });
   if (st) for (const [id, name] of [['#dRef', 'refining'], ['#dTest', 'testing']]) $(id).value = (st.ded[name]?.amountPaise ?? 0) / 100;
+  if (st) $('#dMelt').value = (st.ded.melting?.bp ?? 0) / 100;
   updatePanels();
 }
 
@@ -422,11 +438,12 @@ export function valuationHTML() {
       ${row('Net weight', v('net', (l) => g(l.value)))}
       ${row('Fineness', v('fineness', (l) => l.value + '/1000'))}
       ${row('Fine gold', v('fine', (l) => fmt(l.value, 'ug')))}
-      ${row('Reference rate', v('rate', (l) => rs(l.value) + ' per g' + (/IBJA/.test(l.source || '') ? ', IBJA fine gold 999' : ', shop rate')))}
+      ${row('Reference rate', v('rate', (l) => rs(l.value) + ' per g' + (/IBJA/.test(l.source || '') ? ', IBJA fine gold 999' : l.basis === 916 ? ', shop 22K rate' : ', shop rate')))}
       ${row('Gold value', v('value', (l) => rs(l.value)))}
+      ${st.settlement ? row('Customer is paid by', esc(SETTLEMENTS[st.settlement.mode])) : ''}
       ${dedRows}
     </table>
-    <div class="offer-box ${st.stale ? 'stale' : ''}"><span>Final offer</span><b>${st.offerPaise !== null ? esc(rs(st.offerPaise)) : 'Waiting for inputs'}</b></div>
+    <div class="offer-box ${st.stale ? 'stale' : ''}"><span>Final offer</span><b>${st.offerPaise !== null ? esc(rs(st.offerPaise)) : st.needsSettlement ? 'Choose cash or exchange' : 'Waiting for inputs'}</b></div>
     ${st.stale ? '<p class="small warn">Inputs changed since the offer was presented. Present it again.</p>' : ''}
     ${st.flags.length ? `<p class="small bad">⚠ ${st.flags.length} deduction(s) above posted charges. See Gold DRS if the customer asks.</p>` : ''}`;
 }
@@ -469,7 +486,12 @@ export function updatePanels() {
   const c = $('#custPanel'); if (c) c.innerHTML = custHTML();
   const ch = $('#chain'); if (ch) ch.innerHTML = timeline(events);
   const rec = $('#rec'); if (rec && stepIdx !== null) rec.textContent = recordedFor(stepIdx);
-  const fr = $('#frozen'); if (fr && st) fr.innerHTML = `Shop charges frozen at <b>${new Date(st.frozenAt).toLocaleTimeString('en-IN')}</b>: refining ${esc(rs(st.posted.refining))}, testing ${esc(rs(st.posted.testing))}.`;
+  const fr = $('#frozen'); if (fr && st) fr.innerHTML = `Shop charges frozen at <b>${new Date(st.frozenAt).toLocaleTimeString('en-IN')}</b>: ${esc(postedText(st))}.`;
+  const sn = $('#settleNote');
+  if (sn && st) {
+    document.querySelectorAll('#settle button').forEach((x) => { const on = st.settlement?.mode === x.dataset.mode; x.setAttribute('aria-pressed', on); x.classList.toggle('ghost', !on); });
+    sn.textContent = st.terms.cashPaisePerGram ? `Posted difference for cash: ${rs(st.terms.cashPaisePerGram)} less per gram. ${st.settlement ? '' : 'Choose one before presenting the offer.'}` : 'This shop posted no cash difference, so the offer is the same either way.';
+  }
   const ob = $('#offerBig');
   if (ob) { const o = offerHTML(); ob.innerHTML = o.big; $('#custState').innerHTML = o.states; const p = $('#present'); if (p) { p.disabled = st.offerPaise === null || !!st.receipt; p.textContent = st.offer && !st.stale ? 'Offer presented ✓ (present again after changes)' : 'Present offer to customer'; } const sn = $('#startNext'); if (sn) sn.onclick = startNext; }
   const sb = $('#stepper'); if (sb && st) renderStepperState();

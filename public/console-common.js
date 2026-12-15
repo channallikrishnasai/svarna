@@ -14,7 +14,7 @@ export const EVENT_LABEL = {
   RateRecorded: 'Reference rate recorded', DeductionEntered: 'Deduction entered', DeductionFlagged: 'Deduction flagged',
   ValuationGenerated: 'Offer presented', DRSRequested: 'Gold DRS requested by customer', DRSResponded: 'Jeweller explanation recorded',
   DRSResolved: 'Gold DRS resolved', OfferAccepted: 'Offer accepted', OfferDeclined: 'Offer declined',
-  ConsentGiven: 'Consent given', ConsentDeclined: 'Consent declined', ReceiptIssued: 'Receipt issued',
+  SettlementRecorded: 'Cash or exchange recorded', ConsentGiven: 'Consent given', ConsentDeclined: 'Consent declined', ReceiptIssued: 'Receipt issued',
 };
 export const STATUS_CLASS = { Completed: 'ok-pill', Declined: 'bad-pill', Review: 'warn-pill', 'Recalculation required': 'warn-pill', 'Awaiting decision': 'info-pill', 'In progress': 'info-pill' };
 export const CASE_LABEL = { awaiting_jeweller: 'Awaiting jeweller response', awaiting_customer: 'Awaiting customer response', escalated: 'Escalated', resolved: 'Resolved' };

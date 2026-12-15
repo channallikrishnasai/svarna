@@ -143,8 +143,9 @@ Who pays, and the prices to test in the field: `docs/business-model.html` (one s
 - Kannada voice templates need review by a native speaker before use.
 - Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
 - The karigar loss band (2%) is an assumption until trade interviews set it.
+- The 22K rate option, the melting percentage and the cash difference are assumptions too: no jeweller has confirmed them yet.
 - The session cookie's Secure flag is off on the plain-HTTP counter; see Production HTTPS above.
-- OCR is English only; real-photo accuracy hasn't been measured yet. `eval/real-photos/README.md` says how to take 15–20 counter photos and measure it in one command.
+- OCR is English only; real-photo accuracy hasn't been measured yet. The local reader failed on the one real scale photo tried so far (a supplier's picture of a green LED display, 5.977 g, 15 December 2026): even cropped close-ups were misread, with confidence under 90%, so the counter asks the operator to type the weight. `eval/real-photos/README.md` says how to take 15–20 counter photos and measure it in one command.
 - **A crash during a write.** Each event is written in its own SQLite transaction, so a half-written event is never stored. An event whose write did not finish is not on record: the shop re-enters it, or the offline queue resends it if the server did not confirm it, and a repeated send is recognised by its client id and written once. Backups are the recovery path for damage found later, by the startup check.
 
 `data/issuer.key` is the receipt signing key. Never commit or share it.

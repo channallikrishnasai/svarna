@@ -29,7 +29,7 @@ function authUser(req) {
   return s.user;
 }
 const SHOP_PAGES = new Set(['/console.html', '/register.html', '/staff.html', '/access.html']);
-import { DEDUCTION_RULES, signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, canon, DEDUCTIONS, sourceLabel } from './shared/core.js';
+import { DEDUCTION_RULES, SETTLEMENTS, percentOf, rate24kPaise, signEvent, newSecret, publicOf, valuate, checkDeduction, verifyChain, consentHash, consentTextFor, consentHashFor, CONSENT, sha, canon, DEDUCTIONS, sourceLabel } from './shared/core.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data'); // DATA_DIR lets tests run on a throwaway folder
@@ -245,21 +245,36 @@ function jewellerEvent(txId, type, p, huidCheck = null) {
         need(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(fetchedAt) && Date.parse(fetchedAt) <= Date.now() + 60_000, 'the live rate needs the time GoldAPI returned it');
         return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'goldapi', publishedBy: 'GoldAPI', publishedDate: fetchedAt.slice(0, 10), fetchedAt, product: '999 fine gold spot (XAU/INR), per gram', url: 'https://goldapi.io/', asOf: new Date().toISOString() });
       }
-      return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, source: 'reference', asOf: new Date().toISOString() });
+      // The shop's own rate may be its 22K (916) board rate; every other source quotes fine gold.
+      need(p.basis === undefined || p.basis === 999 || p.basis === 916, 'say whether the rate is for 24K (999) or 22K (916) gold');
+      return append(txId, type, 'jeweller', { ratePaise: p.ratePaise, basis: p.basis, source: 'reference', asOf: new Date().toISOString() });
     }
     case 'DeductionEntered': {
-      need(typeof p.name === 'string' && /^[a-z]{2,20}$/.test(p.name), 'bad name'); need(isInt(p.amountPaise, 0, 100_000_000), 'bad amount');
+      need(typeof p.name === 'string' && /^[a-z]{2,20}$/.test(p.name), 'bad name');
+      need(p.name !== 'cash', 'the cash difference is posted with the shop charges; record how the customer is paid instead');
+      let amountPaise = p.amountPaise, entry = { amountPaise };
+      if (p.name === 'melting') {
+        need(isInt(p.bp, 0, 1000), 'melting is a percentage of the gold value: enter 0% to 10%');
+        need(s.goldPaise !== null, 'record the weight, purity and rate first: melting is a percentage of the gold value');
+        amountPaise = percentOf(s.goldPaise, p.bp); entry = { bp: p.bp };
+      }
+      need(isInt(amountPaise, 0, 100_000_000), 'bad amount');
       // Deductions together can never exceed the gold value (checked here when the value is known, and again at valuation).
       if (s.goldPaise !== null) {
         const others = Object.entries(s.ded).filter(([k]) => k !== p.name).reduce((a, [, d]) => a + d.amountPaise, 0);
-        need(others + p.amountPaise <= s.goldPaise, 'deductions would exceed the gold value (the offer would be negative)');
+        need(others + amountPaise <= s.goldPaise, 'deductions would exceed the gold value (the offer would be negative)');
       }
-      const ev = append(txId, type, 'jeweller', { name: p.name, amountPaise: p.amountPaise, source: 'manual' });
-      const flag = checkDeduction(s.posted, p.name, p.amountPaise);
+      const ev = append(txId, type, 'jeweller', { name: p.name, ...entry, source: 'manual' });
+      const flag = checkDeduction(s.posted, p.name, amountPaise);
       if (flag) append(txId, 'DeductionFlagged', 'rules', { name: p.name, rule: flag.rule, postedPaise: flag.posted, enteredPaise: flag.entered, eventSeq: ev.seq });
       return ev;
     }
+    case 'SettlementRecorded': {
+      need(Object.hasOwn(SETTLEMENTS, p.mode), 'mode: exchange or cash');
+      return append(txId, type, 'jeweller', { mode: p.mode });
+    }
     case 'ValuationGenerated': {
+      need(!s.needsSettlement, 'record whether the customer is exchanging or taking cash: this shop pays them differently');
       need(s.offerPaise !== null, 'inputs incomplete');
       need(s.offerPaise >= 0, 'deductions exceed the gold value: no offer can be made. Check the charges and the rate.');
       // The boundary: purity claims rest on instrument readings or hallmark records. Only those can price an offer.
@@ -269,7 +284,7 @@ function jewellerEvent(txId, type, p, huidCheck = null) {
       need(s.m.fineness.source !== 'hallmark' || !!s.m.fineness.frameHash, 'the hallmark purity has no photo on record. Record the purity again with its photo.');
       const evs = txs.get(txId) || [];
       return append(txId, type, 'engine', { goldPaise: s.goldPaise, offerPaise: s.offerPaise, openFlags: s.flags.length,
-        lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v1' });
+        lines: s.lines.map((l) => ({ key: l.key, value: l.value, unit: l.unit, source: l.source })), rules: 'valuation-v2' });
     }
   }
   need(false, 'type not allowed');
@@ -654,7 +669,7 @@ function runAgentTool(name, args, who) {
     }
     case 'get_rates': {
       // The gold rate recorded on each exchange, with where it came from. Rates are per gram; the rupee figure is given.
-      const rates = shopTxs().map((t) => ({ txId: t.txId, shop: t.s.shop, startedAt: t.evs[0].ts, ratePerGramRupees: t.s.rate ? t.s.rate.ratePaise / 100 : null, source: t.s.rate ? sourceLabel(t.s.rate) : null })).sort(byNewest);
+      const rates = shopTxs().map((t) => ({ txId: t.txId, shop: t.s.shop, startedAt: t.evs[0].ts, ratePerGramRupees: t.s.rate ? t.s.rate.ratePaise / 100 : null, rateIsFor: t.s.rate ? (t.s.rate.basis === 916 ? '22K (916)' : '24K fine gold') : null, source: t.s.rate ? sourceLabel(t.s.rate) : null })).sort(byNewest);
       return { exchangesWithRate: rates.filter((r) => r.ratePerGramRupees !== null).length, rates: rates.slice(0, 50) };
     }
     case 'list_flags': {
@@ -664,7 +679,7 @@ function runAgentTool(name, args, who) {
       return { openFlags: flags.length, flags: flags.slice(0, 50) };
     }
     case 'get_deduction_rules':
-      return { version: DEDUCTION_RULES.version, refining: DEDUCTION_RULES.refining.text, testing: DEDUCTION_RULES.testing.text, howValueIsCalculated: DEDUCTION_RULES.howValueIsCalculated };
+      return { version: DEDUCTION_RULES.version, refining: DEDUCTION_RULES.refining.text, testing: DEDUCTION_RULES.testing.text, melting: DEDUCTION_RULES.melting.text, cash: DEDUCTION_RULES.cash.text, howValueIsCalculated: DEDUCTION_RULES.howValueIsCalculated };
     case 'get_stock_summary': {
       if (!owner) return { error: 'Only an owner can see the register.' };
       const items = stockView(txs.get('register') || []), inStock = items.filter((i) => i.status === 'in stock');
@@ -807,7 +822,7 @@ async function api(req, res, url) {
       if (id === 'register' || !evs.some((e) => e.type === 'TransactionCreated')) continue;
       exchanges++;
       if (evs.some((e) => e.type === 'ReceiptIssued')) receipts++;
-      for (const e of evs) if (e.type === 'RateRecorded' && (!rate || e.ts > rate.asOf)) rate = { ratePaise: e.payload.ratePaise, asOf: e.ts, source: e.payload.source, publishedDate: e.payload.publishedDate || null };
+      for (const e of evs) if (e.type === 'RateRecorded' && (!rate || e.ts > rate.asOf)) rate = { ratePaise: rate24kPaise(e.payload), asOf: e.ts, source: e.payload.source, publishedDate: e.payload.publishedDate || null };
     }
     // The rate says where it came from, so the homepage can name it correctly (IBJA publication date, or the shop's own).
     return json(res, 200, { exchanges, receipts, rate24kPerGramPaise: rate?.ratePaise ?? null, rateAsOf: rate?.asOf ?? null, rateSource: rate?.source ?? null, rateDate: rate?.publishedDate ?? null });
@@ -1145,12 +1160,14 @@ async function api(req, res, url) {
     if (!authUser(req)) return json(res, 401, { error: 'sign in to start a counter session' });
     const p = await body(req);
     need(isInt(p.refiningPaise, 0, 10_000_000) && isInt(p.testingPaise, 0, 10_000_000), 'charges required');
+    need(p.meltingBp === undefined || isInt(p.meltingBp, 0, 1000), 'melting charge: 0% to 10% of the gold value');
+    need(p.cashPaisePerGram === undefined || isInt(p.cashPaisePerGram, 0, 100_000), 'cash difference: ₹0 to ₹1,000 per gram');
     const txId = crypto.randomUUID();
     sessions[txId] = { j: tok(), c: tok(), shares: {} }; saveSessions();
     // The shop profile name wins when it is set, so a jeweller cannot type a different name onto a receipt.
     const profileName = loadShop().name;
     append(txId, 'TransactionCreated', 'jeweller', { shop: String(profileName || p.shop || 'Demo Jewellers').slice(0, 60), demo: true });
-    append(txId, 'ChargesFrozen', 'jeweller', { refiningPaise: p.refiningPaise, testingPaise: p.testingPaise });
+    append(txId, 'ChargesFrozen', 'jeweller', { refiningPaise: p.refiningPaise, testingPaise: p.testingPaise, meltingBp: p.meltingBp, cashPaisePerGram: p.cashPaisePerGram });
     return json(res, 200, { txId, jToken: sessions[txId].j, cToken: sessions[txId].c });
   }
   // A shop user records a touchstone judgement. Refused when an instrument or hallmark purity is already on record.

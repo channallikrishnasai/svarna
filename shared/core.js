@@ -85,10 +85,10 @@ export const consentTextFor = (version) => CONSENT_TEXTS[version] || null;
 export const consentHashFor = (version) => (consentTextFor(version) ? sha(canon(consentTextFor(version))) : null);
 export const consentHash = () => consentHashFor(CONSENT.version);
 
-export const DEDUCTIONS = { refining: 'Refining charge', testing: 'Testing charge' };
+export const DEDUCTIONS = { refining: 'Refining charge', testing: 'Testing charge', melting: 'Melting charge', cash: 'Cash payment difference' };
 // How each deduction works, in plain words. These describe what the system does with the amounts; the shop confirms the wording.
 export const DEDUCTION_RULES = {
-  version: 'deductions-v1',
+  version: 'deductions-v2',
   refining: {
     label: 'Refining charge',
     text: 'A fixed rupee amount the shop posts before testing starts. It is shown to you with the time it was posted. It is taken off the gold value. If the shop enters a larger amount, the system marks it and you can ask for a review.',
@@ -97,11 +97,22 @@ export const DEDUCTION_RULES = {
     label: 'Testing charge',
     text: 'A fixed rupee amount the shop posts before testing starts, for testing the gold. It is taken off the gold value in the same way. If the shop enters a larger amount, the system marks it and you can ask for a review.',
   },
-  howValueIsCalculated: 'Gold value = net gold-bearing weight x purity x the reference rate per gram (the IBJA fine gold 999 rate when recorded from IBJA, otherwise the rate the shop recorded). The offer is the gold value minus the deductions. Stones and non-gold parts are weighed separately and are not paid for.',
+  melting: {
+    label: 'Melting charge',
+    text: 'A percentage of the gold value that the shop posts before testing starts, for gold lost in melting. If the shop enters a higher percentage, the system marks it and you can ask for a review.',
+  },
+  cash: {
+    label: 'Cash payment difference',
+    text: 'If the shop pays less for cash than for an exchange, it posts the difference per gram before testing starts. It is taken off only when you choose cash, on the net weight, and it is shown on its own line.',
+  },
+  howValueIsCalculated: 'Gold value = net gold-bearing weight x purity x the reference rate per gram (the IBJA fine gold 999 rate when recorded from IBJA, otherwise the rate the shop recorded). When the shop records a 22K rate, which is the price of gold that is already 916 pure, the purity is first divided by 916 so it is not counted twice. The offer is the gold value minus the deductions. Stones and non-gold parts are weighed separately and are not paid for.',
 };
 export const FIELDS = { gross: 'Gross weight', stones: 'Separately measured non-gold components', fineness: 'Recorded fineness' };
 
+const percent = (bp) => bp / 100 + '%';
 export function sourceLabel(p) {
+  if (p.bp !== undefined) return `${p.source === 'posted' ? 'posted shop charge' : 'entered by hand'}: ${percent(p.bp)} of the gold value`;
+  if (p.cashPaisePerGram !== undefined) return `posted shop charge: ${fmt(p.cashPaisePerGram, 'paise')} less per gram of net weight when paid in cash`;
   switch (p.source) {
     case 'scale': return p.byHand ? 'read from scale, confirmed by hand' : 'read from scale';
     case 'document': return 'read from an old bill (OCR), confirmed by operator';
@@ -115,7 +126,7 @@ export function sourceLabel(p) {
     case 'posted': return 'posted shop charge';
     case 'ibja': return `IBJA published rate (fine gold 999, indicative, without GST and making), published ${p.publishedDate}, copied from ibja.co`;
     case 'goldapi': return `live spot rate (XAU/INR) fetched from goldapi.io at ${(p.fetchedAt || p.asOf || '').replace('T', ' ').replace(/\.?\d+Z$/, ' UTC')}`;
-    case 'reference': return 'rate entered by the shop. Not from a published or bullion source; check it against one before relying on it';
+    case 'reference': return `${p.basis === 916 ? '22K (916) rate' : 'rate'} entered by the shop. Not from a published or bullion source; check it against one before relying on it`;
     default: return 'entered by hand';
   }
 }
@@ -127,9 +138,24 @@ export function checkDeduction(posted, name, amountPaise) {
   return null;
 }
 
+// The charges and terms the shop froze, in one sentence for the counter and the customer's phone.
+export function postedText(s) {
+  const t = [`refining ${fmt(s.posted.refining, 'paise')}`, `testing ${fmt(s.posted.testing, 'paise')}`];
+  if (s.terms.meltingBp) t.push(`melting ${percent(s.terms.meltingBp)} of the gold value`);
+  if (s.terms.cashPaisePerGram) t.push(`${fmt(s.terms.cashPaisePerGram, 'paise')} less per gram if paid in cash`);
+  return t.join(', ');
+}
+export const SETTLEMENTS = { exchange: 'Exchange for new jewellery', cash: 'Cash payment' };
+
+// A shop's 22K rate is the price of a gram that is already 916 pure, so value = fine gold ÷ 0.916 × that rate.
+// Kept as one integer fraction: a 916 piece is priced at exactly net weight × 22K rate.
+const rateParts = (r) => (r.basis === 916 ? [BigInt(r.ratePaise) * 1000n, 916n] : [BigInt(r.ratePaise), 1n]);
+export const rate24kPaise = (r) => { const [n, d] = rateParts(r); return Number(roundDiv(n, d)); };
+export const percentOf = (paise, bp) => Number(roundDiv(BigInt(paise) * BigInt(bp), 10000n));
+
 // Fold the event log into the current state. Live Mirror, DRS and the receipt all read this.
 export function valuate(events) {
-  const s = { posted: null, frozenAt: null, shop: null, demo: false, m: {}, rate: null, ded: {}, flags: [],
+  const s = { posted: null, terms: {}, settlement: null, frozenAt: null, shop: null, demo: false, m: {}, rate: null, ded: {}, flags: [],
     lines: [], goldPaise: null, offerPaise: null, offer: null, stale: false, decision: null, consent: null,
     receipt: null, drs: [], lastInputSeq: -1 };
   for (const ev of events) {
@@ -138,7 +164,11 @@ export function valuate(events) {
       case 'TransactionCreated': s.shop = p.shop; s.demo = !!p.demo; break;
       case 'ChargesFrozen': s.posted = { refining: p.refiningPaise, testing: p.testingPaise }; s.frozenAt = ev.ts;
         for (const k in s.posted) s.ded[k] = { amountPaise: s.posted[k], source: 'posted', ev };
+        // Optional terms: exchanges recorded before they existed have neither, and fold exactly as they did.
+        s.terms = { meltingBp: p.meltingBp, cashPaisePerGram: p.cashPaisePerGram };
+        if (p.meltingBp) s.ded.melting = { bp: p.meltingBp, source: 'posted', ev };
         break;
+      case 'SettlementRecorded': s.settlement = { mode: p.mode, ev }; s.lastInputSeq = ev.seq; break;
       case 'MeasurementRecorded': s.m[p.field] = { ...p, ev }; s.lastInputSeq = ev.seq; break;
       case 'RateRecorded': s.rate = { ...p, ev }; s.lastInputSeq = ev.seq; break;
       // A published reference is shown beside the rate; it does not change the offer, so it does not make the offer stale.
@@ -165,9 +195,17 @@ export function valuate(events) {
       const fineUg = BigInt(netMg) * BigInt(f.value); // mg × parts-per-thousand = micrograms
       L('fine', 'Fine gold equivalent', Number(fineUg), 'ug', 'calculated: net × fineness ÷ 1000');
       if (s.rate) {
-        L('rate', 'Reference rate (per gram)', s.rate.ratePaise, 'paise', sourceLabel(s.rate), s.rate.ev);
-        s.goldPaise = Number(roundDiv(fineUg * BigInt(s.rate.ratePaise), 1000000n));
-        L('value', 'Gold value', s.goldPaise, 'paise', 'calculated: fine gold × rate');
+        const is22k = s.rate.basis === 916, [rateNum, rateDen] = rateParts(s.rate);
+        L('rate', is22k ? 'Shop 22K (916) rate (per gram)' : 'Reference rate (per gram)', s.rate.ratePaise, 'paise', sourceLabel(s.rate), s.rate.ev, is22k ? { basis: 916 } : {});
+        s.goldPaise = Number(roundDiv(fineUg * rateNum, 1000000n * rateDen));
+        L('value', 'Gold value', s.goldPaise, 'paise', is22k ? 'calculated: fine gold ÷ 0.916 × 22K rate' : 'calculated: fine gold × rate');
+        // A percentage or per-gram term becomes rupees only now that the gold value and net weight are known.
+        if (s.posted && s.terms.meltingBp !== undefined) s.posted.melting = percentOf(s.goldPaise, s.terms.meltingBp);
+        if (s.ded.melting) s.ded.melting.amountPaise = percentOf(s.goldPaise, s.ded.melting.bp);
+        if (s.settlement?.mode === 'cash' && s.terms.cashPaisePerGram) {
+          s.posted.cash = Number(roundDiv(BigInt(netMg) * BigInt(s.terms.cashPaisePerGram), 1000n));
+          s.ded.cash = { amountPaise: s.posted.cash, cashPaisePerGram: s.terms.cashPaisePerGram, source: 'posted', ev: s.settlement.ev };
+        }
         let total = 0;
         for (const [name, d] of Object.entries(s.ded)) {
           // A deduction entered before any charge is posted has nothing to be checked against, so it is flagged for review.
@@ -175,16 +213,21 @@ export function valuate(events) {
           total += d.amountPaise;
           L('ded:' + name, DEDUCTIONS[name] || name, -d.amountPaise, 'paise', sourceLabel(d), d.ev, { flag, posted: s.posted?.[name] ?? null, name });
         }
-        s.offerPaise = s.goldPaise - total;
-        L('offer', 'Final offer', s.offerPaise, 'paise', 'calculated: value − deductions');
+        // Cash and exchange give different offers, so none is shown until the choice is recorded.
+        s.needsSettlement = !!s.terms.cashPaisePerGram && !s.settlement;
+        if (!s.needsSettlement) {
+          s.offerPaise = s.goldPaise - total;
+          L('offer', 'Final offer', s.offerPaise, 'paise', 'calculated: value − deductions');
+        }
       }
     }
   }
   // Flags are worked out for every deduction, so a flagged deduction can be reviewed before the offer can be calculated.
   s.flags = [];
   for (const [name, d] of Object.entries(s.ded)) {
+    if (d.amountPaise === undefined) continue; // a percentage with no gold value yet
     const flag = checkDeduction(s.posted || {}, name, d.amountPaise);
-    if (flag) s.flags.push({ name, ...flag, ev: d.ev });
+    if (flag) s.flags.push({ name, ...flag, ...(d.bp !== undefined && { postedPct: (s.terms.meltingBp ?? 0) / 100, enteredPct: d.bp / 100 }), ev: d.ev });
   }
   s.rateCheck = rateCheck(s);
   return s;
@@ -194,7 +237,7 @@ export function valuate(events) {
 export const RATE_BAND_PCT = 2; // DEMO threshold: a difference above this is shown for a person to check
 export function rateCheck(s) {
   if (!s.rate || !s.reference) return null;
-  const shop = s.rate.ratePaise, ref = s.reference.ratePaise;
+  const shop = rate24kPaise(s.rate), ref = s.reference.ratePaise;
   const pct = Math.round(((shop - ref) / ref) * 1000) / 10; // one decimal place
   return { shopPaise: shop, referencePaise: ref, differencePct: pct, withinBand: Math.abs(pct) <= RATE_BAND_PCT, publishedBy: s.reference.publishedBy, publishedDate: s.reference.publishedDate };
 }
@@ -278,7 +321,7 @@ export function lifecycleOf(events) {
   if (s.lastInputSeq >= 0 || s.posted) return 'measuring';
   return 'open';
 }
-const INPUTS = ['ChargesFrozen', 'MeasurementRecorded', 'RateRecorded', 'ReferenceRateRecorded', 'DeductionEntered'];
+const INPUTS = ['ChargesFrozen', 'MeasurementRecorded', 'RateRecorded', 'ReferenceRateRecorded', 'DeductionEntered', 'SettlementRecorded'];
 const REVIEW = ['DRSRequested', 'DRSCustomerDecision'];
 export const TRANSITIONS = {
   open: [...INPUTS, ...REVIEW],

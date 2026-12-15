@@ -59,32 +59,32 @@ const T = {
   kn: {
     gross: 'ಒಟ್ಟು ತೂಕ {v} ಗ್ರಾಂ. {src}.', stones: 'ಕಲ್ಲು ಮತ್ತು ಚಿನ್ನವಲ್ಲದ ಭಾಗಗಳ ತೂಕ {v} ಗ್ರಾಂ. ಇದನ್ನು ಒಟ್ಟು ತೂಕದಿಂದ ಕಳೆಯಲಾಗುತ್ತದೆ.',
     net: 'ನಿವ್ವಳ ಲೋಹದ ತೂಕ {v} ಗ್ರಾಂ.', fineness: 'ಶುದ್ಧತೆ ಸಾವಿರಕ್ಕೆ {v}. ಇದು ಹಾಲ್‌ಮಾರ್ಕ್ ಮಾಹಿತಿಯಿಂದ ದಾಖಲಾಗಿದೆ, ಸ್ವತಂತ್ರವಾಗಿ ಪರೀಕ್ಷಿಸಲಾಗಿಲ್ಲ.',
-    fine: 'ಶುದ್ಧ ಚಿನ್ನಕ್ಕೆ ಸಮಾನವಾದ ತೂಕ {v} ಗ್ರಾಂ.', rate: 'ಉಲ್ಲೇಖ ದರ ಪ್ರತಿ ಗ್ರಾಂಗೆ {v} ರೂಪಾಯಿ. ಇದು ಡೆಮೊ ದರ.',
+    fine: 'ಶುದ್ಧ ಚಿನ್ನಕ್ಕೆ ಸಮಾನವಾದ ತೂಕ {v} ಗ್ರಾಂ.', rate22: '22 ಕ್ಯಾರೆಟ್ ಚಿನ್ನಕ್ಕೆ ಅಂಗಡಿಯ ದರ ಪ್ರತಿ ಗ್ರಾಂಗೆ {v} ರೂಪಾಯಿ. ಇದು ಪ್ರಕಟಿತ ದರವಲ್ಲ.', rate: 'ಉಲ್ಲೇಖ ದರ ಪ್ರತಿ ಗ್ರಾಂಗೆ {v} ರೂಪಾಯಿ. ಇದು ಡೆಮೊ ದರ.',
     value: 'ಚಿನ್ನದ ಮೌಲ್ಯ {v} ರೂಪಾಯಿ.', ded: '{name}: {v} ರೂಪಾಯಿ ಕಡಿತ. ಅಂಗಡಿ ಪ್ರಕಟಿಸಿದ ಶುಲ್ಕ {posted} ರೂಪಾಯಿ.',
     offer: 'ಅಂತಿಮ ಕೊಡುಗೆ {v} ರೂಪಾಯಿ.', flag: 'ಅಸಾಮಾನ್ಯ ಕಡಿತ. ನೀವು ಗೋಲ್ಡ್ ಡಿ ಆರ್ ಎಸ್ ಪರಿಶೀಲನೆ ಕೇಳಬಹುದು.',
-    names: { refining: 'ಶುದ್ಧೀಕರಣ ಶುಲ್ಕ', testing: 'ಪರೀಕ್ಷಾ ಶುಲ್ಕ' }, scale: 'ಇದನ್ನು ತಕ್ಕಡಿಯಿಂದ ಓದಲಾಗಿದೆ', hand: 'ಇದನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಲಾಗಿದೆ',
+    names: { refining: 'ಶುದ್ಧೀಕರಣ ಶುಲ್ಕ', testing: 'ಪರೀಕ್ಷಾ ಶುಲ್ಕ', melting: 'ಕರಗಿಸುವ ಶುಲ್ಕ', cash: 'ನಗದು ಪಾವತಿಯ ವ್ಯತ್ಯಾಸ' }, scale: 'ಇದನ್ನು ತಕ್ಕಡಿಯಿಂದ ಓದಲಾಗಿದೆ', hand: 'ಇದನ್ನು ಕೈಯಿಂದ ನಮೂದಿಸಲಾಗಿದೆ',
   },
   hi: {
     gross: 'कुल वज़न {v} ग्राम. {src}.', stones: 'पत्थर और गैर-सोने के हिस्सों का वज़न {v} ग्राम. इसे कुल वज़न से घटाया जाता है.',
     net: 'शुद्ध धातु वज़न {v} ग्राम.', fineness: 'शुद्धता हज़ार में {v}. यह हॉलमार्क जानकारी से दर्ज है, अलग से जाँचा नहीं गया.',
-    fine: 'शुद्ध सोने के बराबर वज़न {v} ग्राम.', rate: 'संदर्भ दर {v} रुपये प्रति ग्राम. यह डेमो दर है.',
+    fine: 'शुद्ध सोने के बराबर वज़न {v} ग्राम.', rate22: '22 कैरेट सोने के लिए दुकान की दर {v} रुपये प्रति ग्राम. यह प्रकाशित दर नहीं है.', rate: 'संदर्भ दर {v} रुपये प्रति ग्राम. यह डेमो दर है.',
     value: 'सोने का मूल्य {v} रुपये.', ded: '{name}: {v} रुपये की कटौती. दुकान का घोषित शुल्क {posted} रुपये.',
     offer: 'अंतिम ऑफ़र {v} रुपये.', flag: 'असामान्य कटौती. आप गोल्ड डी आर एस समीक्षा माँग सकती हैं.',
-    names: { refining: 'रिफ़ाइनिंग शुल्क', testing: 'टेस्टिंग शुल्क' }, scale: 'यह तराज़ू से पढ़ा गया', hand: 'यह हाथ से दर्ज किया गया',
+    names: { refining: 'रिफ़ाइनिंग शुल्क', testing: 'टेस्टिंग शुल्क', melting: 'पिघलाई शुल्क', cash: 'नकद भुगतान का अंतर' }, scale: 'यह तराज़ू से पढ़ा गया', hand: 'यह हाथ से दर्ज किया गया',
   },
   en: {
     gross: 'Gross weight {v} grams. {src}.', stones: 'Stones and non-gold parts weigh {v} grams. This is subtracted from the gross weight.',
     net: 'Net metal weight {v} grams.', fineness: 'Fineness {v} parts per thousand, recorded from hallmark information, not independently tested.',
-    fine: 'Fine gold equivalent {v} grams.', rate: 'Reference rate {v} rupees per gram. This is a demo rate.',
+    fine: 'Fine gold equivalent {v} grams.', rate22: 'The shop\'s rate for 22 karat gold is {v} rupees per gram. It is not a published rate.', rate: 'Reference rate {v} rupees per gram. This is a demo rate.',
     value: 'Gold value {v} rupees.', ded: '{name}: {v} rupees deducted. The shop posted {posted} rupees.',
     offer: 'Final offer {v} rupees.', flag: 'Unusual deduction. You can request a Gold DRS review.',
-    names: { refining: 'Refining charge', testing: 'Testing charge' }, scale: 'Read from the scale', hand: 'Entered by hand',
+    names: { refining: 'Refining charge', testing: 'Testing charge', melting: 'Melting charge', cash: 'Cash payment difference' }, scale: 'Read from the scale', hand: 'Entered by hand',
   },
 };
 const LANG = { kn: 'kn-IN', hi: 'hi-IN', en: 'en-IN' };
 
 export function explain(line, lang) {
-  const t = T[lang], key = line.key.startsWith('ded:') ? 'ded' : line.key;
+  const t = T[lang], key = line.key.startsWith('ded:') ? 'ded' : line.basis === 916 ? 'rate22' : line.key;
   return t[key].replace('{v}', spoken(line.value, line.unit)).replace('{name}', t.names[line.name] || line.name || '')
     .replace('{posted}', line.posted != null ? String(line.posted / 100) : '—')
     .replace('{src}', /scale/.test(line.source) ? t.scale : t.hand);
