@@ -41,7 +41,7 @@ cash        = net weight × posted ₹ per gram, only when the customer takes ca
 
 - Melting is a percentage of the gold value (0% to 10%), posted at the freeze. R1 and R2 apply to it like any other charge.
 - The cash difference (up to ₹1,000 per gram) is posted at the freeze and cannot be changed afterwards.
-- The 22K rate, melting percentage and cash difference are assumptions about how shops price. No jeweller has confirmed them yet.
+- The 22K rate, melting percentage and cash difference rest on one jeweller in the city, who found them good for now (December 2026). Other shops may price differently.
 - Charges are frozen before testing starts (`ChargesFrozen`); the freeze time is shown.
 - Flags are computed for every deduction, so a review can open before an offer exists.
 - The customer's **Why?** text comes from `DEDUCTION_RULES` (version `deductions-v2`).

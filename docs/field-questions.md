@@ -1,6 +1,6 @@
 # Field questions: what SWARNA does today, and what to confirm
 
-**Status: plan, not findings.** Each answer below says what the product does now and what a field visit must still confirm. No interview has been done yet. Replace the "to confirm" lines with what jewellers and customers actually say.
+**Status: mostly plan; one jeweller so far.** A jeweller in the city found the pricing terms good for now, and ₹499 per counter per month cheap for a good product (December 2026). No lender has been asked. Each answer below says what the product does now and what a field visit must still confirm. Replace the "to confirm" lines with what jewellers and customers actually say.
 
 ## 1. How does a customer decide today whether an exchange was fair?
 
@@ -10,7 +10,7 @@
 ## 2. What deductions does a jeweller apply on old gold, and how are they explained?
 
 - **Product today:** refining and testing are entered as separate deductions. A deduction above the posted shop charge is flagged, and the customer can ask for a Gold DRS review. The shop must explain the flag before the offer can move on. A shop can also post a melting percentage and a lower price for cash, and can enter its own rate as 22K or 24K.
-- **To confirm in the field:** the full list of deductions shops use, and whether making charges or other items apply. Whether shops price on a 22K rate, whether melting is a percentage of weight or value, and whether cash is paid at a lower rate: all three were built from our own rehearsal, not from a jeweller. The 2% karigar loss band is an assumption until pilot interviews set it.
+- **To confirm in the field:** the full list of deductions shops use, and whether making charges or other items apply. Whether shops price on a 22K rate, whether melting is a percentage of weight or value, and whether cash is paid at a lower rate: all three were built from our own rehearsal; one jeweller has since found them good for now. The 2% karigar loss band is an assumption until pilot interviews set it.
 
 ## 3. How often do disputes happen, and how are they settled?
 
