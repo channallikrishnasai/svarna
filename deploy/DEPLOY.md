@@ -29,6 +29,6 @@ Demo data only for the judges: do not copy the counter's live records or signing
 
 Known limit: the customer link and Passport QR carry their token after `#`. The page removes it on load, but the
 phone's browser may already have saved the full link in its history. Share links expire after 2 hours; see
-"Known gaps" in the README.
+docs/guides/known-limits.md.
 
 Known limits: the Oracle free VM can be reclaimed when idle, and the free Arm capacity may be unavailable for a while. Backups on the VM are not off-device.

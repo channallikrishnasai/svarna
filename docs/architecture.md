@@ -64,11 +64,11 @@ Valuation is deterministic and integer-only: milligrams, parts-per-thousand and 
 ## 5. Trust and access
 
 - Session cookie `swarna`, `HttpOnly; SameSite=Strict`, `Secure` when `NODE_ENV=production`
-  or `SECURE_COOKIES=1`. Plain HTTP on a LAN is the current deployment — see README gaps.
+  or `SECURE_COOKIES=1`. Plain HTTP on a LAN is the current deployment — see [known limits](guides/known-limits.md).
 - Sign-in: 5 wrong passwords lock that username for 60s; every attempt is written to the
   access log (never passwords or session ids).
 - Roles: `owner` (everything: staff, register, HUID, karigar, access log) and `staff`
-  (counter and register). The shop always keeps one login, and at least one owner.
+  (counter and reviews; the register is owner-only). The shop always keeps one login, and at least one owner.
 - Customers are anonymous: they arrive with the counter QR. `LENDER_KEY` plus the customer's
   own live share link is required for `/api/lender/receipt/:txId`, and each read is logged.
 - First-run setup (`/api/setup`) only works from `127.0.0.1` and only while `users.json` is empty.
@@ -81,7 +81,7 @@ Valuation is deterministic and integer-only: milligrams, parts-per-thousand and 
 | Live gold rate | `GOLDAPI_KEY`, `GOLDAPI_URL` | `GET /api/rate/live` answers 503; the counter records a rate from ibja.co or by hand |
 | Verify model | `GEMINI_VERIFY_MODEL` | answer checked by the same model — a weaker independence, stated in the answer |
 | Vision agent | `SCALE_READER_URL` | Gemini when a key is set (two readings must agree), else local OCR |
-| HUID service | planned `HUID_VERIFY_URL` (not built) | register records "not checked"; the operator checks the portal by hand and enters the result |
+| HUID service | `HUID_VERIFY_URL` (optional; no service connected today) | register records "not checked"; the operator checks the portal by hand and enters the result |
 | Lender | `LENDER_KEY` | lender route disabled |
 | Location | `DATA_DIR`, `PORT` | `data/` beside the repo, port 3000 |
 

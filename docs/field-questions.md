@@ -40,7 +40,7 @@
 
 ## Who else is in the picture
 
-- **Hallmarking centres:** HUID is not yet verified against a centre. This is a future integration, and the README says so.
+- **Hallmarking centres:** HUID is not yet verified against a centre. This is a future integration, and [known limits](guides/known-limits.md) says so.
 - **Bullion suppliers:** the rate comes from IBJA (entered by hand, with its publication date) or from GoldAPI (a live spot quote, recorded with the time it was taken).
 - **Chain jewellers:** not addressed directly. The product competes on the customer's ability to check the numbers.
 - **Gold loan lenders:** lender access exists behind a key and a customer's share link, and every read is logged. No lender has used it yet.

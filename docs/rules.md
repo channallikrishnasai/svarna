@@ -83,7 +83,7 @@ cash        = net weight × posted ₹ per gram, only when the customer takes ca
 | Password length | setup: ≥10; adding or resetting a login: ≥8; max 200 |
 | Username | `^[a-z0-9_-]{3,30}$`, stored lowercased |
 | Lockout | 5 wrong passwords → that username locked 60s |
-| Roles | `owner`: everything. `staff`: counter and register. Customers: no account |
+| Roles | `owner`: everything. `staff`: counter and reviews. Customers: no account |
 | Invariants | the shop keeps at least one login and at least one owner; you cannot remove the account you are signed in with |
 | Role changes | owner only |
 | Access log | owner only; records sign-in attempts, staff changes, lender reads. Never passwords or session ids |

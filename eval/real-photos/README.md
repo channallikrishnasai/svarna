@@ -1,6 +1,6 @@
 # OCR accuracy on real scale photos
 
-First real result (16 December 2026, 10 photos): Gemini reader 9 of 10, none wrong but confident; local reader 0 of 10. Details are in the README's known gaps. More counter photos make the figure stronger.
+First real result (16 December 2026, 10 photos): Gemini reader 9 of 10, none wrong but confident; local reader 0 of 10. Details are in [known limits](../../docs/guides/known-limits.md). More counter photos make the figure stronger.
 
 ## Taking the photos (15–20 minutes at a counter)
 
@@ -31,6 +31,6 @@ It prints each photo's reading and three numbers:
 - **sent to operator**: readings below 90% confidence, which the console asks a person to confirm;
 - **wrong but confident**: wrong readings the console would not have questioned. This is the number that matters most. The script exits with code 2 if it is above zero.
 
-Copy the summary into the README's "Known gaps" with the date and the scale model, so the figure can be quoted instead of "unmeasured".
+Copy the summary into [known limits](../../docs/guides/known-limits.md) with the date and the scale model, so the figure can be quoted instead of "unmeasured".
 
 Bills can be added too, with a `labels.json` in this folder (format at the top of `scripts/eval-ocr.mjs`). When `labels.json` exists, the photo names are not read as labels.

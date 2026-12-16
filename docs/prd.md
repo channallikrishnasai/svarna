@@ -61,7 +61,7 @@ Customers never create an account. They join with the counter QR.
 | P0-8 | Consent, signed receipt, QR open on a second phone | chain verifies on `receipt.html` |
 | P0-9 | Lifecycle enforcement | illegal event → 400 naming the state |
 | P0-10 | Startup chain and signature verification | failure refuses to start and names the exchange |
-| P0-11 | Daily backup + witness file | newest 30 kept; restore procedure documented in README |
+| P0-11 | Daily backup + witness file | newest 30 kept; restore procedure in [the backup guide](guides/offline-and-backups.md) |
 | P0-12 | Offline queue, send once | duplicate client id written once; `N waiting to sync` shown |
 
 ### P1 — the shop runs on it
@@ -83,7 +83,7 @@ Customers never create an account. They join with the counter QR.
 | P2-1 | Optional Gemini bill reading with per-field checks; AI off with no key |
 | P2-2 | Ask SWARNA: 17 read-only tools, answer double-checked, unmatched figures flagged |
 | P2-3 | Speech: staff dictation in EN/HI/KO, customer explanations read aloud |
-| P2-4 | Optional `SCALE_READER_URL` vision agent; planned `HUID_VERIFY_URL` (not built) |
+| P2-4 | Optional `SCALE_READER_URL` vision agent; optional `HUID_VERIFY_URL` (built; no service connected) |
 | P2-5 | 3D piece scene on the optional path |
 
 ## 6. Key user stories

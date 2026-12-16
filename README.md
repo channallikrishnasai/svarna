@@ -1,152 +1,223 @@
+<div align="center">
+
+<img src="public/logo.webp" alt="SWARNA logo" width="110">
+
 # SWARNA · The Glass Counter
 
-Know what your gold is worth. Watch it being worked out. Keep the proof.
+**Know what your gold is worth. Watch it being worked out. Keep the proof.**
 
-## Run it
+[![CI](https://github.com/channallikrishnasai/svarna/actions/workflows/ci.yml/badge.svg)](https://github.com/channallikrishnasai/svarna/actions/workflows/ci.yml)
+![Node 24+](https://img.shields.io/badge/Node.js-24%2B-3c873a)
+![Tests](https://img.shields.io/badge/automated%20tests-86-b8862f)
+![Languages](https://img.shields.io/badge/explains%20in-%E0%B2%95%E0%B2%A8%E0%B3%8D%E0%B2%A8%E0%B2%A1%20%C2%B7%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80%20%C2%B7%20English-7a1f2b)
+
+[**Open the live demo**](https://svarna.onrender.com) · [**Watch with sound (20 s)**](docs/media/swarna-preview.mp4) · [**Slides (PDF)**](docs/SWARNA-presentation.pdf) · [**All guides**](docs/README.md)
+
+<a href="docs/media/swarna-preview.mp4"><img src="docs/media/swarna-preview.gif" alt="A 20-second preview of SWARNA: the problem, the shared figures, the calculation, a flagged deduction, the signed receipt and the Gold Passport" width="640"></a>
+
+</div>
+
+> The live demo holds sample data only. It sleeps when nobody is using it, so the first page can take about a minute to open.
+
+## The problem in one minute
+
+When you exchange old gold, the shop weighs it, tests it, takes off some charges and names a price. You usually can't see how the price was reached, and an honest shop has no simple way to prove it was fair.
+
+**SWARNA puts the working on the customer's own phone while it happens.** The customer scans one QR code. Every weight, purity, rate and charge appears on their phone as the shop enters it. A charge above the one the shop posted is flagged. At the end, both sides have a signed receipt that anyone can check.
+
+| | Usual counter | With SWARNA |
+|---|---|---|
+| **Weight** | Read by the shop | On your phone, with a photo of the scale |
+| **Purity** | Told to you | Shown with where it came from |
+| **Charges** | Often heard at the end | Locked before the gold is weighed |
+| **Extra charge** | Easy to miss | Flagged, and you can ask for a review |
+| **Proof** | A paper bill | A signed receipt that shows if anything was changed |
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["1. Shop locks<br/>its charges"] --> B["2. Customer<br/>scans the QR"]
+    B --> C["3. Gold is weighed,<br/>purity recorded"]
+    C --> D["4. Price worked out<br/>on both screens"]
+    D --> E{"Charge above<br/>the posted one?"}
+    E -- No --> G["5. Customer accepts<br/>or declines"]
+    E -- Yes --> F["Flagged: customer<br/>can ask for a review"]
+    F --> G
+    G --> H["6. Signed receipt<br/>and Gold Passport"]
+```
+
+### What the customer sees
+
+| Scan and join | Ask "Why?" | Extra charge flagged | Review the evidence | Keep the proof |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/media/phone-join.webp" width="160" alt="Customer phone after scanning, showing the locked charges"> | <img src="docs/media/phone-why.webp" width="160" alt="The gross weight explained in Kannada"> | <img src="docs/media/phone-flag.webp" width="160" alt="Unusual deduction alert: entered 2,000 rupees, posted 1,000 rupees"> | <img src="docs/media/phone-review.webp" width="160" alt="Review screen showing the saved scale photo"> | <img src="docs/media/phone-passport.webp" width="160" alt="Gold Passport page with a verified receipt"> |
+
+No app and no account. Explanations are in Kannada, Hindi and English, and can be read aloud.
+
+### What the shop sees
+
+| Weigh with a photo | An over-charge is marked |
+|:---:|:---:|
+| <img src="docs/media/console-scale.webp" alt="Scale step of the Partner Console with the display photo and 20.120 grams"> | <img src="docs/media/console-flag.webp" alt="Valuation step showing a refining charge above the posted one"> |
+| **Answer a customer's review** | **Ask questions about the shop's records** |
+| <img src="docs/media/console-drs.webp" alt="Gold DRS case with posted, entered and difference amounts"> | <img src="docs/media/console-ask.webp" alt="Ask SWARNA answering which karigar has a loss above the band"> |
+
+Screens are from the real app with demo data.
+
+## How the price is worked out
+
+Plain arithmetic, the same every time. **AI never touches the price.**
+
+```mermaid
+flowchart LR
+    G["Total weight<br/>20.120 g"] --> N["Net weight<br/>18.120 g"]
+    S["Stones<br/>− 2.000 g"] --> N
+    N --> F["Pure gold<br/>16.598 g"]
+    P["Purity<br/>× 916 ÷ 1000"] --> F
+    F --> V["Gold value<br/>₹2,09,631.73"]
+    R["Rate<br/>× ₹12,630 per g"] --> V
+    V --> O["Offer<br/>₹2,08,131.73"]
+    D["Posted charges<br/>− ₹1,500"] --> O
+```
+
+If the shop enters ₹2,000 for refining after posting ₹1,000, the offer drops to ₹2,07,131.73 and the customer's phone flags it. The ₹12,630 rate is a demo rate. Shops can also use a 22K rate, a melting percentage, or a cash difference: see [How the price is worked out](docs/guides/pricing.md).
+
+## Features
+
+| Feature | What it does | Who it helps |
+|---|---|---|
+| **Live Mirror** | Shows each figure, and its source, on the customer's phone | Customer |
+| **Why?** | Explains any line in Kannada, Hindi or English, aloud if wanted | Customer |
+| **Scale Witness** | Keeps a photo of the scale; a person confirms the weight | Both |
+| **Fairness rules** | Flag any charge above the posted one, or never posted | Both |
+| **Gold DRS** | Six evidence screens, then the shop's answer on record | Both |
+| **Signed receipt** | Can be checked on any phone | Both |
+| **Gold Passport** | Keeps receipts on the customer's phone; share links last 2 hours | Customer |
+| **Gold Register** | Tracks hallmark numbers (HUID) and gold given to karigars (goldsmiths) | Shop |
+| **Ask SWARNA** | Answers staff questions from the shop's records, read-only | Shop |
+| **Works offline** | Entries wait on the laptop and are sent once when the connection returns | Shop |
+
+## What happens automatically
+
+| Automation | When it runs | What it does |
+|---|---|---|
+| **Live update** | Each entry | Shows the new figure on both screens |
+| **Fairness check** | Each deduction | Compares it with the posted charge |
+| **Sign and link** | Each event | Signs it and ties it to the one before |
+| **Offline queue** | Connection returns | Sends waiting entries, each recorded once |
+| **Record check** | Every start | Checks every event; refuses to start if one was changed |
+| **AI double-check** | Each AI answer | A second reading checks it against the records |
+| **Daily job** | 23:55 on the counter computer, once scheduled | Makes a backup, keeps the newest 30, writes the day's fingerprint file |
+| **Tests (GitHub Actions)** | Every push and pull request | Runs all the tests, including in a real browser |
+
+```mermaid
+flowchart LR
+    P["Push to GitHub"] --> C["Checks job<br/>pricing, security,<br/>recovery, tampering"]
+    P --> B["Browser job<br/>full counter-to-<br/>receipt flow"]
+    C --> R{"All passed?"}
+    B --> R
+    R -- Yes --> G["Green tick"]
+    R -- No --> T["Red cross, and traces<br/>of failed browser<br/>tests kept 7 days"]
+```
+
+More: [Testing and automations](docs/guides/testing-and-automations.md).
+
+## How it is built
+
+```mermaid
+flowchart TB
+    subgraph Shop["Counter laptop"]
+        UI["Partner Console"]
+        SV["server.js<br/>Node.js"]
+        DB[("Signed events<br/>SQLite")]
+        UI <--> SV
+        SV <--> DB
+    end
+    subgraph Cust["Customer's phone"]
+        LM["Live Mirror"]
+        GP["Gold Passport"]
+    end
+    SV <-- "live connection" --> LM
+    LM --> GP
+    SV -. "optional" .-> AI["Gemini<br/>reads photos,<br/>answers questions"]
+    SV -. "optional" .-> GR["GoldAPI<br/>live rate"]
+```
+
+| Part | Choice |
+|---|---|
+| Server | Node.js 24, one process, built-in SQLite |
+| Screens | Plain HTML, CSS and JavaScript, with Three.js for the 3D pieces |
+| Live updates | WebSockets |
+| Signatures | Ed25519, with SHA-256 linking the events |
+| Reading photos | Gemini if a key is set, otherwise Tesseract on the computer |
+| Tests | Node's test runner and Playwright |
+
+More: [Architecture](docs/architecture.md).
+
+## Run it yourself
+
+You need [Node.js 24](https://nodejs.org) or newer.
 
 ```
+git clone https://github.com/channallikrishnasai/svarna.git
+cd svarna
 npm install
-npm start          # http://localhost:3000
-```
-
-On the counter computer, open `http://localhost:3000/login.html` and create the owner account (first run only; this cannot be done from another device). Phones join over the same Wi-Fi or a laptop hotspot by scanning the counter QR. No internet is needed after the first OCR run downloads its English language data (~20 MB).
-
-## Demo runbook (90 seconds)
-
-Before the slot:
-1. `npm run reset-demo -- --yes --keep-logins` (stop the server first), then `npm start`.
-2. Sign in on the laptop, open the Partner Console, click **Freeze charges & open session**.
-3. Put the sample piece on the scale. Keep the backup video and a phone hotspot ready.
-
-On stage:
-1. **Scan**: the judge scans the counter QR. Their phone shows the frozen charges and time.
-2. **Scale Witness**: **Start camera** (or **Photo**), **Capture reading**. OCR proposes the weight; **Record gross weight**.
-3. **Live Mirror**: record stones, fineness (from hallmark), and the DEMO rate. The judge taps **Why?** (ಕನ್ನಡ / हिंदी / EN).
-4. **The twist**: enter refining ₹2,000. The judge's phone buzzes: *Unusual deduction*. They tap **Request review**.
-5. **Gold DRS**: they step through the 6 evidence screens. The console shows the review request.
-6. **Consent and proof**: correct refining to ₹1,000, **Present offer**. The judge accepts, then consents. The signed receipt opens; **Show QR for another phone** opens it on a second phone.
-
-If the hall Wi-Fi drops, the console keeps entries on the laptop ("N waiting to sync") and sends each exactly once when it's back.
-
-## Checks
-
-```
-npm test                       # valuation, fairness rule, chain, signatures, register, passwords, roles
-npm run smoke                  # whole flow over HTTP on a throwaway data folder, incl. lender access
-npm run business               # Partner Console: weights, deductions, HUID and karigar rules, Gold DRS lifecycle, analytics, receipts, logo, AI (against a local stand-in)
-npm run eval:ocr -- --synthetic   # OCR pipeline smoke test on generated images
-npm run eval:ocr -- eval/real-photos   # real accuracy: phone photos named scale_<grams>.jpg (see eval/real-photos/README.md)
-npm run agent-eval            # live: eight fixed questions to the model (uses quota; writes docs/agent-eval-results.md)
-npm run live-check            # live: planted wrong answers for the second check, and a customer email draft (writes docs/live-check-results.md)
-npm run speech-check           # offline: the speech audio is a valid WAV file (header, rate, length, samples)
-```
-
-`eval:ocr` reports per-field precision and recall, the share of readings sent to the operator, and any confident wrong reading (exit code 2), which is the failure that matters most.
-
-
-## Requirements
-
-- Node.js 24 or newer (`engines` in `package.json`; CI runs Node 24). The database uses the built-in `node:sqlite` module.
-- Windows is the tested platform. The scheduled job below uses Windows Task Scheduler.
-
-## Daily job
-
-`node scripts/daily.mjs` makes a consistent backup of the event database in `data/backups` (the newest 30 are kept), writes today's witness file to `data/witness/`, and, if asked, publishes that file to a witness repository.
-
-To publish, give both the clone folder and the exact origin URL it must push to. The job refuses to publish if the clone's origin differs, or if the clone has changes outside `witness/`:
-
-Off-device copy: set `BACKUP_MIRROR_DIR` (or pass `--mirror`) to a folder on another disk. The daily job copies each backup there and checks the sizes match. Without it, the job prints a warning, because a failure of this computer would lose its local records.
-
-```
-node scripts/daily.mjs --publish C:\Users\chann\svarna-witness --publish-remote https://github.com/channallikrishnasai/svarna-witness.git
-```
-
-The job is scheduled in Windows Task Scheduler as "SWARNA daily witness", at 23:55 every day. It currently runs without `--publish`, so it makes the backup and the local witness file but publishes nothing. Publishing is switched on once the shop has real exchanges to witness. It runs only when the computer is on; a missed run starts at the next opportunity.
-
-Each witness file is a digest of the last event hash of every exchange on that day. It proves nothing until someone outside the shop holds a copy; see Known gaps.
-
-
-## Restore from a backup
-
-The daily job writes two things for each backup, with the same time stamp:
-
-- `data/backups/swarna-<time>.db`: the signed event records.
-- `data/backups/swarna-<time>.files/`: the signing key `issuer.key`, the shop logins `users.json`, the shop profile `shop.json`, and the `frames/` and `logos/` folders.
-
-The key is needed: without `issuer.key`, the restored events cannot be verified and the server refuses to start. The manual "Take a backup" button in the Administration page writes only the event file, so use the daily job for a complete backup.
-
-Restore steps, on the counter computer, with the server stopped:
-
-```powershell
-Copy-Item data\events.db data\events-before-restore.db -Force
-Remove-Item data\events.db-wal, data\events.db-shm -ErrorAction SilentlyContinue
-Copy-Item data\backups\swarna-<time>.db data\events.db -Force
-Copy-Item data\backups\swarna-<time>.files\* data\ -Recurse -Force
 npm start
 ```
 
-At startup the server checks every stored event's chain and signature. If the check passes, it starts and the log shows `SWARNA running`. If it fails, it refuses to start and names the exchange; choose an older backup and try again.
+1. On the same computer, open `http://localhost:3000/login.html` and create the owner account.
+2. Click **Freeze charges & open exchange**.
+3. Scan the QR with a phone on the same Wi-Fi.
 
-Restoring removes the events recorded after that backup from the live database. Keep `events-before-restore.db` until the restored data has been checked.
+Everything works without any keys. Keys only add AI and live rates: see [Settings](docs/guides/settings.md). For a 90-second walkthrough, see the [demo guide](docs/guides/demo.md).
 
-Backups are not copied off the computer automatically. Copy the `data/backups` folder, which includes the key, to another drive or a secure store after each daily run. Anyone with the key and the event backup can read and re-sign the records, so treat that store as sensitive.
+## What has been tested
 
-## Exchange lifecycle
+| What | Result |
+|---|---|
+| Automated tests | 86: 78 logic and API, 8 in a real browser |
+| Real scale photos, with Gemini | 9 of 10 read correctly; the tenth was sent to a person; none wrong with confidence |
+| Real scale photos, without Gemini | 0 of 10, so staff type the weight |
+| Questions to Ask SWARNA | 8 of 8 in one run ([results](docs/agent-eval-results.md)) |
+| Kannada and Hindi wording | Checked by a native speaker |
+| Jewellers who gave feedback | 1 so far, so prices and shop rules may change |
 
-Each exchange is in one named state, derived from its signed events: open, measuring, valued, stale (inputs changed after the offer), accepted, declined, consent declined, or receipt. The server checks every new event against the table of allowed events for the current state (`LIFECYCLE`, `TRANSITIONS` in `shared/core.js`) and refuses anything else with a 400 error that names the state. The current state is returned with each exchange. `npm test` covers the states and the refusals (`tests/lifecycle.test.mjs`).
+Ten photos and one jeweller are small samples. They show promise, not proof.
 
-## What's where
+## What it does not claim
 
-- `shared/core.js`: valuation engine (integer paise and milligrams, no AI), fairness rules, canonical JSON, SHA-256 + Ed25519 signed chain, verification. Runs in Node and in the browser.
-- `server.js`: append-only signed event store in SQLite (`data/events.db`; an older `events.jsonl` is imported once), live WebSocket sessions, sign-in, roles, register, lender access, access log. Every stored event's chain and signature are checked at startup, and the server refuses to start if one fails.
-- `ocr.mjs`: local OCR (tesseract.js) for scale displays and old bills. It only proposes; the operator confirms.
-- `public/`: sign-in, Partner Console, customer Live Mirror (`c.html`), receipt (verify, print, share), Passport, Register, Staff, Access log, 3D scene.
+- A signature proves what was recorded and that it wasn't changed. It can't prove the scale or the purity test was right.
+- Hallmark numbers are recorded as entered unless a checking service is connected. None is connected today, and the demo's simulated one is labelled SIMULATED.
+- A receipt isn't proof of ownership, and doesn't promise a loan.
+- AI reads and explains. It never sets a price, decides a review or accuses anyone.
 
-## Roles
+The full list is in [Known limits](docs/guides/known-limits.md).
 
-- **Owner**: everything, plus staff logins, roles, the HUID register and karigar ledger, and the access log.
-- **Staff**: runs the counter.
-- **Customers** never sign in; they join with the counter QR.
+## Who pays
 
-`npm run add-user -- <name> <password>` also creates or resets a login from the command line.
+| Who | Price | Status |
+|---|---|---|
+| Customer | Free | Working |
+| Jeweller | ₹499 per counter per month | Product working; no paying shops yet |
+| Gold-loan lender | ₹25 per receipt read | Built; no lender uses it yet |
+| Insurer | ₹10 per item per year | Idea only, not built |
 
-## Integrations
+These are prices we plan to test, not income. The one jeweller asked called ₹499 cheap for a good product.
 
-- **Vision agent for Scale Witness** (e.g. Lyzr): set `SCALE_READER_URL` to an endpoint taking `{imageBase64}` and returning `{valueG, confidence}`. Without it, Gemini reads the display when `GEMINI_API_KEY` is set (the scale photo is sent to Google, as bills are); otherwise local OCR tries. The operator confirms every value.
-- **Settings file**: copy `.env.example` to `.env` in the repo folder and fill it in. `npm start` loads it; `.env` is never committed.
-- **Purity instruments**: a karat meter reading is stored with its photo; a touchstone is recorded as the operator's judgement. Neither is an instrument-verified purity.
-- **HUID checks**: `HUID_VERIFY_URL` (optional) connects a verification service: `GET ?huid=&fineness=` returning `{found, matches}`. With a service set up, a hallmark purity is refused when the service does not find the HUID or records a different purity, and the receipt says the HUID was confirmed. Without one, the register says "not checked" and the operator records a result from the hallmarking portal by hand.
-- **Simulated instruments (demo)**: `SIMULATED_INSTRUMENTS=1` turns on a stand-in hallmarking centre (it knows six demo HUIDs, listed on step 04) and a stand-in XRF karat meter that reads close to the demo sample's grade. Every answer is stored with `simulated: true` and labelled SIMULATED in the console, the register and the receipt. A real `HUID_VERIFY_URL` takes precedence over the stand-in centre. Use it for demos only.
-- **AI agent**: `POST /api/ai/ask` lets Gemini answer questions by calling read-only tools over the shop's records, with the asker's permissions. It cannot change any record, and the answer lists the tools it used. The assistant has 17 read-only tools: exchanges, Gold DRS cases, flagged deductions, the rates recorded, the deduction rules, analytics, receipts, the register (stock summary and items in stock, owners only), karigar balances, the access log summary (owners only), backups, witness files, and server health. Any future tool that changes a record must go through a person's confirmation, as the Gold DRS draft does. Every answer also gets a second, independent model call that reads the answer against the records it was built from, with no tools and no other context. If it finds a statement the records do not support, the answer is withheld and the statement is listed. If that call cannot run, the answer is shown labelled as not double-checked, never as verified. Set `GEMINI_VERIFY_MODEL` to use a different model for the check; by default it is the same model, which is a weaker independence than a different one. Tool arguments are checked before a tool runs, and every figure of 10 or more in an answer is matched to the tool results; unmatched figures are flagged for the person to check. On a Gold DRS case with a recorded explanation, **Draft the email with AI** writes a message to the customer from the record: the shop name, the deduction, the amounts and the recorded explanation, reproduced exactly. The draft is never sent, SWARNA does not keep customer email addresses, and a draft with a figure of its own is refused. Staff can speak a question in English, Hindi or Kannada, where the browser supports speech recognition (Chrome and Edge); the words are typed into the question box to check before asking. Customers hear their explanations read aloud in Kannada, Hindi or English. If the device has no voice for that language, the counter speaks it instead, with Gemini speech, on the customer's own exchange. Speech in the Ask panel is transcribed by Gemini where the browser cannot recognise speech. Speech is set up for English, Hindi, Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia and Urdu; only English and Kannada have been checked by transcribing the model's own output, and the transcript is a rough check, not a measure of how a listener hears it. Recordings are not kept. Set `GEMINI_SPEECH_MODEL` to change the speech model (default `gemini-2.5-flash-preview-tts`; the 3.8 speech model was over its quota on this key). The Gold DRS centre has a **Draft with AI** button: the draft carries only the amounts from the case, leaves the reason as a bracketed gap for the person to write, and cannot be saved with that gap or with a figure of its own.
-- **Model**: the default is `gemini-3.5-flash-lite`, which accepts the current key. `gemini-2.5-flash` returned a quota error (429) on the same key, and `gemini-2.5-flash-lite` is no longer available to new users. The Ask SWARNA evaluation passed 8 of 8 on this model (`docs/agent-eval-results.md`). The bill reader has not been re-tested on this model yet: run `npm run eval:ocr` on labelled photos before relying on it.
-- **Gemini (AI)**: set `GEMINI_API_KEY` in the server's environment (never in the browser or in the repository). With it, bills are read by Gemini and each reading is checked; the Evidence Reconciliation tab can explain a comparison. Optional: `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, see Model above). Without the key, AI is off and local OCR is used. Bill images are sent to Google when AI is on; only the signed-in shop's own uploads are sent. The model never calculates values, decides review, or accuses anyone.
-- **Lender access**: set `LENDER_KEY`. `GET /api/lender/receipt/:txId` with headers `x-lender-key` and `x-share: <share>` needs the customer's live share link; every read is logged.
-- `DATA_DIR` moves all data to another folder; `GET /api/health` reports status.
+## Guides
 
-Who pays, and the prices to test in the field: `docs/business-model.html` (one slide; PDF beside it).
+| If you are… | Read |
+|---|---|
+| New here | [Start here](docs/guides/start-here.md) |
+| A customer | [Customer guide](docs/guides/customer.md) |
+| A jeweller or staff member | [Jeweller guide](docs/guides/jeweller.md) |
+| A judge | [Demo guide](docs/guides/demo.md) · [Questions and answers](docs/QA.md) |
+| A developer | [Architecture](docs/architecture.md) · [Settings](docs/guides/settings.md) · [Testing](docs/guides/testing-and-automations.md) |
+| Unsure of a word | [Glossary](docs/guides/glossary.md) |
 
-## Honest boundaries
+Everything else is in the [guide index](docs/README.md).
 
-- AI reads evidence; deterministic code calculates the value; people decide anything uncertain.
-- A signature proves who recorded something, not that the measurement was right.
-- HUID is "recorded as entered" until an authorised verification integration exists. The stand-in hallmarking centre (`SIMULATED_INSTRUMENTS=1`) shows how that integration works; its answers are labelled SIMULATED and are not BIS records.
-- A receipt doesn't prove ownership, identity after melting, or loan eligibility.
-- Demo rates and sample pieces are labelled DEMO on screen. The homepage worked example uses one DEMO rate, ₹12,630 per gram, and its table is generated by `npm run demo-valuation -- --write` from `valuate()` in `shared/core.js`. The README contains no other illustrative rate.
+## Licence
 
-## Known gaps
-
-- Off-device backup: only as good as the mirror folder you set; the job warns when none is set.
-- AI second check: by default it uses the same model as the answer, so it is not independent. The Ask answer says so. Set `GEMINI_VERIFY_MODEL` to a different model to change that.
-- Production HTTPS: the counter runs on plain HTTP, so the session cookie is not marked Secure by default. With `NODE_ENV=production` the server refuses to start unless `PUBLIC_URL` is its `https://` address, and the cookie is marked Secure; `SECURE_COOKIES=1` forces it, `SECURE_COOKIES=0` turns it off. Serving the site over HTTPS is still a deployment step this code cannot do. Over plain HTTP on a LAN address, browsers then refuse the cookie, so do not set it there. Public deployment needs HTTPS in front of the server; passing CI does not show that the deployment is secure.
-- **Tokens in QR links can be recorded before the page removes them.** The customer link and the Passport QR carry their token in the link's `#` part. Browsers never send that part to a server, and the page removes it from the address bar and back/forward list as soon as it loads. But a phone's browser may already have saved the full link in its own history (and in a synced account) before the page runs. A web page cannot prevent that. Exposure is limited, not removed: Passport share links expire after 2 hours and are replaced; a customer link works only for its own exchange. Anyone who can open that phone's browser history in that window can open the receipt.
-- The daily witness is published to a public repository in the shop's own GitHub account. That is not independent control: independent publication needs a third party to hold the file.
-- Kannada and Hindi were checked by a native speaker (reported by the team, December 2026). Wording added after that needs its own check.
-- Phone cameras need HTTPS; over plain Wi-Fi, use the laptop camera or the Photo button.
-- The karigar loss band (2%) is an assumption until trade interviews set it.
-- The 22K rate option, the melting percentage and the cash difference rest on one jeweller in the city, who found them good for now (December 2026). Other shops may price differently.
-- The session cookie's Secure flag is off on the plain-HTTP counter; see Production HTTPS above.
-- **Reading real scales.** Measured on 10 photos of 10 different real scales (16 December 2026, collected by the team, not all taken at a counter). With a Gemini key, 9 of 10 were read correctly in each of three runs, kilograms included, and no wrong weight was filled in. The tenth (23.02 g, a digit washed out by glare) was sent to the operator; tried 12 more times, it was read correctly 10 times and sent to the operator twice. Two readings must agree before a weight is proposed, because a single reading once said 3.02 at 99% confidence. Ten photos is a small set. Without a key, the local reader got 0 of 10 and the operator types the weight. The photos are not in the repository. `eval/real-photos/README.md` says how to repeat it. OCR of bills is English only.
-- **A crash during a write.** Each event is written in its own SQLite transaction, so a half-written event is never stored. An event whose write did not finish is not on record: the shop re-enters it, or the offline queue resends it if the server did not confirm it, and a repeated send is recognised by its client id and written once. Backups are the recovery path for damage found later, by the startup check.
-
-`data/issuer.key` is the receipt signing key. Never commit or share it.
-
+© 2026 the SWARNA project. All rights reserved. See [LICENSE](LICENSE).
