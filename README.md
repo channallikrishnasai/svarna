@@ -36,10 +36,10 @@ When you exchange old gold, the shop weighs it, tests it, takes off some charges
 ## How it works
 
 ```mermaid
-flowchart LR
-    A["1. Shop locks<br/>its charges"] --> B["2. Customer<br/>scans the QR"]
-    B --> C["3. Gold is weighed,<br/>purity recorded"]
-    C --> D["4. Price worked out<br/>on both screens"]
+flowchart TB
+    A["1. Shop locks its charges"] --> B["2. Customer scans the QR"]
+    B --> C["3. Gold is weighed, purity recorded"]
+    C --> D["4. Price worked out on both screens"]
     D --> E{"Charge above<br/>the posted one?"}
     E -- No --> G["5. Customer accepts<br/>or declines"]
     E -- Yes --> F["Flagged: customer<br/>can ask for a review"]
