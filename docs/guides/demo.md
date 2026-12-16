@@ -9,7 +9,7 @@ A 90-second walkthrough with one laptop and one phone.
 1. Stop the server. Run `npm run reset-demo -- --yes --keep-logins`, then `npm start`. This deletes old records, so use it only on a demo computer.
 2. Sign in on the laptop and open the Partner Console.
 3. Connect the phone and the laptop to the same Wi-Fi or hotspot.
-4. Put the sample piece on the scale. Keep the [preview video](../media/swarna-preview.mp4) ready as a backup.
+4. Put the sample piece on the scale. Keep the [preview video](../media/swarna-preview.mp4) ready as a backup. The [full film](https://youtu.be/nB4jKEGfYi0) is 7 minutes.
 
 ## The walkthrough
 

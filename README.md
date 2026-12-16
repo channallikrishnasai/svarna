@@ -11,9 +11,9 @@
 ![Tests](https://img.shields.io/badge/automated%20tests-86-b8862f)
 ![Languages](https://img.shields.io/badge/explains%20in-%E0%B2%95%E0%B2%A8%E0%B3%8D%E0%B2%A8%E0%B2%A1%20%C2%B7%20%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80%20%C2%B7%20English-7a1f2b)
 
-[**Open the live demo**](https://svarna.onrender.com) · [**Watch with sound (20 s)**](docs/media/swarna-preview.mp4) · [**Slides (PDF)**](docs/SWARNA-presentation.pdf) · [**All guides**](docs/README.md)
+[**Open the live demo**](https://svarna.onrender.com) · [**Watch the full film (7 min)**](https://youtu.be/nB4jKEGfYi0) · [**20-second version**](docs/media/swarna-preview.mp4) · [**Slides (PDF)**](docs/SWARNA-presentation.pdf) · [**All guides**](docs/README.md)
 
-<a href="docs/media/swarna-preview.mp4"><img src="docs/media/swarna-preview.gif" alt="A 20-second preview of SWARNA: the problem, the shared figures, the calculation, a flagged deduction, the signed receipt and the Gold Passport" width="640"></a>
+<a href="https://youtu.be/nB4jKEGfYi0"><img src="docs/media/swarna-preview.gif" alt="A 20-second preview of SWARNA: the problem, the shared figures, the calculation, a flagged deduction, the signed receipt and the Gold Passport" width="640"></a>
 
 </div>
 

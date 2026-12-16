@@ -44,7 +44,7 @@ sequenceDiagram
 [![The SWARNA home page](../media/home.webp)](https://svarna.onrender.com)
 
 
-- Watch the [20-second preview](../media/swarna-preview.mp4).
+- Watch the [20-second preview](../media/swarna-preview.mp4), or the [full film on YouTube](https://youtu.be/nB4jKEGfYi0) (7 minutes).
 - Open the [live demo](https://svarna.onrender.com). It holds sample data, and can take about a minute to wake up.
 
 ## Where next

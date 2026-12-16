@@ -44,6 +44,7 @@ Short guides in plain language. New here? Read [Start here](guides/start-here.md
 | [Deploying on a server](../deploy/DEPLOY.md) | Steps for an Ubuntu server |
 | [Ask SWARNA results](agent-eval-results.md) | The eight test questions and answers |
 | [Live AI check results](live-check-results.md) | Planted wrong answers, and what the second check did |
+| [Full film](https://youtu.be/nB4jKEGfYi0) | 7 minutes, on YouTube |
 | [Slides](SWARNA-presentation.pdf) · [PowerPoint](SWARNA-presentation.pptx) | The 12-slide presentation |
 | [Business model](business-model.pdf) | Who pays, and what is still untested |
 | [Field questions](field-questions.md) · [Field kit](field-kit.pdf) | For interviews with jewellers and customers |
