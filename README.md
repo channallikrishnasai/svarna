@@ -185,6 +185,17 @@ Everything works without any keys. Keys only add AI and live rates: see [Setting
 
 Ten photos and one jeweller are small samples. They show promise, not proof.
 
+## What a jeweller told us
+
+We have feedback from one shop owner, a jeweller in the city, in December 2026. This is the team's short summary, not a signed statement or a shop trial.
+
+| We asked about | What they said |
+|---|---|
+| Shop pricing terms: 22K rate, melting percentage, lower price for cash | Good for now |
+| ₹499 per counter per month | Cheap for a good product |
+
+We built those three pricing terms after rehearsing a shop visit ourselves, before we had this feedback. **Still to do:** more jewellers, customers, a first lender, and a trial in a working shop. The questions we plan to ask are in the [field kit](docs/field-kit.pdf), and the open points are in [Field questions](docs/field-questions.md).
+
 ## What it does not claim
 
 - A signature proves what was recorded and that it wasn't changed. It can't prove the scale or the purity test was right.
